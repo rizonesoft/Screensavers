@@ -1,8 +1,10 @@
 {
-  "title": "Implementation plan",
-  "acceptance": null,
+  "title": "Screensavers implementation plan",
+  "acceptance": "Six original screensavers run as Windows screensavers, smooth on any screen and light on the machine.",
   "phases": {
     "0": "Repository and tooling",
+    "1": "Engine",
+    "2": "Window",
     "99": "Manual, operator only"
   }
 }
