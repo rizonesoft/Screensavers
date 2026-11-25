@@ -56,7 +56,7 @@ A deterministic clock-driven frame loop, fixed-point maths, seeded random number
 - [ ] Scale quality to the time a frame takes. Done when: a test clock that runs slow lowers the work within 10 frames. Cheaper substitute: fixed work.
 - [ ] Commit: `engine: frames, maths and paint`
 
-**Test checkpoint:** `python3 ../ImpossibleSDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
 
 ## 2. Silk, Aurora and Drift
 
@@ -76,7 +76,7 @@ The flowing ones: brand ribbons, northern lights and the logo drifting through s
 - [ ] Move the logo in `engine/drift.c` without ever resting in one place. Done when: every pixel is dark at least a third of an hour's frames. Cheaper substitute: a bounce.
 - [ ] Commit: `engine: silk, aurora and drift`
 
-**Test checkpoint:** `python3 ../ImpossibleSDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
 
 ## 3. Starfield, Glyphfall and Clock
 
@@ -96,7 +96,7 @@ The particle and text ones. Glyphfall uses our own signs; the clock moves so tha
 - [ ] Draw the time large and moving in `engine/clock.c`. Done when: every minute of a day draws, in 12 and 24 hours. Cheaper substitute: one format.
 - [ ] Commit: `engine: starfield, glyphfall and clock`
 
-**Test checkpoint:** `python3 ../ImpossibleSDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
 
 ## 4. Windows screensaver programs
 
@@ -121,7 +121,7 @@ The Windows contract: full screen on every monitor, preview in the settings dial
 - [ ] Stop drawing when the screen is off. Done when: a test sees no frames. Cheaper substitute: drawing on.
 - [ ] Commit: `savers: the Windows contract`
 
-**Test checkpoint:** `python3 ../ImpossibleSDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
 ## 5. Settings and what is kept
 
@@ -145,7 +145,7 @@ Each saver's choices is kept between runs in the user's folder, safely.
 - [ ] Show the settings and their effect at once. Done when: each setting has a test that reads it back. Cheaper substitute: a restart to apply.
 - [ ] Commit: `settings and what is kept`
 
-**Test checkpoint:** `python3 ../ImpossibleSDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
 ## Verification
 
