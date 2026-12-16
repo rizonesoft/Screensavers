@@ -119,6 +119,7 @@ The Windows contract: full screen on every monitor, preview in the settings dial
 - [ ] Cover every monitor at its own size and DPI. Done when: a two monitor run fills both. Cheaper substitute: the first monitor.
 - [ ] Leave at key, click or real pointer movement, never at the first stray one. Done when: the event table passes. Cheaper substitute: any event.
 - [ ] Stop drawing when the screen is off. Done when: a test sees no frames. Cheaper substitute: drawing on.
+- [ ] Raise the program from tier 0 to tier 1 in `app.json` and `CMakeLists.txt` with the first window call. Done when: the build's measured tier equals the declared one. The SDK refuses a program that declares more than it uses (2026-12-16).
 - [ ] Commit: `savers: the Windows contract`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
