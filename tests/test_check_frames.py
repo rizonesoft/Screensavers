@@ -255,9 +255,23 @@ class CheckFramesTests(unittest.TestCase):
         self.assertEqual(r_trunc.returncode, 1)
         self.assertIn("FAIL silk-3 [corrupt]", r_trunc.stdout)
 
-        # --write with non-960x540 --size refused.
+        # --write with non-960x540 --size, --out targeting design/frames, and conflicting modes refused.
         r_wr = self._run_cp("--write", "--size", "1920x1080", "--savers", "silk")
         self.assertNotEqual(r_wr.returncode, 0)
+        silk3_before = (CP.FRAMES / "silk-3.png").read_bytes()
+        r_out_ref = self._run_cp("--size", "1920x1080", "--out", str(CP.FRAMES), "--savers", "silk")
+        self.assertNotEqual(r_out_ref.returncode, 0)
+        self.assertEqual((CP.FRAMES / "silk-3.png").read_bytes(), silk3_before)
+        for bad_combo in (
+            ["--write", "--out", str(self.root / "o"), "--savers", "silk"],
+            ["--write", "--candidate", str(real_dir), "--savers", "silk"],
+            ["--out", str(self.root / "o"), "--candidate", str(real_dir), "--savers", "silk"],
+        ):
+            self.assertNotEqual(self._run_cp(*bad_combo).returncode, 0)
+
+        # Comparison width < 2 refused in both tools.
+        self.assertNotEqual(self._run_cp("--candidate", str(real_dir), "--size", "1x10", "--savers", "silk").returncode, 0)
+        self.assertNotEqual(self._run_cf("--candidate", str(real_dir), "--size", "1x10", "silk").returncode, 0)
 
         # Symlinked leaf and linked ancestor refused (handle unprivileged Windows symlink creation cleanly).
         link_dir = self.root / "cand_link"
@@ -365,19 +379,31 @@ class CheckFramesTests(unittest.TestCase):
             self.assertEqual(len(info["failing_tiles"]), 1)
             self.assertEqual((info["failing_tiles"][0]["col"], info["failing_tiles"][0]["row"]), (col, row))
 
-        # 3b. 1-pixel shift on the smooth linear gradient itself must fail, and dimensions < 16x9 must fail.
+        # 3b. All 4 shift directions on the gradient fail, ties fail, <16x9 fails, and 0.70 corr boundary is enforced.
         self.assertFalse(CF.compare_tiles(base, np.roll(base, 1, axis=1))["ok"])
+        self.assertFalse(CF.compare_tiles(base, np.roll(base, -1, axis=1))["ok"])
+        self.assertFalse(CF.compare_tiles(base, np.roll(base, 1, axis=0))["ok"])
+        self.assertFalse(CF.compare_tiles(base, np.roll(base, -1, axis=0))["ok"])
         self.assertFalse(CF.compare_tiles(base[:8, :15], base[:8, :15])["ok"])
+        # Uncorrelated noise with matching tile means must fail correlation < 0.70.
+        rng = np.random.default_rng(42)
+        uncorr = rng.integers(100, 180, size=base.shape, dtype=np.uint8)
+        self.assertFalse(CF.compare_tiles(base, uncorr)["ok"])
 
-        # 4. Wrong moment, two-thirds brightness, and 1-pixel shift all fail --tiles on real frames.
+        # 4. Wrong moment, 2/3 brightness, 1-px shifts, RGB/BGR swap, and grayscale all fail --tiles on real frames.
         for saver in ("aurora", "drift", "starfield"):
             f3 = np.asarray(Image.open(CP.FRAMES / f"{saver}-3.png").convert("RGB"))
             f38 = np.asarray(Image.open(CP.FRAMES / f"{saver}-38.png").convert("RGB"))
             self.assertFalse(CF.compare_tiles(f3, f38)["ok"], f"{saver} wrong moment must fail --tiles")
             dim = (f3 * 0.67).astype(np.uint8)
             self.assertFalse(CF.compare_tiles(f3, dim)["ok"], f"{saver} 2/3 bright must fail --tiles")
-            shifted = np.roll(f3, 1, axis=1)
-            self.assertFalse(CF.compare_tiles(f3, shifted)["ok"], f"{saver} 1-px shift must fail --tiles")
+            self.assertFalse(CF.compare_tiles(f3, np.roll(f3, 1, axis=1))["ok"], f"{saver} dx=+1 must fail --tiles")
+            self.assertFalse(CF.compare_tiles(f3, np.roll(f3, -1, axis=1))["ok"], f"{saver} dx=-1 must fail --tiles")
+            self.assertFalse(CF.compare_tiles(f3, np.roll(f3, 1, axis=0))["ok"], f"{saver} dy=+1 must fail --tiles")
+            self.assertFalse(CF.compare_tiles(f3, np.roll(f3, -1, axis=0))["ok"], f"{saver} dy=-1 must fail --tiles")
+            self.assertFalse(CF.compare_tiles(f3, f3[:, :, ::-1])["ok"], f"{saver} RGB/BGR swap must fail --tiles")
+            gray = np.repeat(f3.mean(axis=2, keepdims=True).astype(np.uint8), 3, axis=2)
+            self.assertFalse(CF.compare_tiles(f3, gray)["ok"], f"{saver} grayscale must fail --tiles")
 
     def test_concurrent_runs_and_unwritable_scratch(self):
         cand = self.root / "cand_conc"
@@ -403,6 +429,28 @@ class CheckFramesTests(unittest.TestCase):
         r_unw = self._run_cf("--candidate", str(cand), "--scratch", str(not_a_dir), "silk")
         self.assertEqual(r_unw.returncode, 2)
         self.assertIn("failed writing failure diagnostics", r_unw.stderr)
+
+    def test_reference_failure_writes_scratch_diagnostic_json(self):
+        bad_refs = self.root / "bad_refs"
+        bad_refs.mkdir()
+        (bad_refs / "silk-38.png").write_bytes(b"corrupt")
+        Image.fromarray(np.zeros((10, 10, 3), dtype=np.uint8)).save(bad_refs / "silk-140.png")
+        cand = self.root / "cand_ref_fail"
+        cand.mkdir()
+        _copy_states(CP.FRAMES, cand, ["silk-3", "silk-38", "silk-140"])
+
+        scr = self.root / "scr_ref_fail"
+        scr.mkdir()
+        res = self._run_cf("--frames", str(bad_refs), "--candidate", str(cand), "--scratch", str(scr), "silk")
+        self.assertEqual(res.returncode, 1)
+        run_dirs = list(scr.glob("check_frames-*"))
+        self.assertEqual(len(run_dirs), 1)
+        for state, reason in (("silk-3", "missing"), ("silk-38", "corrupt"), ("silk-140", "size_mismatch")):
+            jdata = json.loads((run_dirs[0] / f"{state}-diff.json").read_text(encoding="utf-8"))
+            self.assertEqual(jdata["side"], "reference")
+            self.assertEqual(jdata["reason"], reason)
+            self.assertIsNone(jdata["metrics"])
+            self.assertIsNone(jdata["diff_png"])
 
     def test_non_windows_host_actionable_diagnostic(self):
         with mock.patch.object(CF, "can_run_windows_exe", return_value=False):
@@ -538,41 +586,119 @@ class NativeSaverFramesTests(unittest.TestCase):
             self.assertNotEqual(res.returncode, 0, f"expected refusal for {args}")
         self.assertEqual(target.read_bytes(), sentinel)
 
-        # Native write failure with valid arguments (directory does not exist / cannot create temp) preserves existing files.
-        missing_parent = self.root / "no_such_dir" / "out.bmp"
-        r_wf = self._run_exe(
-            "--saver", "silk", "--time", "3", "--width", "8", "--height", "8",
-            "--out", CF.to_exe_path_arg(missing_parent),
-        )
-        self.assertEqual(r_wf.returncode, 3, r_wf.stdout + r_wf.stderr)
-        self.assertEqual(target.read_bytes(), sentinel)
+        # Native write failure on an ACTUAL existing destination file (NTFS read-only attribute) preserves
+        # original bytes and leaves no temporary .part files behind.
+        if os.name == "nt":
+            ro_dir = Path(tempfile.mkdtemp(prefix="sf-ro-", dir=tempfile.gettempdir()))
+            ro_target = ro_dir / "readonly.bmp"
+            ro_win = str(ro_target)
+        else:
+            win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10,
+                                               cwd="/mnt/c").strip()
+            posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
+            ro_dir = Path(tempfile.mkdtemp(prefix="sf-ro-", dir=posix_temp))
+            ro_target = ro_dir / "readonly.bmp"
+            ro_win = subprocess.check_output(["wslpath", "-w", str(ro_target)], text=True, timeout=10).strip()
+        ro_sentinel = b"PRESERVE-READONLY-BMP"
+        ro_target.write_bytes(ro_sentinel)
+        try:
+            subprocess.run(["cmd.exe", "/c", "attrib", "+R", "readonly.bmp"],
+                           cwd=str(ro_dir), capture_output=True, check=True, timeout=30)
+            r_ro = self._run_exe(
+                "--saver", "silk", "--time", "3", "--width", "8", "--height", "8", "--test-pattern",
+                "--out", ro_win,
+            )
+            self.assertEqual(r_ro.returncode, 3, r_ro.stdout + r_ro.stderr)
+            self.assertEqual(ro_target.read_bytes(), ro_sentinel)
+            self.assertEqual(list(ro_dir.glob("readonly.bmp.*.part")), [])
+        finally:
+            subprocess.run(["cmd.exe", "/c", "attrib", "-R", "readonly.bmp"],
+                           cwd=str(ro_dir), capture_output=True, timeout=30)
+            shutil.rmtree(ro_dir, ignore_errors=True)
+
+        # Concurrent native writers targeting the same BMP path succeed or fail cleanly without corrupting the file.
+        conc_bmp = self.root / "concurrent.bmp"
+        conc_out = CF.to_exe_path_arg(conc_bmp)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            futs = [
+                pool.submit(
+                    self._run_exe,
+                    "--saver", "silk", "--time", "3", "--width", "13", "--height", "7",
+                    "--test-pattern", "--out", conc_out,
+                )
+                for _ in range(4)
+            ]
+            conc_results = [f.result() for f in futs]
+        self.assertTrue(any(r.returncode == 0 for r in conc_results))
+        got_conc = np.asarray(Image.open(conc_bmp).convert("RGB"))
+        want_conc = expected_harness_rgb("silk", 3, 13, 7)
+        np.testing.assert_array_equal(got_conc, want_conc)
+        self.assertEqual(list(self.root.glob("concurrent.bmp.*.part")), [])
+
+    def test_checker_refuses_windows_junction_ancestor_and_preserves_target(self):
+        if os.name == "nt":
+            win_base = Path(tempfile.gettempdir())
+            tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=win_base))
+        else:
+            win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10).strip()
+            posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
+            tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=posix_temp))
+        target_dir = tmp_dir / "target"
+        target_dir.mkdir()
+        victim = target_dir / "silk-3.png"
+        sentinel = b"DO-NOT-OVERWRITE"
+        victim.write_bytes(sentinel)
+        try:
+            mk = subprocess.run(["cmd.exe", "/c", "mklink", "/J", "junc", "target"],
+                                cwd=str(tmp_dir), capture_output=True, text=True, timeout=30)
+            self.assertEqual(mk.returncode, 0, mk.stdout + mk.stderr)
+            try:
+                junc_path = tmp_dir / "junc"
+                res_cp = subprocess.run(
+                    [sys.executable, "-B", str(ROOT / "design" / "check_preview.py"),
+                     "--out", str(junc_path), "--savers", "silk"],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertNotEqual(res_cp.returncode, 0)
+                self.assertEqual(victim.read_bytes(), sentinel)
+            finally:
+                subprocess.run(["cmd.exe", "/c", "rmdir", "junc"], cwd=str(tmp_dir), capture_output=True, timeout=30)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
     def test_end_to_end_check_frames_native_pipeline_without_env_override(self):
-        # Generate independent expected references for silk, glyphfall, clock at 64x36.
+        # Generate independent expected references for ALL 20 states at 64x36.
         ref_dir = self.root / "native_refs"
         ref_dir.mkdir()
-        savers = ("silk", "glyphfall", "clock")
         for state, (saver, time_s, _) in CP.STATES.items():
-            if saver not in savers:
-                continue
             colour = 0x3DDC84 if state == "glyphfall-38-green" else 0x248CFF
             hour_24 = state != "clock-38-12h"
             arr = expected_harness_rgb(saver, time_s, 64, 36, colour_rgb=colour, hour_24=hour_24)
             Image.fromarray(arr).save(ref_dir / f"{state}.png")
 
-        # Run tools/check_frames.py WITHOUT IMPOSSIBLE_BUILD and WITHOUT --exe or --candidate.
+        # Verify exact pixel-for-pixel lossless BMP-to-PNG conversion across all 20 states.
+        png_out = self.root / "lossless_pngs"
+        png_out.mkdir()
+        faults = CF.render_native_states(self.exe, list(CP.STATES.keys()), (64, 36), png_out, test_pattern=True)
+        self.assertEqual(faults, {})
+        for state in CP.STATES:
+            got = np.asarray(Image.open(png_out / f"{state}.png").convert("RGB"))
+            want = np.asarray(Image.open(ref_dir / f"{state}.png").convert("RGB"))
+            np.testing.assert_array_equal(got, want)
+
+        # Run tools/check_frames.py WITHOUT IMPOSSIBLE_BUILD and WITHOUT --exe or --candidate across all 6 savers.
         env = os.environ.copy()
         env.pop("IMPOSSIBLE_BUILD", None)
         res = subprocess.run(
             [
                 sys.executable, "-B", str(ROOT / "tools" / "check_frames.py"),
                 "--frames", str(ref_dir), "--size", "64x36", "--scratch", str(self.scratch),
-                *savers,
+                "--test-pattern", *CP.SAVERS,
             ],
-            capture_output=True, text=True, timeout=120, env=env,
+            capture_output=True, text=True, timeout=180, env=env,
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn("11 states match", res.stdout)
+        self.assertIn("20 states match", res.stdout)
 
         # Mutate one reference and confirm the native pipeline catches it.
         arr = np.asarray(Image.open(ref_dir / "glyphfall-38-green.png").convert("RGB"))
@@ -581,7 +707,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             [
                 sys.executable, "-B", str(ROOT / "tools" / "check_frames.py"),
                 "--frames", str(ref_dir), "--size", "64x36", "--scratch", str(self.scratch),
-                "glyphfall",
+                "--test-pattern", "glyphfall",
             ],
             capture_output=True, text=True, timeout=120, env=env,
         )

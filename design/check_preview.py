@@ -243,9 +243,14 @@ def main():
         size = parse_size(args.size)
     except ValueError as exc:
         raise SystemExit(f"check_preview: {exc}") from exc
+    mode_count = int(bool(args.write)) + int(args.out is not None) + int(args.candidate is not None)
+    if mode_count > 1:
+        raise SystemExit("check_preview: --write, --out, and --candidate are mutually exclusive")
     wanted = [state for state, (name, *_) in STATES.items() if name in args.savers]
-    if args.out:
+    if args.out is not None:
         out_dir = check_safe_dir(args.out, "--out", must_exist=False)
+        if FRAMES.exists() and same_directory(out_dir, FRAMES):
+            raise SystemExit(f"check_preview: --out must not target approved reference directory ({FRAMES}); use --write")
         out_dir.mkdir(parents=True, exist_ok=True)
         for state, frame in draw(size, wanted).items():
             dest = check_safe_child_file(out_dir, f"{state}.png", f"--out {state}")
@@ -254,6 +259,8 @@ def main():
             except OSError as exc:
                 raise SystemExit(f"check_preview: failed writing {dest}: {exc}") from exc
         return 0
+    if size[0] < 2:
+        raise SystemExit(f"check_preview: comparison requires width >= 2 (got {size[0]}x{size[1]}) so 1-px shift control is meaningful")
     if args.write:
         if size != (960, 540):
             raise SystemExit("check_preview: --write only updates 960x540 design/frames; use --size WxH --out DIR for alternate sizes")

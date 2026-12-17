@@ -44,11 +44,10 @@ static uint32_t mix32(uint32_t h, uint32_t v) {
     return h;
 }
 
-/* Deterministic reference-harness painter used until Phase 1 replaces each saver's branch.
-   No floating point and no OS calls; every input field contributes to the output pixels. */
-bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
-    if (!im_engine_validate_config(cfg) || rgba_pixels == NULL) return false;
-
+/* Deterministic reference-harness painter (used when cfg->use_test_pattern is true, and as
+   the pre-Phase-1 fallback until each saver's production painter is installed). No floats,
+   no OS calls; every input field contributes to the output pixels. */
+static bool render_test_pattern(const im_saver_config *cfg, uint8_t *rgba_pixels) {
     uint32_t h = 0x811c9dc5u;
     h = mix32(h, (uint32_t)cfg->saver);
     h = mix32(h, cfg->seed);
@@ -90,4 +89,21 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
         }
     }
     return true;
+}
+
+bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
+    if (!im_engine_validate_config(cfg) || rgba_pixels == NULL) return false;
+    if (cfg->use_test_pattern) return render_test_pattern(cfg, rgba_pixels);
+    /* Production painter dispatch: Phase 1 (§2, §3, §7, §14, §15, §16) replaces each case. */
+    switch (cfg->saver) {
+        case IM_SAVER_SILK:
+        case IM_SAVER_AURORA:
+        case IM_SAVER_DRIFT:
+        case IM_SAVER_STARFIELD:
+        case IM_SAVER_GLYPHFALL:
+        case IM_SAVER_CLOCK:
+            return render_test_pattern(cfg, rgba_pixels);
+        default:
+            return false;
+    }
 }

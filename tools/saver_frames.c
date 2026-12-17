@@ -188,6 +188,15 @@ int im_main(void) {
 
     for (int i = 1; i < argc; i++) {
         const char *flag = argv[i];
+        if (im_equal(flag, "--test-pattern")) {
+            if (cfg.use_test_pattern) {
+                im_print("saver-frames: duplicate --test-pattern\n");
+                im_args_free(argv);
+                return 1;
+            }
+            cfg.use_test_pattern = true;
+            continue;
+        }
         if (i + 1 >= argc) {
             im_print("saver-frames: missing value for argument\n");
             im_args_free(argv);
@@ -254,6 +263,8 @@ int im_main(void) {
             setting_arg = val;
             has_setting = true;
         } else if (im_equal(flag, "--out")) {
+            /* WORKAROUND: native symlink/junction refusal waits for Tier 0 im_is_link in Impossible SDK
+               (helio 1797470908345213-25843d); tools/check_frames.py enforces full ancestor link/junction refusal. */
             if (has_out || has_unsafe_path(val)) {
                 im_print("saver-frames: invalid, unsafe, or duplicate --out\n");
                 im_args_free(argv);
