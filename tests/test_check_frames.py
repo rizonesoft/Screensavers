@@ -15,6 +15,10 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
+# cmd.exe by its own path: a WSL session started by wsl.exe (as an on-call start is) has no Windows folders on
+# PATH, and cmd.exe by name was not found there (2026-12-17). Interop still runs it by path.
+CMD = shutil.which("cmd.exe") or "/mnt/c/Windows/System32/cmd.exe"
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -615,7 +619,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             ro_target = ro_dir / "readonly.bmp"
             ro_win = str(ro_target)
         else:
-            win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10,
+            win_temp = subprocess.check_output([CMD, "/c", "echo", "%TEMP%"], text=True, timeout=10,
                                                cwd="/mnt/c").strip()
             posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
             ro_dir = Path(tempfile.mkdtemp(prefix="sf-ro-", dir=posix_temp))
@@ -624,7 +628,7 @@ class NativeSaverFramesTests(unittest.TestCase):
         ro_sentinel = b"PRESERVE-READONLY-BMP"
         ro_target.write_bytes(ro_sentinel)
         try:
-            subprocess.run(["cmd.exe", "/c", "attrib", "+R", "readonly.bmp"],
+            subprocess.run([CMD, "/c", "attrib", "+R", "readonly.bmp"],
                            cwd=str(ro_dir), capture_output=True, check=True, timeout=30)
             r_ro = self._run_exe(
                 "--saver", "silk", "--time", "3", "--width", "8", "--height", "8", "--test-pattern",
@@ -634,7 +638,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             self.assertEqual(ro_target.read_bytes(), ro_sentinel)
             self.assertEqual(list(ro_dir.glob("readonly.bmp.*.part")), [])
         finally:
-            subprocess.run(["cmd.exe", "/c", "attrib", "-R", "readonly.bmp"],
+            subprocess.run([CMD, "/c", "attrib", "-R", "readonly.bmp"],
                            cwd=str(ro_dir), capture_output=True, timeout=30)
             shutil.rmtree(ro_dir, ignore_errors=True)
 
@@ -666,7 +670,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             win_base = Path(tempfile.gettempdir())
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=win_base))
         else:
-            win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10,
+            win_temp = subprocess.check_output([CMD, "/c", "echo", "%TEMP%"], text=True, timeout=10,
                                                cwd="/mnt/c").strip()
             posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=posix_temp))
@@ -676,7 +680,7 @@ class NativeSaverFramesTests(unittest.TestCase):
         sentinel = b"DO-NOT-OVERWRITE"
         victim_png.write_bytes(sentinel)
         try:
-            mk = subprocess.run(["cmd.exe", "/c", "mklink", "/J", "junc", "target"],
+            mk = subprocess.run([CMD, "/c", "mklink", "/J", "junc", "target"],
                                 cwd=str(tmp_dir), capture_output=True, text=True, timeout=30)
             self.assertEqual(mk.returncode, 0, mk.stdout + mk.stderr)
             try:
@@ -690,7 +694,7 @@ class NativeSaverFramesTests(unittest.TestCase):
                 self.assertIn("symlink or junction", res_cp.stderr.lower())
                 self.assertEqual(victim_png.read_bytes(), sentinel)
             finally:
-                subprocess.run(["cmd.exe", "/c", "rmdir", "junc"], cwd=str(tmp_dir), capture_output=True, timeout=30)
+                subprocess.run([CMD, "/c", "rmdir", "junc"], cwd=str(tmp_dir), capture_output=True, timeout=30)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
