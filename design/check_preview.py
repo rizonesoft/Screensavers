@@ -203,9 +203,12 @@ def _sweep_dead_orphans(dest, skip=None):
 
 
 class _DirLock:
-    """Cross-process exclusive lock on a directory to serialize multi-file publication and rollback."""
+    """Cross-process exclusive lock on a directory (stored in temp dir so tracked folders stay clean)."""
     def __init__(self, directory):
-        self._path = Path(directory) / ".check_preview.lock"
+        import hashlib
+        import tempfile
+        key = hashlib.sha256(os.path.realpath(directory).encode("utf-8")).hexdigest()[:16]
+        self._path = Path(tempfile.gettempdir()) / f"screensavers-check-preview-{key}.lock"
         self._handle = None
 
     def __enter__(self):
