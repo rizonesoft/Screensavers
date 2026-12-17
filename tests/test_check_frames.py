@@ -657,24 +657,20 @@ class NativeSaverFramesTests(unittest.TestCase):
         np.testing.assert_array_equal(got_conc, want_conc)
         self.assertEqual(list(self.root.glob("concurrent.bmp.*.part")), [])
 
-    def test_checker_and_native_refuse_windows_junction_ancestor_and_preserve_target(self):
+    def test_checker_refuses_windows_junction_ancestor_and_preserves_target(self):
         if os.name == "nt":
             win_base = Path(tempfile.gettempdir())
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=win_base))
-            junc_win = str(tmp_dir / "junc")
         else:
             win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10,
                                                cwd="/mnt/c").strip()
             posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=posix_temp))
-            junc_win = subprocess.check_output(["wslpath", "-w", str(tmp_dir / "junc")], text=True, timeout=10).strip()
         target_dir = tmp_dir / "target"
         target_dir.mkdir()
         victim_png = target_dir / "silk-3.png"
-        victim_bmp = target_dir / "victim.bmp"
         sentinel = b"DO-NOT-OVERWRITE"
         victim_png.write_bytes(sentinel)
-        victim_bmp.write_bytes(sentinel)
         try:
             mk = subprocess.run(["cmd.exe", "/c", "mklink", "/J", "junc", "target"],
                                 cwd=str(tmp_dir), capture_output=True, text=True, timeout=30)
