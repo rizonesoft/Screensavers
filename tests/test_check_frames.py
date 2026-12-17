@@ -677,10 +677,15 @@ class NativeSaverFramesTests(unittest.TestCase):
             posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=posix_temp))
         target_dir = tmp_dir / "target"
-        target_dir.mkdir()
+        nested_dir = target_dir / "nested"
+        nested_dir.mkdir(parents=True)
         victim_png = target_dir / "silk-3.png"
+        victim_bmp = target_dir / "victim.bmp"
+        nested_bmp = nested_dir / "victim.bmp"
         sentinel = b"DO-NOT-OVERWRITE"
         victim_png.write_bytes(sentinel)
+        victim_bmp.write_bytes(sentinel)
+        nested_bmp.write_bytes(sentinel)
         try:
             mk = subprocess.run([CMD, "/c", "mklink", "/J", "junc", "target"],
                                 cwd=str(tmp_dir), capture_output=True, text=True, timeout=30)
@@ -695,6 +700,28 @@ class NativeSaverFramesTests(unittest.TestCase):
                 self.assertNotEqual(res_cp.returncode, 0)
                 self.assertIn("symlink or junction", res_cp.stderr.lower())
                 self.assertEqual(victim_png.read_bytes(), sentinel)
+
+                # Native saver-frames.exe refusal on direct child, nested child, and forward-slash path.
+                # Convert tmp_dir (not junc_path) because `wslpath -w` dereferences junctions to their target.
+                if os.name == "nt":
+                    junc_win = str(junc_path)
+                else:
+                    tmp_win = subprocess.check_output(["wslpath", "-w", str(tmp_dir)], text=True, timeout=10).strip()
+                    junc_win = f"{tmp_win}\\junc"
+                for candidate_out in (
+                    f"{junc_win}\\victim.bmp",
+                    f"{junc_win}\\nested\\victim.bmp",
+                    f"{junc_win.replace(chr(92), '/')}/victim.bmp",
+                ):
+                    res_native = self._run_exe(
+                        "--saver", "silk", "--time", "3", "--width", "13", "--height", "7",
+                        "--test-pattern", "--out", candidate_out,
+                    )
+                    self.assertEqual(res_native.returncode, 1, res_native.stdout + res_native.stderr)
+                    self.assertIn("symlink or junction", (res_native.stdout + res_native.stderr).lower())
+                self.assertEqual(victim_bmp.read_bytes(), sentinel)
+                self.assertEqual(nested_bmp.read_bytes(), sentinel)
+                self.assertEqual(list(target_dir.rglob("*.part")), [])
             finally:
                 subprocess.run([CMD, "/c", "rmdir", "junc"], cwd=str(tmp_dir), capture_output=True, timeout=30)
         finally:

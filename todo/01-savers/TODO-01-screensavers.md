@@ -277,8 +277,6 @@ The design is in `design/`. This section makes a built program answer to it, bef
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds, `python3 design/check_preview.py` prints `20 states match, and every planted difference is caught`, and `python3 -m unittest tests.test_check_frames` passes (including native `saver-frames.exe` BMP verification on Windows/WSL).
 
-> **Deferred:** Native symlink and junction ancestor refusal inside `saver-frames.exe` awaits Tier 0 `im_is_link` in Impossible SDK (`helio 1797470908345213-25843d`; `libim_win.a` hides `GetFileAttributesW` from app code) -> XREF: D01 T01 §17
-
 ## 9. Six screensaver programs from one source
 
 Windows lists files that end in `.scr` and shows each file's own name, so the six are six small programs over one engine.

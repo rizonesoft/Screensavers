@@ -94,6 +94,56 @@ static bool parse_saver(const char *s, im_saver_id *out) {
     return false;
 }
 
+static bool is_sep(char c) {
+    return c == '/' || c == '\\';
+}
+
+/* Return true if p itself or any ancestor prefix in p is a symlink, junction, or mount point.
+   Sets *oom = true and returns true if allocation fails (fail closed). */
+static bool has_link_ancestor(const char *p, bool *oom) {
+    *oom = false;
+    if (p == NULL || *p == '\0') return false;
+    size_t len = im_length(p);
+    char *buf = (char *)im_alloc(len + 1u);
+    if (buf == NULL) {
+        *oom = true;
+        return true;
+    }
+    memcpy(buf, p, len + 1u);
+
+    while (len > 1u && is_sep(buf[len - 1u])) {
+        if (len == 3u && buf[1] == ':') break;
+        buf[--len] = '\0';
+    }
+
+    bool found = false;
+    for (;;) {
+        if (len == 0u) break;
+        if (!(len == 2u && buf[1] == ':')) {
+            if (im_is_link(buf)) {
+                found = true;
+                break;
+            }
+        }
+        if (len == 1u && is_sep(buf[0])) break;
+        if (len == 3u && buf[1] == ':' && is_sep(buf[2])) break;
+
+        while (len > 0u && !is_sep(buf[len - 1u])) {
+            len--;
+        }
+        while (len > 1u && is_sep(buf[len - 1u])) {
+            if (len == 3u && buf[1] == ':') break;
+            len--;
+        }
+        if (len == 2u && buf[1] == ':') break;
+        if (len == 0u) break;
+        buf[len] = '\0';
+    }
+
+    im_free(buf);
+    return found;
+}
+
 static bool has_unsafe_path(const char *p) {
     if (p == NULL || *p == '\0') return true;
     /* Reject Win32 device prefixes (\\?\ or \\.\). */
@@ -263,12 +313,18 @@ int im_main(void) {
             setting_arg = val;
             has_setting = true;
         } else if (im_equal(flag, "--out")) {
-            /* WORKAROUND: Impossible SDK Tier 0 hides GetFileAttributesW behind im_private.h; native
-               symlink/junction refusal waits for im_is_link (helio 1797470908345213-25843d, D01 T01 §17). */
             if (has_out || has_unsafe_path(val)) {
                 im_print("saver-frames: invalid, unsafe, or duplicate --out\n");
                 im_args_free(argv);
                 return 1;
+            }
+            bool link_oom = false;
+            if (has_link_ancestor(val, &link_oom)) {
+                im_print(link_oom
+                         ? "saver-frames: out of memory checking --out path\n"
+                         : "saver-frames: refusing symlink or junction in --out path\n");
+                im_args_free(argv);
+                return link_oom ? 2 : 1;
             }
             out_path = val;
             has_out = true;
@@ -340,6 +396,17 @@ int im_main(void) {
         im_args_free(argv);
         im_print("saver-frames: out of memory building temp suffix\n");
         return 2;
+    }
+
+    bool link_oom = false;
+    if (has_link_ancestor(out_path, &link_oom)) {
+        im_text_free(&uniq);
+        im_free(bmp_data);
+        im_args_free(argv);
+        im_print(link_oom
+                 ? "saver-frames: out of memory checking --out path\n"
+                 : "saver-frames: refusing symlink or junction in --out path\n");
+        return link_oom ? 2 : 1;
     }
 
     im_result wr = im_write(out_path, bmp_data, bmp_len, true, uniq.data);
