@@ -208,20 +208,7 @@ class DriftLiveWebGLTests(unittest.TestCase):
                 const lengthSpread = (Math.max(...lengths) - Math.min(...lengths)) / Math.min(...lengths);
                 const ylTwoVaos = fishMeshes.yellowline.length === 2 && fishMeshes.yellowline[0].vao !== fishMeshes.yellowline[1].vao;
 
-                // 2. Verify rolling 2-minute company windows (0..600s in 15s steps) have 3..5 kinds and never all 9 in one frame.
-                let minWin = 99, maxWin = 0, maxSingle = 0;
-                for (let t0 = 0; t0 <= 540; t0 += 15) {
-                    const cNow = chooseCompany(t0);
-                    if (cNow.length > maxSingle) maxSingle = cNow.length;
-                    const seen = new Set();
-                    for (let dt = 0; dt < 120; dt += 10) {
-                        for (const entry of chooseCompany(t0 + dt)) seen.add(entry.kind.id);
-                    }
-                    if (seen.size < minWin) minWin = seen.size;
-                    if (seen.size > maxWin) maxWin = seen.size;
-                }
-
-                // 3. Render real production fishMeshes[id][0] VAOs onto a 36x30 WebGL silhouette framebuffer and measure pairwise IoU.
+                // 2. Render real production fishMeshes[id][0] VAOs onto a 36x30 WebGL silhouette framebuffer and measure pairwise IoU.
                 const SW = 36, SH = 30;
                 const sTex = gl.createTexture();
                 gl.bindTexture(gl.TEXTURE_2D, sTex);
@@ -274,8 +261,8 @@ class DriftLiveWebGLTests(unittest.TestCase):
                 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
                 gl.deleteFramebuffer(sFb); gl.deleteTexture(sTex);
 
-                // Helper: isolate a single kind by diffing canvas with vs without that kind.
-                function diffKind(kid, ts) {
+                // Helper: isolate a single kind (optionally within x-bounds) by diffing canvas with vs without that kind.
+                function diffKind(kid, ts, xMin = 0, xMax = canvas.width) {
                     time = ts; paint(canvas, 2);
                     const fullImg = new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
                     const origChoose = chooseCompany;
@@ -285,7 +272,7 @@ class DriftLiveWebGLTests(unittest.TestCase):
                     const withoutImg = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                     let diffPx = 0, sumY = 0, minY = 9999, maxY = -1, minX = 9999, maxX = -1;
                     const W = canvas.width, H = canvas.height;
-                    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                    for (let y = 0; y < H; y++) for (let x = xMin; x < xMax; x++) {
                         const i = (y * W + x) * 4;
                         if (Math.abs(fullImg[i] - withoutImg[i]) + Math.abs(fullImg[i+1] - withoutImg[i+1]) + Math.abs(fullImg[i+2] - withoutImg[i+2]) > 8) {
                             diffPx++; sumY += y;
@@ -295,23 +282,52 @@ class DriftLiveWebGLTests(unittest.TestCase):
                             if (x > maxX) maxX = x;
                         }
                     }
-                    return { diffPx, meanY: diffPx ? sumY / diffPx : 0, spanY: maxY - minY, spanX: maxX - minX };
+                    return { diffPx, meanY: diffPx ? sumY / diffPx : 0, minY, maxY, spanY: maxY - minY, spanX: maxX - minX };
+                }
+
+                // 3. Verify rolling 2-minute windows count ACTUALLY VISIBLE rendered kinds (diffPx > 40), not merely scheduled kinds.
+                const visByTime = new Map();
+                let maxSingle = 0;
+                for (let ts = 20; ts <= 580; ts += 20) {
+                    const vis = [];
+                    for (const entry of chooseCompany(ts)) {
+                        if (diffKind(entry.kind.id, ts).diffPx > 40) vis.push(entry.kind.id);
+                    }
+                    visByTime.set(ts, vis);
+                    if (vis.length > maxSingle) maxSingle = vis.length;
+                }
+                let minWin = 99, maxWin = 0;
+                for (let t0 = 20; t0 <= 460; t0 += 20) {
+                    const seen = new Set();
+                    for (let ts = t0; ts < t0 + 120; ts += 20) {
+                        for (const id of (visByTime.get(ts) || [])) seen.add(id);
+                    }
+                    if (seen.size < minWin) minWin = seen.size;
+                    if (seen.size > maxWin) maxWin = seen.size;
                 }
 
                 // 4. Verify off-screen entry at minute boundaries (zero visible pixels at age = 0 for sardine@60 and manta@540).
                 const entrySardine60 = diffKind('sardine', 60).diffPx;
                 const entryManta540 = diffKind('manta', 540).diffPx;
 
-                // 5. Verify LIVE production rendering of turtle front-limb rowing and jellyfish pulse-rise.
-                const turtA = diffKind('turtle', 345.0);
-                const turtB = diffKind('turtle', 346.6);
-                const turtC = diffKind('turtle', 348.0);
-                const turtSpanRange = Math.max(turtA.spanY, turtB.spanY, turtC.spanY) - Math.min(turtA.spanY, turtB.spanY, turtC.spanY);
+                // 5. Signed motion oracles:
+                // (a) Turtle front-flipper rowing relative to carapace centroid (cancels whole-body vertical translation):
+                //     downstroke (sin(t*1.15) ~ -1) extends flippers farther below meanY than upstroke (sin(t*1.15) ~ +1).
+                const turtUp = diffKind('turtle', 345.85);
+                const turtDown = diffKind('turtle', 348.58);
+                const turtFlipperRowSigned = (turtDown.maxY - turtDown.meanY) - (turtUp.maxY - turtUp.meanY);
 
-                const jellyA = diffKind('jellyfish', 140.0);
-                const jellyB = diffKind('jellyfish', 141.9);
-                const jellyRisePx = Math.abs(jellyA.meanY - jellyB.meanY);
-                const jellyWidthDelta = Math.abs(jellyA.spanX - jellyB.spanX);
+                // (b) Jellyfish pod 0 (phase=0, isolated cleanly via jf.pods): bell narrows at contraction peak (sin(cyc)=+1) vs relaxation (-1),
+                //     and rises UPWARD (smaller canvas meanY) right after contraction (sin(cyc-0.7)=+1) vs trough (-1).
+                const origPods = jf.pods;
+                jf.pods = [origPods[0]];
+                const jellyCon = diffKind('jellyfish', 141.84);
+                const jellyRel = diffKind('jellyfish', 143.75);
+                const jellyRisePeak = diffKind('jellyfish', 142.27);
+                const jellyRiseTrough = diffKind('jellyfish', 144.17);
+                jf.pods = origPods;
+                const jellyNarrowSigned = jellyRel.spanX - jellyCon.spanX;
+                const jellyRiseSigned = jellyRiseTrough.meanY - jellyRisePeak.meanY;
 
                 // 6. Verify visible presence of every kind in its mapped reference state.
                 const stateCoverage = {};
@@ -367,7 +383,7 @@ class DriftLiveWebGLTests(unittest.TestCase):
                     minWin, maxWin, maxSingle,
                     schoolIous, hunterIous,
                     entrySardine60, entryManta540,
-                    turtSpanRange, jellyRisePx, jellyWidthDelta,
+                    turtFlipperRowSigned, jellyRiseSigned, jellyNarrowSigned,
                     stateCoverage, restoredFired, restoreErr,
                     driftMaxDiff, starMaxDiff, starHash,
                 };
@@ -404,9 +420,9 @@ class DriftLiveWebGLTests(unittest.TestCase):
                 self.assertLess(v, 0.75, f"production hunter silhouettes too similar (IoU={v:.3f})")
             self.assertEqual(info["entrySardine60"], 0, f"sardine popped mid-screen at t=60 ({info['entrySardine60']} px)")
             self.assertEqual(info["entryManta540"], 0, f"manta popped mid-screen at t=540 ({info['entryManta540']} px)")
-            self.assertGreater(info["turtSpanRange"], 2, f"turtle rendered rowing vertical span change too small ({info['turtSpanRange']} px)")
-            self.assertGreater(info["jellyRisePx"], 2.0, f"jellyfish rendered vertical rise too small ({info['jellyRisePx']:.2f} px)")
-            self.assertGreater(info["jellyWidthDelta"], 0, f"jellyfish rendered bell width did not pulse ({info['jellyWidthDelta']} px)")
+            self.assertGreater(info["turtFlipperRowSigned"], 2.0, f"turtle front flippers did not row below carapace on downstroke ({info['turtFlipperRowSigned']:.2f} px)")
+            self.assertGreater(info["jellyRiseSigned"], 3.0, f"jellyfish did not rise upward after contraction ({info['jellyRiseSigned']:.2f} px)")
+            self.assertGreater(info["jellyNarrowSigned"], 1.0, f"jellyfish bell did not narrow on contraction ({info['jellyNarrowSigned']:.2f} px)")
             for kid, diff_px in info["stateCoverage"].items():
                 self.assertGreater(diff_px, 40, f"kind {kid!r} not visibly rendered in its reference state ({diff_px} px)")
             self.assertTrue(info["restoredFired"], "webglcontextrestored did not fire")
