@@ -1,5 +1,6 @@
 """Tests for saver-frames, tools/check_frames.py, and design/check_preview.py CLI contracts."""
 import concurrent.futures
+import contextlib
 import importlib.util
 import json
 import os
@@ -702,6 +703,50 @@ class CheckFramesTests(unittest.TestCase):
         with CP.locked_dir_for_read(work_dir):
             pass
         self.assertFalse(txn.exists())
+
+    def test_reference_republish_after_validation_isolated_in_strict_and_tiles(self):
+        aurora_states = ["aurora-3", "aurora-38", "aurora-140"]
+        ref_dir = self.root / "ref_gen_iso"
+        cand_dir = self.root / "cand_gen_iso"
+        ref_dir.mkdir()
+        cand_dir.mkdir()
+        _copy_states(CP.FRAMES, ref_dir, aurora_states)
+        _copy_states(CP.FRAMES, cand_dir, aurora_states)
+
+        wrong_size_img = Image.fromarray(np.full((64, 64, 3), 128, dtype=np.uint8))
+        real_locked = CP.locked_dir_for_read
+
+        @contextlib.contextmanager
+        def mutate_ref_when_cand_locked(path):
+            with real_locked(path):
+                # As soon as candidate snapshotting runs (after reference validation), overwrite live ref_dir
+                # with a different resolution to simulate a concurrent --out export at another size.
+                if Path(path).resolve() == cand_dir.resolve():
+                    for st in aurora_states:
+                        wrong_size_img.save(ref_dir / f"{st}.png")
+                yield
+
+        # Strict mode must still pass against the validated reference snapshot without shape mismatch.
+        with mock.patch.object(CP, "locked_dir_for_read", side_effect=mutate_ref_when_cand_locked):
+            rc_strict = CF.main([
+                "--frames", str(ref_dir),
+                "--candidate", str(cand_dir),
+                "--scratch", str(self.scratch),
+                "aurora",
+            ])
+        self.assertEqual(rc_strict, 0)
+
+        # Restore ref_dir and verify --tiles mode is equally isolated from concurrent reference republishing.
+        _copy_states(CP.FRAMES, ref_dir, aurora_states)
+        with mock.patch.object(CP, "locked_dir_for_read", side_effect=mutate_ref_when_cand_locked):
+            rc_tiles = CF.main([
+                "--tiles",
+                "--frames", str(ref_dir),
+                "--candidate", str(cand_dir),
+                "--scratch", str(self.scratch),
+                "aurora",
+            ])
+        self.assertEqual(rc_tiles, 0)
 
 
 @unittest.skipUnless(CF.can_run_windows_exe(), "needs Windows or WSL to run saver-frames.exe")
