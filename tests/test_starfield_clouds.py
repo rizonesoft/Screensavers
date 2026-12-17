@@ -490,10 +490,18 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                     }""")
                     return statistics.median(ms_list)
 
-                old_ms = bench(old_html.as_uri())
-                new_ms = bench(HTML_PATH.as_uri())
-                self.assertGreater(old_ms, 10.0, f"benchmark did not synchronize GPU ({old_ms:.2f}ms)")
-                self.assertLessEqual(new_ms, old_ms * 1.33, f"1080p frame time {new_ms:.1f}ms > 1.33x baseline {old_ms:.1f}ms")
+                # Old and new alternate over five rounds and the median of the per-round ratios is judged: timed one
+                # after the other, a busy machine's load moved between them and failed the 1.33x limit at random
+                # (2026-12-17: 2228.5ms against a 2209.3ms limit, then green on a rerun).
+                rounds = []
+                for _ in range(5):
+                    old_ms = bench(old_html.as_uri())
+                    new_ms = bench(HTML_PATH.as_uri())
+                    self.assertGreater(old_ms, 10.0, f"benchmark did not synchronize GPU ({old_ms:.2f}ms)")
+                    rounds.append((new_ms / old_ms, new_ms, old_ms))
+                ratio, new_ms, old_ms = sorted(rounds)[len(rounds) // 2]
+                self.assertLessEqual(ratio, 1.33, f"1080p frame time {new_ms:.1f}ms > 1.33x baseline {old_ms:.1f}ms "
+                                                  f"(median of {len(rounds)} alternating rounds)")
                 browser.close()
 
 
