@@ -241,11 +241,14 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
     import json
     manifest_path = txn_dir / "manifest.json"
     if not manifest_path.is_file():
+        if any(txn_dir.iterdir()):
+            raise OSError(f"incomplete transaction directory without manifest (preserving backups): {txn_dir}")
+        txn_dir.rmdir()
         return
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return
+    except (OSError, ValueError) as exc:
+        raise OSError(f"cannot read recovery manifest {manifest_path} (preserving backups): {exc}") from exc
     if manifest.get("state") != "committed":
         for entry in manifest.get("entries", []):
             dest = parent_dir / entry["name"]

@@ -225,7 +225,20 @@ class AuroraStaticContractTests(unittest.TestCase):
             self.assertFalse(txn_dir.exists())
             (d / "aurora-3.png").write_bytes(orig_bytes["aurora-3"])
 
-            # 7. Dead-PID orphan swept, live-PID temp preserved on successful commit.
+            # 7. Unreadable/corrupt recovery manifest must propagate OSError and preserve retained backups.
+            txn_dir.mkdir()
+            bak_file = txn_dir / "aurora-3.png.bak"
+            bak_file.write_bytes(orig_bytes["aurora-3"])
+            (txn_dir / "manifest.json").write_text("{corrupt-json", encoding="utf-8")
+            with self.assertRaises(OSError):
+                CP.atomic_save_png_set(new_entries, optimize=False)
+            self.assertTrue(bak_file.is_file(), "unreadable manifest recovery must preserve retained backups")
+            self.assertEqual(bak_file.read_bytes(), orig_bytes["aurora-3"])
+            bak_file.unlink()
+            (txn_dir / "manifest.json").unlink()
+            txn_dir.rmdir()
+
+            # 8. Dead-PID orphan swept, live-PID temp preserved on successful commit.
             dead_orphan = d / ".aurora-38.99999999.deadbeef0123.tmp.png"
             dead_orphan.write_bytes(b"abandoned-temp")
             live_orphan = d / f".aurora-38.{os.getppid()}.aabbccddeeff.tmp.png"
@@ -315,7 +328,20 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                 page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
                 page.evaluate("() => { frame = () => {}; return new Promise(d => requestAnimationFrame(() => requestAnimationFrame(d))) }")
 
-                diag = page.evaluate("""async () => {
+                html_text = HTML_PATH.read_text(encoding="utf-8")
+                aurora_start = html_text.index("function aurora(t)")
+                ray_start = html_text.index("const RAY=`", aurora_start) + len("const RAY=`")
+                ray_end = html_text.index("`", ray_start)
+                ray_src = html_text[ray_start:ray_end]
+                land_marker = "use(program('land',FULL,HEAD+NOISE+RAY+`"
+                land_start = html_text.index(land_marker, aurora_start) + len(land_marker)
+                land_end = html_text.index("`),{...cam,peaks:peaks.tex", land_start)
+                land_frag = html_text[land_start:land_end]
+                self.assertIn("float sh1=shadow(p+n*.016,L1),sh2=shadow(p+n*.016,L2);", land_frag)
+                self.assertIn("alb=mix(alb,.018+.016*vn(p.xz*110.),trees*.92);", land_frag)
+                self.assertIn("float rockAlb=(.042+.068*bed+.028*subBed+.020*vn(p.xz*38.))*(.66+.34*crack);", land_frag)
+
+                diag = page.evaluate("""async ({raySrc, landFrag}) => {
                     stage.hidden = false; largest = [7680, 4320]; quality = 1; active = 1; time = 38;
                     peaks = peaksBase = peaksData = null; pools.clear();
                     const syncPx = new Uint8Array(4);
@@ -440,7 +466,29 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     const landPx = new Float32Array(q.land_.w * q.land_.h * 4);
                     gl.readPixels(0, 0, q.land_.w, q.land_.h, gl.RGBA, gl.FLOAT, landPx);
 
-                    // Build a temporary peaks texture with sky_ao forced to 1.0 to isolate valley AO darkening.
+                    // Controlled shader ablations directly against the live land shader source:
+                    // (a) sky_ao=1.0, (b) ridge shadow()=1.0, (c) conifers disabled, (d) geological strata flattened.
+                    const tmpLand = target(q.land_.w, q.land_.h);
+                    const w = stage.firstChild.width, hCanvas = stage.firstChild.height;
+                    const fov = .56, pitch = .235;
+                    function evalLandVariant(name, fragBody, peaksTex) {
+                        const prog = program(name, FULL, HEAD + NOISE + raySrc + fragBody);
+                        into(tmpLand);
+                        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+                        use(prog, {lens: [fov * w / hCanvas, fov], pitch, t: 38, peaks: peaksTex, res: [w, hCanvas], sampleNo: 0});
+                        full();
+                        const out = new Float32Array(tmpLand.w * tmpLand.h * 4);
+                        gl.readPixels(0, 0, tmpLand.w, tmpLand.h, gl.RGBA, gl.FLOAT, out);
+                        return out;
+                    }
+                    const baseSingle = evalLandVariant('land_ab_base', landFrag, peaks.tex);
+                    const noShadowPx = evalLandVariant('land_ab_nosh',
+                        landFrag.replace('float sh1=shadow(p+n*.016,L1),sh2=shadow(p+n*.016,L2);', 'float sh1=1.,sh2=1.;'), peaks.tex);
+                    const noTreesPx = evalLandVariant('land_ab_notr',
+                        landFrag.replace('alb=mix(alb,.018+.016*vn(p.xz*110.),trees*.92);', ''), peaks.tex);
+                    const flatRockPx = evalLandVariant('land_ab_nostr',
+                        landFrag.replace('float rockAlb=(.042+.068*bed+.028*subBed+.020*vn(p.xz*38.))*(.66+.34*crack);', 'float rockAlb=.076;'), peaks.tex);
+
                     const pkNoAo = new Float32Array(pk);
                     for (let k = 3; k < pkNoAo.length; k += 4) pkNoAo[k] = 1.0;
                     const noAoTex = gl.createTexture();
@@ -450,28 +498,53 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-                    const tmpLand = target(q.land_.w, q.land_.h);
-                    into(tmpLand);
-                    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-                    const w = stage.firstChild.width, hCanvas = stage.firstChild.height;
-                    const fov = .56, pitch = .235;
-                    use(programs['land'], {lens: [fov * w / hCanvas, fov], pitch, t: 38, peaks: noAoTex, res: [w, hCanvas], sampleNo: 0});
-                    full();
-                    const noAoPx = new Float32Array(tmpLand.w * tmpLand.h * 4);
-                    gl.readPixels(0, 0, tmpLand.w, tmpLand.h, gl.RGBA, gl.FLOAT, noAoPx);
+                    const noAoPx = evalLandVariant('land_ab_noao', landFrag, noAoTex);
                     gl.deleteTexture(noAoTex); tmpLand.free();
                     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-                    let realLandMean = 0, noAoLandMean = 0, landMaskN = 0;
-                    for (let k = 0; k < landPx.length; k += 4) {
-                        if (landPx[k + 3] > 0.5 && noAoPx[k + 3] > 0.03) {
-                            realLandMean += (landPx[k] + landPx[k + 1]);
-                            noAoLandMean += (noAoPx[k] + noAoPx[k + 1]) * 16.0;
-                            landMaskN++;
+                    let realLandMean = 0, noAoLandMean = 0, noShadowMean = 0, shadowedPixels = 0, landMaskN = 0;
+                    let lowTreeDelta = 0, lowTreeN = 0, highTreeDelta = 0, highTreeN = 0;
+                    let strataDeltaSum = 0;
+                    const realCliff = [], flatCliff = [];
+                    for (let gy = 0; gy < q.land_.h; gy++) {
+                        const y = q.land_.h - 1 - gy;
+                        for (let x = 0; x < q.land_.w; x++) {
+                            const k = (gy * q.land_.w + x) * 4;
+                            if (baseSingle[k + 3] > 0.03) {
+                                const bVal = (baseSingle[k] + baseSingle[k + 1]) * 16.0;
+                                const nsVal = (noShadowPx[k] + noShadowPx[k + 1]) * 16.0;
+                                realLandMean += bVal;
+                                noAoLandMean += (noAoPx[k] + noAoPx[k + 1]) * 16.0;
+                                noShadowMean += nsVal;
+                                if (nsVal - bVal > 0.02) shadowedPixels++;
+                                landMaskN++;
+                                const tDelta = (noTreesPx[k] + noTreesPx[k + 1]) * 16.0 - bVal;
+                                if (x < q.land_.w * 0.48 && y >= 335 && y <= 380) { lowTreeDelta += tDelta; lowTreeN++; }
+                                if (x < q.land_.w * 0.48 && y >= 250 && y <= 295) { highTreeDelta += tDelta; highTreeN++; }
+                                if (x >= 260 && x <= 340 && y >= 245 && y <= 305) {
+                                    const fVal = (flatRockPx[k] + flatRockPx[k + 1]) * 16.0;
+                                    realCliff.push(bVal);
+                                    flatCliff.push(fVal);
+                                    strataDeltaSum += Math.abs(bVal - fVal);
+                                }
+                            }
                         }
                     }
                     realLandMean /= Math.max(1, landMaskN);
                     noAoLandMean /= Math.max(1, landMaskN);
+                    noShadowMean /= Math.max(1, landMaskN);
+                    lowTreeDelta /= Math.max(1, lowTreeN);
+                    highTreeDelta /= Math.max(1, highTreeN);
+                    const arrStd = arr => {
+                        const m = arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length);
+                        return Math.sqrt(arr.reduce((a, b) => a + (b - m) * (b - m), 0) / Math.max(1, arr.length));
+                    };
+                    const ablation = {
+                        realLandMean, noAoLandMean, noShadowMean, shadowedPixels,
+                        lowTreeDelta, highTreeDelta,
+                        strataDelta: strataDeltaSum / Math.max(1, realCliff.length),
+                        realCliffStd: arrStd(realCliff), flatCliffStd: arrStd(flatCliff),
+                    };
 
                     // Frame stats across t=3, 38, 140: sky vs land, wet shore vs mid-slope, cliff strata std,
                     // and progressive 3-range paleness (rock-floor p25) + blue shift (B/R).
@@ -574,16 +647,16 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                             valleyAo: valleyAoSum / Math.max(1, valleyAoN),
                             ridgeAo: ridgeAoSum / Math.max(1, ridgeAoN),
                         },
-                        realLandMean, noAoLandMean,
+                        ablation,
                         frameStats,
                         rgba8Err, fjordMinY, restoredFired, restoreErr,
                     };
-                }""")
+                }""", {"raySrc": ray_src, "landFrag": land_frag})
 
                 # Print exact synchronized SwiftShader timings for transparent recording in docs/design-log.md.
                 print(f"[aurora-timings] cold={diag['coldMs']:.1f}ms maxDraw={diag['maxDrawMs']:.1f}ms "
                       f"resize={diag['resizeMs']:.1f}ms warmPerFrame={diag['warm100Ms']/100:.1f}ms "
-                      f"confluences={diag['geo']['confluences']} treeBands={diag['geo']['treeBands']}")
+                      f"confluences={diag['geo']['confluences']} ablation={diag['ablation']}")
 
                 # 1. Curtains GLSL ES 3.00 cleanup must preserve baseline output within 1e-4.
                 old_c = np.array(old_curtains["px"], dtype=np.float32)
@@ -603,7 +676,7 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                 self.assertGreater(diag["maxDrawMs"], 0.5)
                 self.assertGreater(diag["resizeMs"], 1.0)
 
-                # 3. Full 2048x2048 world-space geomorphology assertions (true D8 steepest-descent confluences + thinning 3D trees).
+                # 3. Full 2048x2048 interior world-space geomorphology assertions (true D8 steepest-descent confluences).
                 geo = diag["geo"]
                 self.assertGreater(geo["fjordCells"], 10000, "missing submerged glacier fjord floor")
                 self.assertGreater(geo["cliffCells"], 5000, f"insufficient >50 deg cliffs ({geo['cliffCells']})")
@@ -612,14 +685,23 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                 self.assertGreater(geo["hvDrops"], 100, f"missing hanging valley outlet drops ({geo['hvDrops']})")
                 self.assertLess(geo["valleyAo"], geo["ridgeAo"] - 0.05,
                                 f"valley sky-AO ({geo['valleyAo']:.3f}) must be darker than ridges ({geo['ridgeAo']:.3f})")
-                self.assertGreater(geo["treeBands"][0], geo["treeBands"][1],
-                                   f"3D spruce spire prominence must thin from low ({geo['treeBands'][0]:.6f}) to mid ({geo['treeBands'][1]:.6f})")
-                self.assertGreater(geo["treeBands"][1], geo["treeBands"][2],
-                                   f"3D spruce spire prominence must thin from mid ({geo['treeBands'][1]:.6f}) to high ({geo['treeBands'][2]:.6f})")
 
-                # 4. Controlled AO comparison: real sky-AO darkens land strictly vs sky_ao=1.0.
-                self.assertLess(diag["realLandMean"], diag["noAoLandMean"] * 0.90,
-                                f"real sky-AO land ({diag['realLandMean']:.5f}) must be darker than no-AO ({diag['noAoLandMean']:.5f})")
+                # 4. Controlled live-shader ablation proofs (zero proxies): sky-AO, ridge self-shadows, conifers, strata.
+                ab = diag["ablation"]
+                self.assertLess(ab["realLandMean"], ab["noAoLandMean"] * 0.90,
+                                f"real sky-AO land ({ab['realLandMean']:.5f}) must be darker than no-AO ({ab['noAoLandMean']:.5f})")
+                self.assertLess(ab["realLandMean"], ab["noShadowMean"],
+                                f"real ridge-shadowed land ({ab['realLandMean']:.5f}) must be darker than unshadowed ({ab['noShadowMean']:.5f})")
+                self.assertGreater(ab["shadowedPixels"], 500,
+                                   f"expected >500 ridge-shadowed pixels (got {ab['shadowedPixels']})")
+                self.assertGreater(ab["lowTreeDelta"], 0.01,
+                                   f"rendered lower-slope conifers must darken lower slopes ({ab['lowTreeDelta']:.5f})")
+                self.assertGreater(ab["lowTreeDelta"], ab["highTreeDelta"] * 2.0,
+                                   f"rendered conifers must thin with height (low {ab['lowTreeDelta']:.5f} vs high {ab['highTreeDelta']:.5f})")
+                self.assertGreater(ab["strataDelta"], 0.005,
+                                   f"geological strata must measurably modulate cliff rock ({ab['strataDelta']:.5f})")
+                self.assertGreater(ab["realCliffStd"], ab["flatCliffStd"],
+                                   f"geological strata must increase cliff contrast ({ab['realCliffStd']:.5f} vs flat {ab['flatCliffStd']:.5f})")
 
                 # 5. Sky > land, wet shoreline darker than mid-slope, stratified bare cliff contrast, and progressive 3-range paleness & blue shift.
                 for ts in ("3", "38", "140"):
