@@ -34,7 +34,7 @@ title: "TODO-02 -- GPU scenes, equal to the design"
 
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
-| 1 | §1 | Every shader through the pinned compiler | T03 §12, T03 §13, T03 §14 | [ ] |
+| 1 | §1 | Every shader through the pinned compiler | T03 §12, T03 §13, T03 §14 | [x] |
 | 2 | §2 | GPU canvas and render targets | §1, T01 §4 | [ ] |
 | 3 | §3 | Bloom, film curve and dither | §2 | [ ] |
 | 4 | §4 | Silk on the GPU | §2 | [ ] |
@@ -77,9 +77,12 @@ Nobody has yet put shaders of this size through the SDK's compiler. This finds o
 - [x] Keep one copy of the hashes and noise in `src/gpu/common.hlsl`. Done when: a test finds no second definition of `h1`, `h3`, `h4`, `vn` or `fbm`. Cheaper substitute: a copy in each file.
 - [x] Write `tools/build_shaders.py` that compiles every shader of `src/gpu/` with the pinned SDK. Done when: a second run gives the same bytes and a broken shader is named. Cheaper substitute: a command typed by hand.
 - [x] Answer each refusal of the compiler in `docs/shaders.md`. Done when: each has the line, the cause and either a way round it in the shader or a commit in the SDK with `contribute.py`. Cheaper substitute: a list for later.
-- [ ] Commit: `gpu: the shaders compile`
+- [x] Commit: `gpu: the shaders compile`
 
 **Test checkpoint:** `python3 tools/build_shaders.py` exits 0 twice with the same bytes, and fails when one shader is broken.
+
+> **Verified:** 2026-12-17 | §1 | e3d8e993b6d1cf0d1a186b1994a6ec5ca145b8bc
+> **Review:** `docs/reviews/d01-t02-s1.json`
 
 ## 2. GPU canvas and render targets
 

@@ -16,7 +16,7 @@ Sections: 5 | Checklist items: 43
 | [x]    | D01 T03 §12 | Star clouds that look like clouds        | none  | 8     |
 | [x]    | D01 T03 §13 | Real mountains for Aurora                | none  | 10    |
 | [x]    | D01 T03 §14 | More kinds of life in Drift              | none  | 10    |
-| [ ]    | D01 T02 §1  | Every shader through the pinned compiler | none  | 8     |
+| [x]    | D01 T02 §1  | Every shader through the pinned compiler | none  | 8     |
 
 ### Phase 1: Engine and CPU painters
 
@@ -108,6 +108,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 3/53 verified sections, 2 ready to run now.
+Progress: 4/53 verified sections, 1 ready to run now.
 
-Checklist: 41/333 items completed (includes Commit items).
+Checklist: 42/333 items completed (includes Commit items).
