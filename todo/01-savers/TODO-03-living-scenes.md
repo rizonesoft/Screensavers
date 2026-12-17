@@ -44,7 +44,7 @@ title: "TODO-03 -- Living scenes"
 | 9 | §9 | Places to fly through | T02 §7 | [ ] |
 | 10 | §10 | Rain that comes in showers | T01 §3, T02 §5 | [ ] |
 | 11 | §11 | A clock in living light | T01 §7 | [ ] |
-| 12 | §12 | Star clouds that look like clouds | -- | [ ] |
+| 12 | §12 | Star clouds that look like clouds | -- | [x] |
 | 13 | §13 | Real mountains for Aurora | -- | [ ] |
 | 14 | §14 | More kinds of life in Drift | -- | [ ] |
 | 15 | §15 | Schools that behave like real schools | §4, §14 | [ ] |
@@ -384,6 +384,9 @@ The operator on 2026-12-17: "make it look less like cotton and more like clouds"
 - [x] Commit: `design: star clouds that look like clouds`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with all 20 states (including the new starfield frames), `python3 design/check_preview.py --frames docs/design-log/starfield-old --savers starfield` fails on all 3 archived starfield states, and `python3 -m unittest tests.test_starfield_clouds` passes.
+
+> **Verified:** 2026-12-17 | §12 | 4bcec6bb896ca76e282f528fd3765323560c058e
+> **Review:** `docs/reviews/d01-t03-s12.json`
 
 ## 13. Real mountains for Aurora
 
