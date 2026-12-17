@@ -598,6 +598,82 @@ class CheckFramesTests(unittest.TestCase):
         self.assertEqual((ref_dir / "aurora-3.png").read_bytes(), good_bytes)
         self.assertEqual((cand_dir / "aurora-3.png").read_bytes(), good_bytes)
 
+    def test_strict_failure_diagnostics_lock_and_recover_interrupted_txn(self):
+        silk_states = ["silk-3", "silk-38", "silk-140"]
+        ref_dir = self.root / "ref_strict_diag"
+        cand_dir = self.root / "cand_strict_diag"
+        ref_dir.mkdir()
+        cand_dir.mkdir()
+        _copy_states(CP.FRAMES, ref_dir, silk_states)
+        _copy_states(CP.FRAMES, cand_dir, silk_states)
+
+        # Create a mutated silk-3 PNG (pixel mismatch) to serve as the backed-up consistent candidate.
+        arr = np.asarray(Image.open(cand_dir / "silk-3.png").convert("RGB")).copy()
+        arr[:, :, :] = 255 - arr
+        mutated_path = self.root / "mutated_silk3.png"
+        Image.fromarray(arr).save(mutated_path)
+        mutated_bytes = mutated_path.read_bytes()
+
+        # Simulate a strict subprocess mismatch followed by an interrupted txn appearing before parent diagnostics run.
+        orig_run = CF.subprocess.run
+
+        def fake_cp_run(cmd, *args, **kwargs):
+            res = orig_run(cmd, *args, **kwargs)
+            # Plant an interrupted in_progress txn in cand_dir right before check_frames constructs diagnostics.
+            txn = cand_dir / ".check_preview_txn"
+            txn.mkdir(exist_ok=True)
+            (txn / "silk-3.png.bak").write_bytes(mutated_bytes)
+            (txn / "manifest.json").write_text(json.dumps({
+                "state": "in_progress",
+                "entries": [{"name": "silk-3.png", "existed": True, "backup": "silk-3.png.bak"}],
+            }), encoding="utf-8")
+            (cand_dir / "silk-3.png").write_bytes(b"CORRUPT-AFTER-SUBPROCESS")
+            return subprocess.CompletedProcess(cmd, 1, stdout="silk-3: mismatch\n", stderr="")
+
+        with mock.patch.object(CF.subprocess, "run", side_effect=fake_cp_run):
+            rc = CF.main([
+                "--frames", str(ref_dir),
+                "--candidate", str(cand_dir),
+                "--scratch", str(self.scratch),
+                "silk",
+            ])
+        self.assertEqual(rc, 1)
+        self.assertFalse((cand_dir / ".check_preview_txn").exists())
+        self.assertEqual((cand_dir / "silk-3.png").read_bytes(), mutated_bytes)
+        diff_jsons = list(self.scratch.rglob("silk-3-diff.json"))
+        self.assertEqual(len(diff_jsons), 1)
+        data = json.loads(diff_jsons[0].read_text(encoding="utf-8"))
+        self.assertEqual(data["reason"], "pixel_limit")
+
+    def test_cleanup_preserves_manifest_on_transient_backup_unlink_error(self):
+        work_dir = self.root / "cleanup_order"
+        work_dir.mkdir()
+        txn = work_dir / ".check_preview_txn"
+        txn.mkdir()
+        bak = txn / "silk-3.png.bak"
+        bak.write_bytes(b"BACKUP-DATA")
+        manifest = txn / "manifest.json"
+        manifest.write_text(json.dumps({"state": "committed", "entries": []}), encoding="utf-8")
+
+        orig_unlink = Path.unlink
+
+        def fail_bak_unlink(path_self, *args, **kwargs):
+            if path_self.name == "silk-3.png.bak":
+                raise PermissionError("simulated Windows sharing violation")
+            return orig_unlink(path_self, *args, **kwargs)
+
+        with mock.patch.object(Path, "unlink", fail_bak_unlink):
+            CP._cleanup_txn_dir(txn)
+
+        # Both the locked backup and manifest.json must remain so a later reader can recover cleanly.
+        self.assertTrue(bak.is_file())
+        self.assertTrue(manifest.is_file())
+
+        # Once the transient lock clears, locked_dir_for_read must recover and remove .check_preview_txn cleanly.
+        with CP.locked_dir_for_read(work_dir):
+            pass
+        self.assertFalse(txn.exists())
+
 
 @unittest.skipUnless(CF.can_run_windows_exe(), "needs Windows or WSL to run saver-frames.exe")
 class NativeSaverFramesTests(unittest.TestCase):

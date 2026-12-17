@@ -246,6 +246,35 @@ def _validate_safe_single_name(name, label):
     return name
 
 
+def _cleanup_txn_dir(txn_dir):
+    """Remove non-manifest files first; unlink manifest.json and rmdir only once no backup files remain."""
+    manifest_child = None
+    leftover = False
+    for child in list(txn_dir.iterdir()):
+        if is_link_or_junction(child):
+            raise OSError(f"refusing to unlink symlink or junction inside transaction directory: {child}")
+        if child.name == "manifest.json":
+            manifest_child = child
+            continue
+        try:
+            child.unlink()
+        except OSError as cleanup_exc:
+            leftover = True
+            print(f"check_preview: failed to remove txn file {child}: {cleanup_exc}", file=sys.stderr)
+    if leftover:
+        return
+    if manifest_child is not None and os.path.lexists(manifest_child):
+        try:
+            manifest_child.unlink()
+        except OSError as cleanup_exc:
+            print(f"check_preview: failed to remove txn file {manifest_child}: {cleanup_exc}", file=sys.stderr)
+            return
+    try:
+        txn_dir.rmdir()
+    except OSError as cleanup_exc:
+        print(f"check_preview: failed to remove txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+
+
 def _recover_interrupted_txn(txn_dir, parent_dir):
     """Recover an interrupted transaction: restore backups if in_progress, or finish cleanup if committed."""
     import json
@@ -292,17 +321,8 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
                     os.replace(bak_path, dest)
             elif entry.get("existed") is False and os.path.lexists(dest):
                 os.unlink(dest)
-    for child in list(txn_dir.iterdir()):
-        if is_link_or_junction(child):
-            raise OSError(f"refusing to unlink symlink or junction inside transaction directory: {child}")
-        try:
-            child.unlink()
-        except OSError as cleanup_exc:
-            print(f"check_preview: failed to remove recovered txn file {child}: {cleanup_exc}", file=sys.stderr)
-    try:
-        txn_dir.rmdir()
-    except OSError as cleanup_exc:
-        print(f"check_preview: failed to remove recovered txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+        _write_manifest(txn_dir, {"state": "committed", "entries": []})
+    _cleanup_txn_dir(txn_dir)
 
 
 @contextlib.contextmanager
@@ -384,29 +404,17 @@ def atomic_save_png_set(entries, optimize=False):
                     except OSError as cleanup_exc:
                         print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
             if not rollback_errors and txn_dir.is_dir():
-                for child in list(txn_dir.iterdir()):
-                    try:
-                        child.unlink()
-                    except OSError as cleanup_exc:
-                        print(f"check_preview: failed to remove txn file {child}: {cleanup_exc}", file=sys.stderr)
                 try:
-                    txn_dir.rmdir()
+                    _write_manifest(txn_dir, {"state": "committed", "entries": []})
                 except OSError as cleanup_exc:
-                    print(f"check_preview: failed to remove txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+                    print(f"check_preview: failed to mark rolled-back txn manifest: {cleanup_exc}", file=sys.stderr)
+                _cleanup_txn_dir(txn_dir)
             if rollback_errors:
                 raise OSError(f"rollback failed (persisted backups kept in {txn_dir}): {'; '.join(rollback_errors)}")
             raise
-        # Transaction committed cleanly: remove persisted backups and sweep dead-PID orphans.
+        # Transaction committed cleanly: remove persisted backups (keeping manifest.json until all backups are gone).
         if txn_dir.is_dir():
-            for child in list(txn_dir.iterdir()):
-                try:
-                    child.unlink()
-                except OSError as cleanup_exc:
-                    print(f"check_preview: failed to remove txn file {child}: {cleanup_exc}", file=sys.stderr)
-            try:
-                txn_dir.rmdir()
-            except OSError as cleanup_exc:
-                print(f"check_preview: failed to remove txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+            _cleanup_txn_dir(txn_dir)
         for dest, tmp in staged:
             _sweep_dead_orphans(dest, skip=tmp)
 
