@@ -26,7 +26,8 @@ float ridged(float3 p, int m, int s) {
 }
 
 float4 main(FSIn inp) : SV_Target {
-    float3 p = float3(inp.uv, layer);
+    // Data texture slice: write at top-down tex_uv so 3D SampleLevel(smp, fp, 0) reads the exact same (u, v).
+    float3 p = float3(inp.tex_uv, layer);
     float3 wv = float3(smoothn(p, 3, 1) - 0.5, smoothn(p, 3, 2) - 0.5, smoothn(p, 3, 3) - 0.5);
     float3 wp = frac(p + wv * 0.14);
     float body = 0.52 * smoothn(wp, 3, 5) + 0.28 * ridged(wp, 6, 6)

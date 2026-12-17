@@ -94,7 +94,7 @@ def run_tree(cmd, timeout=120, env=None):
 
 
 class _DirLock:
-    """Cross-process exclusive lock for atomic shader set publication."""
+    """Cross-process exclusive lock serializing generation switches in out_dir."""
 
     def __init__(self, target_dir):
         key = hashlib.sha256(str(Path(target_dir).resolve()).encode("utf-8")).hexdigest()[:16]
@@ -135,56 +135,20 @@ def _write_json_atomic(path, payload):
     os.replace(tmp, path)
 
 
-def _copy_atomic(src, dst):
-    """Non-destructively copy src to dst via temp file + fsync + os.replace (never consumes src)."""
-    dst = Path(dst)
-    tmp = dst.parent / f".{dst.name}.{os.getpid()}.rb.tmp"
-    data = Path(src).read_bytes()
-    with open(tmp, "wb") as fh:
-        fh.write(data)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, dst)
-
-
-def _recover_interrupted_txn(txn_dir, out_dir):
-    manifest_path = txn_dir / "manifest.json"
-    if not manifest_path.is_file():
-        leftovers = [p.name for p in txn_dir.iterdir()]
-        if all(name.endswith(".tmp") for name in leftovers):
-            shutil.rmtree(txn_dir)
-            return
-        raise OSError(f"interrupted shader transaction {txn_dir} has missing manifest; refusing to delete backups")
-    data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    state = data.get("state")
-    entries = data.get("entries", [])
-    if state in ("preparing", "committed"):
-        shutil.rmtree(txn_dir)
-        return
-    if state != "in_progress":
-        raise OSError(f"interrupted shader transaction {txn_dir} has unknown state {state!r}")
-    # Non-destructive restoration: backups stay intact until EVERY entry is restored cleanly.
-    for meta in entries:
-        dest = out_dir / meta["name"]
-        if not meta["existed"]:
-            if os.path.lexists(dest):
-                os.unlink(dest)
-        else:
-            bak = txn_dir / meta["backup"]
-            if not bak.is_file():
-                raise OSError(f"missing backup {bak} during shader rollback")
-            _copy_atomic(bak, dest)
-    shutil.rmtree(txn_dir)
-
-
-def _prune_old_generations(out_dir, active_gen):
+def _prune_inactive_generations(out_dir, active_gen):
+    """Best-effort cleanup of stale .gen-* directories; never touches active_gen."""
     for child in out_dir.iterdir():
         if child.is_dir() and child.name.startswith(".gen-") and child.name != active_gen:
             shutil.rmtree(child, ignore_errors=True)
+        elif child.is_file() and child.name.startswith(f".{CURRENT_MANIFEST}.") and child.name.endswith(".tmp"):
+            try:
+                child.unlink()
+            except OSError:
+                pass
 
 
 def resolve_published_dir(out_dir):
-    """Resolve the active immutable generation directory from out_dir/CURRENT.json."""
+    """Resolve and checksum-verify the active immutable generation directory from out_dir/CURRENT.json."""
     out_dir = Path(out_dir)
     manifest_path = out_dir / CURRENT_MANIFEST
     if not manifest_path.is_file():
@@ -207,20 +171,28 @@ def resolve_published_dir(out_dir):
     return gen_dir
 
 
-def publish_file_set(out_dir, staged_entries):
-    """Publish staged .c files into an immutable generation switched atomically via CURRENT.json, plus idempotent top-level mirror."""
+def publish_generation(out_dir, staged_entries, is_subset=False):
+    """Publish staged .c files into a new immutable generation switched by one atomic CURRENT.json replace."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    txn_dir = out_dir / ".build_shaders_txn"
     with _DirLock(out_dir):
-        if txn_dir.is_dir():
-            _recover_interrupted_txn(txn_dir, out_dir)
+        manifest_path = out_dir / CURRENT_MANIFEST
+        if is_subset and manifest_path.is_file():
+            prev = json.loads(manifest_path.read_text(encoding="utf-8"))
+            prev_files = set(prev.get("files", {}).keys())
+            new_files = {name for name, _ in staged_entries}
+            if prev_files and not prev_files.issubset(new_files):
+                raise SystemExit(
+                    f"build_shaders: refusing to publish partial subset into {out_dir} which already holds "
+                    f"generation {prev.get('generation')} ({len(prev_files - new_files)} unrelated files); "
+                    "run a full build or use a fresh --out"
+                )
 
-        # 1. Populate immutable generation directory and switch CURRENT.json in one atomic os.replace.
         gen_name = f".gen-{uuid.uuid4().hex[:12]}"
         gen_dir = out_dir / gen_name
         gen_dir.mkdir(parents=True, exist_ok=False)
         file_hashes = {}
+        switched = False
         try:
             for dest_name, staged_path in staged_entries:
                 raw = Path(staged_path).read_bytes()
@@ -230,56 +202,16 @@ def publish_file_set(out_dir, staged_entries):
                     fh.write(raw)
                     fh.flush()
                     os.fsync(fh.fileno())
+            # Single atomic generation switch: prior generation stays intact until this os.replace succeeds.
+            _write_json_atomic(manifest_path, {"generation": gen_name, "files": file_hashes})
+            switched = True
         except BaseException:
-            shutil.rmtree(gen_dir, ignore_errors=True)
+            # Only remove the unpublished gen_dir if CURRENT.json has NOT been switched to it.
+            if not switched:
+                shutil.rmtree(gen_dir, ignore_errors=True)
             raise
-
-        # 2. Mirror top-level files transactionally with non-destructive backups so interrupted rollback is always retryable.
-        manifest_entries = []
-        committed = []
-        try:
-            txn_dir.mkdir(exist_ok=True)
-            _write_json_atomic(txn_dir / "manifest.json", {"state": "preparing", "entries": []})
-            for dest_name, _ in staged_entries:
-                dest = out_dir / dest_name
-                if dest.is_file():
-                    bak_name = f"{dest_name}.bak"
-                    bak_path = txn_dir / bak_name
-                    with open(bak_path, "wb") as bh:
-                        bh.write(dest.read_bytes())
-                        bh.flush()
-                        os.fsync(bh.fileno())
-                    manifest_entries.append({"name": dest_name, "existed": True, "backup": bak_name})
-                else:
-                    manifest_entries.append({"name": dest_name, "existed": False, "backup": None})
-            _write_json_atomic(txn_dir / "manifest.json", {"state": "in_progress", "entries": manifest_entries})
-            for (dest_name, staged_path), meta in zip(staged_entries, manifest_entries):
-                dest = out_dir / dest_name
-                os.replace(staged_path, dest)
-                committed.append((dest, meta))
-            # Single atomic generation switch visible to consumers of CURRENT.json.
-            _write_json_atomic(out_dir / CURRENT_MANIFEST, {"generation": gen_name, "files": file_hashes})
-            _write_json_atomic(txn_dir / "manifest.json", {"state": "committed", "entries": manifest_entries})
-        except BaseException:
-            shutil.rmtree(gen_dir, ignore_errors=True)
-            rollback_ok = True
-            for dest, meta in reversed(committed):
-                try:
-                    if not meta["existed"]:
-                        if os.path.lexists(dest):
-                            os.unlink(dest)
-                    else:
-                        bak = txn_dir / meta["backup"]
-                        if bak.is_file():
-                            _copy_atomic(bak, dest)
-                except OSError:
-                    rollback_ok = False
-            # Keep txn_dir and ALL backups intact if any rollback failed so the next retry can finish recovery.
-            if rollback_ok and txn_dir.is_dir():
-                shutil.rmtree(txn_dir, ignore_errors=True)
-            raise
-        shutil.rmtree(txn_dir, ignore_errors=True)
-        _prune_old_generations(out_dir, gen_name)
+        _prune_inactive_generations(out_dir, gen_name)
+        return gen_dir
 
 
 def extract_c_array_bytes(c_text, symbol):
@@ -359,12 +291,6 @@ def build_all(src_dir=DEFAULT_SRC, out_dir=DEFAULT_OUT, sdk_json=DEFAULT_SDK_JSO
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Recover any previously interrupted publication BEFORE compiling or checking outputs.
-    txn_dir = out_dir / ".build_shaders_txn"
-    with _DirLock(out_dir):
-        if txn_dir.is_dir():
-            _recover_interrupted_txn(txn_dir, out_dir)
-
     pinned_dir, shaders_py, tiers_json = resolve_pinned_sdk(sdk_json)
 
     chk = run_tree([sys.executable, "-B", str(shaders_py), "check-compiler"], timeout=60)
@@ -373,7 +299,9 @@ def build_all(src_dir=DEFAULT_SRC, out_dir=DEFAULT_OUT, sdk_json=DEFAULT_SDK_JSO
         raise SystemExit(f"build_shaders: pinned compiler unavailable ({detail})")
 
     targets = SHADERS
+    is_subset = False
     if only:
+        is_subset = True
         unknown = []
         matched = []
         for req in only:
@@ -387,14 +315,6 @@ def build_all(src_dir=DEFAULT_SRC, out_dir=DEFAULT_OUT, sdk_json=DEFAULT_SDK_JSO
         if unknown:
             raise SystemExit(f"build_shaders: unknown shader name(s): {', '.join(unknown)}")
         targets = tuple(matched)
-        # Refuse to publish a partial subset on top of a different existing published generation.
-        existing_c = {p.name for p in out_dir.glob("*.c")}
-        target_c = {t[4] for t in targets}
-        if existing_c and not existing_c.issubset(target_c):
-            raise SystemExit(
-                f"build_shaders: refusing to publish partial subset into {out_dir} which already holds "
-                f"other shaders ({len(existing_c - target_c)} unrelated files); run a full build or use a fresh --out"
-            )
 
     with tempfile.TemporaryDirectory(prefix=".stage_shaders_", dir=str(out_dir)) as stage_td:
         stage_dir = Path(stage_td)
@@ -422,7 +342,7 @@ def build_all(src_dir=DEFAULT_SRC, out_dir=DEFAULT_OUT, sdk_json=DEFAULT_SDK_JSO
                 raise SystemExit(f"build_shaders: {source} ({profile} entry={entry}): {err}") from None
             staged_entries.append((output, staged_c))
 
-        publish_file_set(out_dir, staged_entries)
+        publish_generation(out_dir, staged_entries, is_subset=is_subset)
     return len(staged_entries)
 
 

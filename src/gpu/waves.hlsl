@@ -13,7 +13,7 @@ float4 main(FSIn inp) : SV_Target {
     [loop]
     for (int i = 0; i < 46; i++) {
         float2 K = k[i].xy * TAU / 18.0;
-        float p = TAU * dot(k[i].xy, inp.uv) + k[i].w;
+        float p = TAU * dot(k[i].xy, inp.tex_uv) + k[i].w;
         float s = sin(p) * k[i].z;
         h += s;
         g += K * k[i].z * cos(p);

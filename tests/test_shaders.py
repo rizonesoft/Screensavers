@@ -139,11 +139,12 @@ class ShaderManifestAndSourceTests(unittest.TestCase):
             self.assertIn("sunlight(inp.W)", ps_part, f"{name} PS missing sunlight(inp.W)")
             self.assertIn("focus_wave(p, 0.8)", src, f"{name} missing 0.8 LOD wave read in sunlight")
 
-        # D3D11 top-down render-target UV convention in fullscreen.hlsl and all render-target sampling passes.
+        # D3D11 top-down render-target UV convention in fullscreen.hlsl, RT sampling passes, and procedural data-texture writers.
         fs_src = strip_hlsl_comments((SRC_DIR / "fullscreen.hlsl").read_text(encoding="utf-8"))
         self.assertIn("o.tex_uv = float2(uv.x, 1.0 - uv.y)", fs_src)
-        for name in ("down.hlsl", "up.hlsl", "grade.hlsl", "cloudmix.hlsl", "blur.hlsl", "water.hlsl", "skyback.hlsl"):
-            self.assertIn("inp.tex_uv", (SRC_DIR / name).read_text(encoding="utf-8"), f"{name} must sample RT via inp.tex_uv")
+        for name in ("down.hlsl", "up.hlsl", "grade.hlsl", "cloudmix.hlsl", "blur.hlsl",
+                     "water.hlsl", "skyback.hlsl", "waves.hlsl", "peaks.hlsl", "cloudnoise.hlsl"):
+            self.assertIn("inp.tex_uv", (SRC_DIR / name).read_text(encoding="utf-8"), f"{name} must use inp.tex_uv")
         self.assertIn("rt_uv(", shore_src)
 
         # D3D11 [0, w] clip-depth conversion in all 5 Drift view_proj functions.
@@ -180,12 +181,10 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             expected_files = sorted(row[4] for row in BS.SHADERS)
             self.assertEqual(sorted(f.name for f in gen1.glob("*.c")), expected_files)
             self.assertEqual(sorted(f.name for f in gen2.glob("*.c")), expected_files)
-            self.assertEqual(sorted(f.name for f in p1.glob("*.c")), expected_files)
             for fname in expected_files:
                 b1 = (gen1 / fname).read_bytes()
                 b2 = (gen2 / fname).read_bytes()
                 self.assertEqual(b1, b2, f"non-deterministic output for {fname}")
-                self.assertEqual((p1 / fname).read_bytes(), b1)
                 self.assertGreater(len(b1), 100)
 
     def test_bytecode_verification_rejects_corruption_wrong_profile_and_bad_size(self):
@@ -197,7 +196,7 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="sh_chk_") as td:
             out_dir = Path(td)
             BS.build_all(out_dir=out_dir, only=["silk"])
-            c_path = out_dir / "silk_ps.c"
+            c_path = BS.resolve_published_dir(out_dir) / "silk_ps.c"
             BS.verify_emitted_c(c_path, "shader_silk_ps", "ps_5_0", shaders_py, tiers_json, out_dir)
             with self.assertRaises(RuntimeError):
                 BS.verify_emitted_c(c_path, "shader_silk_ps", "vs_5_0", shaders_py, tiers_json, out_dir)
@@ -215,8 +214,9 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             out_dir = base / "out"
             shutil.copytree(SRC_DIR, src_copy)
             BS.build_all(src_dir=src_copy, out_dir=out_dir, only=["silk", "grade"])
-            orig_silk = (out_dir / "silk_ps.c").read_bytes()
-            orig_grade = (out_dir / "grade_ps.c").read_bytes()
+            gen0 = BS.resolve_published_dir(out_dir)
+            orig_silk = (gen0 / "silk_ps.c").read_bytes()
+            orig_grade = (gen0 / "grade_ps.c").read_bytes()
 
             # Unknown shader name must fail nonzero even when paired with a valid name.
             res_unk = BS.run_tree(
@@ -227,7 +227,7 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             self.assertNotEqual(res_unk.returncode, 0)
             self.assertIn("nonexistent_shader", res_unk.stderr + res_unk.stdout)
 
-            # Partial subset into directory holding other shaders must be refused (no mixed generation).
+            # Partial subset into directory holding other shaders must be refused under lock (no mixed generation).
             res_mix = BS.run_tree(
                 [sys.executable, "-B", str(ROOT / "tools" / "build_shaders.py"),
                  "--src", str(src_copy), "--out", str(out_dir), "--shader", "silk"],
@@ -236,7 +236,7 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             self.assertNotEqual(res_mix.returncode, 0)
             self.assertIn("partial subset", res_mix.stderr + res_mix.stdout)
 
-            # Break grade.hlsl: fails nonzero naming grade.hlsl and preserves prior outputs.
+            # Break grade.hlsl: fails nonzero naming grade.hlsl and preserves prior published generation.
             (src_copy / "grade.hlsl").write_text("#include \"common.hlsl\"\nfloat4 main(FSIn i) : SV_Target { return BAD_SYM; }\n", encoding="utf-8")
             res = BS.run_tree(
                 [sys.executable, "-B", str(ROOT / "tools" / "build_shaders.py"),
@@ -245,8 +245,9 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             )
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("grade.hlsl", res.stderr + res.stdout)
-            self.assertEqual((out_dir / "silk_ps.c").read_bytes(), orig_silk)
-            self.assertEqual((out_dir / "grade_ps.c").read_bytes(), orig_grade)
+            gen_after = BS.resolve_published_dir(out_dir)
+            self.assertEqual((gen_after / "silk_ps.c").read_bytes(), orig_silk)
+            self.assertEqual((gen_after / "grade_ps.c").read_bytes(), orig_grade)
 
             # Restore grade.hlsl, break common.hlsl: fails compiling through #include "common.hlsl".
             shutil.copy2(SRC_DIR / "grade.hlsl", src_copy / "grade.hlsl")
@@ -258,54 +259,56 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             )
             self.assertNotEqual(res2.returncode, 0)
             self.assertIn("silk.hlsl", res2.stderr + res2.stdout)
-            self.assertEqual((out_dir / "silk_ps.c").read_bytes(), orig_silk)
+            self.assertEqual((BS.resolve_published_dir(out_dir) / "silk_ps.c").read_bytes(), orig_silk)
 
-    def test_interrupted_rollback_stays_recoverable_and_bad_pin_fails(self):
-        with tempfile.TemporaryDirectory(prefix="sh_txn_") as td:
+    def test_atomic_generation_switch_failure_orphan_pruning_and_bad_pin(self):
+        with tempfile.TemporaryDirectory(prefix="sh_gen_") as td:
             base = Path(td)
             out_dir = base / "out"
             out_dir.mkdir()
-            (out_dir / "a.c").write_bytes(b"old-a")
-            (out_dir / "b.c").write_bytes(b"old-b")
             s1, s2 = base / "s1.c", base / "s2.c"
-            s1.write_bytes(b"new-a")
-            s2.write_bytes(b"new-b")
+            s1.write_bytes(b"gen1-a")
+            s2.write_bytes(b"gen1-b")
+            gen1 = BS.publish_generation(out_dir, [("a.c", s1), ("b.c", s2)])
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen1)
 
-            # Inject failure on 2nd replace (b.c) AND ALSO fail rollback on a.c: backups must stay intact!
+            # Inject failure on CURRENT.json atomic switch: gen1 must remain active and intact!
+            n1, n2 = base / "n1.c", base / "n2.c"
+            n1.write_bytes(b"gen2-a")
+            n2.write_bytes(b"gen2-b")
             real_replace = os.replace
-            state = {"n": 0, "fail_rb": True}
 
-            def double_fault_replace(src, dst):
-                dst_p = Path(dst)
-                if dst_p.parent == out_dir:
-                    if str(src).endswith(".rb.tmp") and state["fail_rb"]:
-                        raise PermissionError("simulated lock during rollback of a.c")
-                    state["n"] += 1
-                    if state["n"] == 2:
-                        raise PermissionError("simulated lock on b.c")
+            def fail_manifest_switch(src, dst):
+                if Path(dst).name == BS.CURRENT_MANIFEST:
+                    raise PermissionError("simulated failure switching CURRENT.json")
                 return real_replace(src, dst)
 
-            BS.os.replace = double_fault_replace
+            BS.os.replace = fail_manifest_switch
             try:
                 with self.assertRaises(PermissionError):
-                    BS.publish_file_set(out_dir, [("a.c", s1), ("b.c", s2)])
+                    BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
             finally:
                 BS.os.replace = real_replace
 
-            # Transaction directory and backup must still exist after failed rollback!
-            txn = out_dir / ".build_shaders_txn"
-            self.assertTrue((txn / "a.c.bak").is_file())
-            self.assertTrue((txn / "manifest.json").is_file())
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen1)
+            self.assertEqual((gen1 / "a.c").read_bytes(), b"gen1-a")
+            self.assertEqual((gen1 / "b.c").read_bytes(), b"gen1-b")
 
-            # Once lock clears, retry must recover old-a cleanly without missing-backup error!
-            s3 = base / "s3.c"
-            s3.write_bytes(b"clean-b")
-            BS.publish_file_set(out_dir, [("b.c", s3)])
-            self.assertFalse(txn.exists())
-            self.assertEqual((out_dir / "a.c").read_bytes(), b"old-a")
-            self.assertEqual((out_dir / "b.c").read_bytes(), b"clean-b")
-            gen_dir = BS.resolve_published_dir(out_dir)
-            self.assertEqual((gen_dir / "b.c").read_bytes(), b"clean-b")
+            # Plant an orphan .gen-dead directory (simulating a hard kill mid-staging); retry succeeds and prunes it.
+            orphan = out_dir / ".gen-deadbeef0000"
+            orphan.mkdir()
+            (orphan / "partial.c").write_bytes(b"partial")
+            gen2 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen2)
+            self.assertEqual((gen2 / "a.c").read_bytes(), b"gen2-a")
+            self.assertEqual((gen2 / "b.c").read_bytes(), b"gen2-b")
+            self.assertFalse(orphan.exists())
+            self.assertFalse(gen1.exists())
+
+            # Subset publish under lock refuses to overwrite a larger generation.
+            with self.assertRaises(SystemExit):
+                BS.publish_generation(out_dir, [("a.c", n1)], is_subset=True)
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen2)
 
             # Missing pinned commit in sdk.json fails nonzero without silent fallback.
             bad_sdk = base / "sdk.json"

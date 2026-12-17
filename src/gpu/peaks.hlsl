@@ -8,7 +8,8 @@ float sample_base_h(float2 u) {
 }
 
 float4 main(FSIn inp) : SV_Target {
-    float2 uv = inp.uv;
+    // Data texture: write at top-down tex_uv so SampleLevel(smp, u, 0) in land.hlsl reads the exact same (u, v).
+    float2 uv = inp.tex_uv;
     float2 p = float2(uv.x * 20.0 - 10.0, 1.4 + uv.y * 14.0);
     float4 b = base_tex.SampleLevel(lin_smp, uv, 0.0);
     float y = b.r * 2.50 - 0.30;
