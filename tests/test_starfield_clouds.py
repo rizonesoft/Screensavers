@@ -134,6 +134,17 @@ class StarfieldStaticContractTests(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("design-log", (res.stdout + res.stderr).lower())
 
+    def test_atomic_save_png_recovers_from_interrupted_temp_orphan(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory(prefix="sf_atomic_") as td:
+            dest = Path(td) / "starfield-3.png"
+            orphan = Path(td) / ".starfield-3.99999.deadbeef0123.tmp.png"
+            orphan.write_bytes(b"partial-png-from-interrupted-run")
+            CP.atomic_save_png(Image.new("RGB", (8, 8), (12, 34, 56)), dest)
+            self.assertTrue(dest.is_file())
+            self.assertFalse(orphan.exists(), "stale orphan temp PNG was not cleaned up after successful write")
+            self.assertEqual(list(Path(td).glob(".*.tmp.png")), [])
+
     def test_every_old_starfield_state_and_all_six_mixed_sets_fail(self):
         states = ("starfield-3", "starfield-38", "starfield-140")
         for state in states:
@@ -218,16 +229,14 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                     hw: h.w, hh: h.h,
                     hdrW: q.hdr.w, hdrH: q.hdr.h,
                     cloud: Array.from(px),
-                    hdr: {str(width == 960).lower()} ? Array.from(hdrPx) : null,
+                    hdr: Array.from(hdrPx),
                     maxComp: maxComp,
                     err: gl.getError(),
                 }};
             }}""")
             self.assertEqual(info["err"], 0, f"WebGL error at t={t}: {info['err']}")
             arr = np.array(info["cloud"], dtype=np.float32).reshape((info["hh"], info["hw"], 4))[::-1, :, :]
-            hdr = None
-            if info["hdr"] is not None:
-                hdr = np.array(info["hdr"], dtype=np.float32).reshape((info["hdrH"], info["hdrW"], 4))[::-1, :, :]
+            hdr = np.array(info["hdr"], dtype=np.float32).reshape((info["hdrH"], info["hdrW"], 4))[::-1, :, :]
             results[t] = (arr, float(info["maxComp"]), hdr)
         return results
 
@@ -263,51 +272,38 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
 
                 # Per-bank lighting, directional rim, dust lanes, colour, depth, and open-sky checks.
                 total_banks = 0
-                light_side_means = []
-                shadow_side_means = []
-                core_star_means = []
-                sky_star_means = []
-                core_star_peaks = []
+                major_banks = 0
                 for t in (3, 38, 140):
-                    arr, max_comp, hdr = new_ref[t]
+                    arr, _, hdr = new_ref[t]
                     rgb = np.clip(arr[:, :, :3], 0.0, 10.0)
                     trans = np.clip(arr[:, :, 3], 0.0, 1.0)
                     density = 1.0 - trans
                     luma = rgb.mean(axis=2)
 
-                    # Isolated cloud peak (approximate sRGB byte equivalent) must stay well below composited star peak.
-                    cloud_peak_srgb = float(np.power(np.clip(luma.max(), 0.0, 1.0), 1.0 / 2.2) * 255.0)
-                    self.assertGreater(max_comp, cloud_peak_srgb + 40.0,
-                                       f"t={t}: stars ({max_comp:.1f}) must clearly lead clouds ({cloud_peak_srgb:.1f})")
+                    # Isolated star peak (HDR minus upsampled cloud pass) must clearly exceed isolated cloud peak.
+                    cloud_up = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)[:hdr.shape[0], :hdr.shape[1], :]
+                    star_only_luma = np.maximum(0.0, hdr[:, :, :3].mean(axis=2) - cloud_up.mean(axis=2))
+                    star_peak = float(star_only_luma.max())
+                    cloud_peak = float(luma.max())
+                    self.assertGreater(star_peak, cloud_peak * 2.0,
+                                       f"t={t}: isolated star peak ({star_peak:.4f}) must lead isolated cloud peak ({cloud_peak:.4f})")
 
                     # Open sky >= 50%.
                     open_sky = float((trans > 0.90).mean())
                     self.assertGreaterEqual(open_sky, 0.50, f"t={t}: open sky {open_sky:.3f} < 0.50")
 
-                    # Depth: opaque cores (T < 0.05 blocking >95% of far-star light) and translucent outer veils exist.
+                    # Depth: opaque cores (T < 0.05) and translucent outer veils (0.35 <= T <= 0.85) exist.
                     self.assertTrue(np.any(trans < 0.05), f"t={t}: missing opaque core (T < 0.05)")
                     self.assertTrue(np.any((trans >= 0.35) & (trans <= 0.85)), f"t={t}: missing translucent outer veil")
-
-                    # Actual star-shader depth occlusion: compare star excess (HDR minus cloud pass) in opaque cores vs open sky.
-                    if hdr is not None:
-                        cloud_up = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)[:hdr.shape[0], :hdr.shape[1], :]
-                        trans_up = np.repeat(np.repeat(trans, 2, axis=0), 2, axis=1)[:hdr.shape[0], :hdr.shape[1]]
-                        star_excess = np.maximum(0.0, hdr[:, :, :3].mean(axis=2) - cloud_up.mean(axis=2))
-                        core_mask = trans_up < 0.05
-                        sky_mask = trans_up > 0.90
-                        if np.any(core_mask) and np.any(sky_mask):
-                            core_star_means.append(float(star_excess[core_mask].mean()))
-                            sky_star_means.append(float(star_excess[sky_mask].mean()))
-                            core_star_peaks.append(float(star_excess[core_mask].max()))
 
                     banks = _connected_banks(density > 0.12, min_area=400)
                     self.assertGreater(len(banks), 0, f"t={t}: no qualifying cloud bank found")
                     total_banks += len(banks)
                     # Light vector L = normalize(-0.62, +0.66, 0.30); in image top-down coords y increases downward,
-                    # so light-facing direction is (-0.62, -0.66).
+                    # so outward normal (-gx, -gy) facing L=(-0.62, -0.66) has 0.62*gx + 0.66*gy > 0.
                     hh, hw = luma.shape
-                    yy, xx = np.indices((hh, hw), dtype=np.float64)
-                    frame_dust_in_lit = 0
+                    gy, gx = np.gradient(density.astype(np.float64))
+                    dot_l = 0.62 * gx + 0.66 * gy
                     for b_idx, bm in enumerate(banks):
                         b_luma = luma[bm]
                         p90 = float(np.percentile(b_luma, 90))
@@ -315,15 +311,16 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                         ratio = p90 / p10
                         self.assertGreaterEqual(ratio, 8.0, f"t={t} bank {b_idx}: dynamic range {ratio:.2f} < 8.0")
 
-                        # Directional rim along L: light-facing half of bank vs shadow-facing half.
-                        cy = float(yy[bm].mean())
-                        cx = float(xx[bm].mean())
-                        proj = -0.62 * (xx - cx) - 0.66 * (yy - cy)
-                        l_half = bm & (proj > 0.0)
-                        s_half = bm & (proj < 0.0)
-                        if np.any(l_half) and np.any(s_half):
-                            light_side_means.append(float(luma[l_half].mean()))
-                            shadow_side_means.append(float(luma[s_half].mean()))
+                        # Per-bank directional rim lighting along L on every major bank (area >= 2000).
+                        if int(bm.sum()) >= 2000:
+                            major_banks += 1
+                            lf = bm & (dot_l > 0.005)
+                            sf = bm & (dot_l < -0.005)
+                            self.assertTrue(np.any(lf) and np.any(sf), f"t={t} bank {b_idx}: missing light/shadow rims")
+                            lf_mean = float(luma[lf].mean())
+                            sf_mean = float(luma[sf].mean())
+                            self.assertGreater(lf_mean, sf_mean,
+                                               f"t={t} bank {b_idx}: light-facing rim ({lf_mean:.5f}) <= shadow rim ({sf_mean:.5f})")
 
                         # Rose and blue both present inside the same bank.
                         lit_mask = bm & (luma > float(np.percentile(b_luma, 35)))
@@ -334,39 +331,98 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                         self.assertGreaterEqual(rose_share, 0.05, f"t={t} bank {b_idx}: rose share {rose_share:.3f} < 0.05")
                         self.assertGreaterEqual(blue_share, 0.05, f"t={t} bank {b_idx}: blue share {blue_share:.3f} < 0.05")
 
-                        # Dust lanes crossing lit gas: dark dense pixels adjacent to bright lit pixels inside the bank.
+                        # Per-bank dust lanes crossing lit gas: dark dense pixels adjacent to bright lit pixels.
                         bright = bm & (luma >= float(np.percentile(b_luma, 70)))
-                        pad_b = np.pad(bright, 2, mode="constant", constant_values=False)
+                        pad_b = np.pad(bright, 3, mode="constant", constant_values=False)
                         near_lit = np.zeros_like(bright)
-                        for dy in range(5):
-                            for dx in range(5):
+                        for dy in range(7):
+                            for dx in range(7):
                                 near_lit |= pad_b[dy:dy + hh, dx:dx + hw]
-                        dust_in_lit = bm & near_lit & (density > 0.35) & (luma < float(np.median(b_luma)) * 0.75)
-                        frame_dust_in_lit += int(dust_in_lit.sum())
-                    self.assertGreaterEqual(frame_dust_in_lit, 20,
-                                            f"t={t}: insufficient dust-lane pixels crossing lit gas ({frame_dust_in_lit})")
+                        dust_in_lit = bm & near_lit & (density > 0.20) & (luma < float(np.median(b_luma)) * 0.75)
+                        self.assertGreaterEqual(int(dust_in_lit.sum()), 15,
+                                                f"t={t} bank {b_idx}: insufficient dust-lane pixels crossing lit gas ({int(dust_in_lit.sum())})")
 
                 self.assertGreaterEqual(total_banks, 3)
-                # Directional light check along L across reference banks.
-                self.assertGreater(np.mean(light_side_means), np.mean(shadow_side_means),
-                                   f"light-facing side ({np.mean(light_side_means):.4f}) must exceed shadow side ({np.mean(shadow_side_means):.4f})")
-                # Star occlusion check: far stars attenuated inside dense cores, foreground stars still visible in front.
-                self.assertGreater(len(core_star_means), 0)
-                self.assertLess(np.mean(core_star_means), np.mean(sky_star_means),
-                                f"core star mean ({np.mean(core_star_means):.5f}) must be lower than open-sky star mean ({np.mean(sky_star_means):.5f})")
-                self.assertGreater(max(core_star_peaks), 0.15,
-                                   f"expected foreground stars visible in front of dense cores (peak {max(core_star_peaks):.4f})")
+                self.assertGreaterEqual(major_banks, 3)
+
+                # Direct WebGL star-shader depth-occlusion proof: test deep~1 (far layer) and deep==0 (near layer)
+                # against opaque core (T=0.02), translucent outer veil (T=0.50), and open sky (T=1.0).
+                occ = page.evaluate("""() => {
+                    stage.hidden = false;
+                    largest = [7680, 4320];
+                    quality = 1;
+                    active = 3;
+                    time = 38;
+                    paint(stage.firstChild, 3);
+                    const w = stage.firstChild.width, h = stage.firstChild.height;
+                    const q = pool(w, h);
+                    const half = q.half();
+                    const s = programs['star'];
+                    const aspect = w / h;
+                    const t = 38;
+                    const warp = Math.pow(Math.max(0, Math.sin(t * .12 - .6)), 4);
+                    const speed = 1.6 + 15 * warp;
+                    const dist = t * 1.9 + 9 * Math.sin(t * .12 - .6);
+                    const roll = Math.sin(t * .043) * .16;
+                    const cx = Math.sin(t * .061) * .14, cy = Math.cos(t * .047) * .09;
+                    function runLayer(far, n, gain, alphaVal) {
+                        into(half);
+                        gl.clearColor(0, 0, 0, alphaVal);
+                        gl.clear(gl.COLOR_BUFFER_BIT);
+                        into(q.hdr);
+                        gl.clearColor(0, 0, 0, 1);
+                        gl.clear(gl.COLOR_BUFFER_BIT);
+                        gl.enable(gl.BLEND);
+                        gl.blendFunc(gl.ONE, gl.ONE);
+                        gl.bindVertexArray(starMesh.vao);
+                        use(s, {veil: half.tex, aspect, dist, roll, far, speed, gain, res: [w, h], heading: [cx * aspect, cy]});
+                        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+                        gl.disable(gl.BLEND);
+                        const px = new Float32Array(q.hdr.w * q.hdr.h * 4);
+                        gl.readPixels(0, 0, q.hdr.w, q.hdr.h, gl.RGBA, gl.FLOAT, px);
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                        let sum = 0, mx = 0;
+                        for (let i = 0; i < px.length; i += 4) {
+                            const l = (px[i] + px[i+1] + px[i+2]) / 3;
+                            sum += l;
+                            if (l > mx) mx = l;
+                        }
+                        return {mean: sum / (q.hdr.w * q.hdr.h), max: mx};
+                    }
+                    return {
+                        farCore: runLayer(70, 7000, 0.7, 0.02),
+                        farVeil: runLayer(70, 7000, 0.7, 0.50),
+                        farOpen: runLayer(70, 7000, 0.7, 1.00),
+                        nearCore: runLayer(1.8, 1700, 1.2, 0.02),
+                        nearOpen: runLayer(1.8, 1700, 1.2, 1.00),
+                    };
+                }""")
+                self.assertGreater(occ["farOpen"]["mean"], 0.0)
+                self.assertLess(occ["farCore"]["mean"], occ["farOpen"]["mean"] * 0.10,
+                                f"opaque core must block >90% of far stars ({occ['farCore']} vs {occ['farOpen']})")
+                self.assertGreater(occ["farVeil"]["mean"], occ["farOpen"]["mean"] * 0.35,
+                                   f"translucent veil must transmit far stars ({occ['farVeil']} vs {occ['farOpen']})")
+                self.assertLess(occ["farVeil"]["mean"], occ["farOpen"]["mean"] * 0.70,
+                                f"translucent veil must partially attenuate far stars ({occ['farVeil']} vs {occ['farOpen']})")
+                self.assertGreater(occ["nearOpen"]["mean"], 0.0)
+                self.assertGreaterEqual(occ["nearCore"]["mean"], occ["nearOpen"]["mean"] * 0.99,
+                                        f"foreground stars (deep==0) must pass unattenuated in front of opaque cores ({occ['nearCore']} vs {occ['nearOpen']})")
+                self.assertGreaterEqual(occ["nearCore"]["max"], occ["nearOpen"]["max"] * 0.99,
+                                        f"foreground star peak (deep==0) must pass unattenuated ({occ['nearCore']} vs {occ['nearOpen']})")
 
                 # 2. 60 frames taken 60s apart (t = 0..3540) at 480x270: open sky >= 50% and isolated star peak > cloud peak.
                 minute_times = [m * 60 for m in range(60)]
                 min_caps = self._capture_cloud_pass(page, HTML_PATH.as_uri(), minute_times, width=480, height=270)
                 for t in minute_times:
-                    arr, max_comp, _ = min_caps[t]
+                    arr, _, hdr = min_caps[t]
+                    rgb = np.clip(arr[:, :, :3], 0.0, 10.0)
                     open_sky = float((np.clip(arr[:, :, 3], 0.0, 1.0) > 0.90).mean())
                     self.assertGreaterEqual(open_sky, 0.50, f"t={t}s: open sky {open_sky:.3f} < 0.50")
-                    c_peak = float(np.power(np.clip(arr[:, :, :3].mean(axis=2).max(), 0.0, 1.0), 1.0 / 2.2) * 255.0)
-                    self.assertGreater(max_comp, c_peak + 30.0,
-                                       f"t={t}s: stars ({max_comp:.1f}) must exceed cloud peak ({c_peak:.1f})")
+                    cloud_up = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)[:hdr.shape[0], :hdr.shape[1], :]
+                    star_only_peak = float(np.maximum(0.0, hdr[:, :, :3].mean(axis=2) - cloud_up.mean(axis=2)).max())
+                    cloud_only_peak = float(rgb.mean(axis=2).max())
+                    self.assertGreater(star_only_peak, cloud_only_peak * 2.0,
+                                       f"t={t}s: isolated star peak ({star_only_peak:.4f}) must exceed isolated cloud peak ({cloud_only_peak:.4f})")
 
                 # 3. 1920x1080 speed benchmark (fixed quality=1, synchronized via gl.readPixels(), median of 3 frames each).
                 def bench(uri):

@@ -136,6 +136,15 @@ def atomic_save_png(image, dest_path, optimize=False):
             except OSError as cleanup_exc:
                 print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
         raise
+    # Sweep any stale temp files left by an earlier interrupted write of the same target.
+    for orphan in dest.parent.glob(f".{dest.stem}.*.tmp.png"):
+        if orphan == tmp:
+            continue
+        try:
+            if not is_link_or_junction(orphan):
+                os.unlink(orphan)
+        except OSError as cleanup_exc:
+            print(f"check_preview: failed to remove stale temp file {orphan}: {cleanup_exc}", file=sys.stderr)
 
 
 PNG_IEND = b"\x00\x00\x00\x00IEND\xaeB`\x82"

@@ -50,7 +50,7 @@ Sections: 6 | Checklist items: 42
 
 ### Phase 3: GPU scenes
 
-Sections: 14 | Checklist items: 66
+Sections: 14 | Checklist items: 67
 
 | Status | Reference   | Deliverable                     | Needs                                  | Items |
 | ------ | ----------- | ------------------------------- | -------------------------------------- | ----- |
@@ -59,7 +59,7 @@ Sections: 14 | Checklist items: 66
 | [ ]    | D01 T02 §4  | Silk on the GPU                 | windows-host, display-session, sdk-gpu | 4     |
 | [ ]    | D01 T02 §5  | Glyphfall on the GPU            | windows-host, display-session, sdk-gpu | 4     |
 | [ ]    | D01 T02 §6  | Star streaks on the GPU         | windows-host, display-session, sdk-gpu | 4     |
-| [ ]    | D01 T02 §7  | Cloud volume on the GPU         | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T02 §7  | Cloud volume on the GPU         | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T02 §8  | The shared sea map              | windows-host, display-session, sdk-gpu | 4     |
 | [ ]    | D01 T02 §9  | Aurora's land and stars         | windows-host, display-session, sdk-gpu | 5     |
 | [ ]    | D01 T02 §10 | Curtains of light               | windows-host, display-session, sdk-gpu | 4     |
@@ -110,4 +110,4 @@ Sections: 1 | Checklist items: 3
 
 Progress: 0/53 verified sections, 4 ready to run now.
 
-Checklist: 13/330 items completed (includes Commit items).
+Checklist: 13/331 items completed (includes Commit items).

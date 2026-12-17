@@ -225,6 +225,7 @@ Distant banks behind the stars, never the subject: "The clouds are too much and 
 - [ ] March `clouds.hlsl` at half size in `src/gpu/clouds.c`. Done when: no dither pattern shows after the blur. Cheaper substitute: a third of the steps.
 - [ ] Hide far stars by the clouds in `src/gpu/starfield.c`. Done when: `starfield-3`, `-38` and `-140` pass the limits. Cheaper substitute: stars on top.
 - [ ] Measure the open sky over an hour in `tests/test_windows.py`. Done when: in one frame a second at least half the pixels are free of cloud. Cheaper substitute: three pictures.
+- [ ] Re-measure hardware-versus-software pixel error of the updated Starfield clouds against `LIMITS` in `design/check_preview.py` and record the measured figures in `docs/design-log.md`. Done when: `design/SPEC.md` "Changing the design" hardware re-measurement for `D01 T03 §12` is recorded with measured numbers and `LIMITS` are never raised to pass. Cheaper substitute: assuming software numbers match hardware.
 - [ ] Commit: `gpu: star clouds`
 
 **Test checkpoint:** `python3 tools/check_frames.py --gpu starfield` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
