@@ -238,6 +238,16 @@ class AuroraStaticContractTests(unittest.TestCase):
             (txn_dir / "manifest.json").unlink()
             txn_dir.rmdir()
 
+            # 7b. Interrupted backup preparation (state=preparing) must clean up automatically on retry without touching destinations.
+            txn_dir.mkdir()
+            (txn_dir / "aurora-3.png.bak").write_bytes(b"partial-backup")
+            (txn_dir / "manifest.json").write_text(json.dumps({"state": "preparing", "entries": []}), encoding="utf-8")
+            with mock.patch.object(Image.Image, "save", side_effect=OSError("ENOSPC on retry")):
+                with self.assertRaises(OSError):
+                    CP.atomic_save_png_set(new_entries, optimize=False)
+            self.assertEqual((d / "aurora-3.png").read_bytes(), orig_bytes["aurora-3"])
+            self.assertFalse(txn_dir.exists(), "preparing txn dir must be cleaned up automatically on retry")
+
             # 8. Dead-PID orphan swept, live-PID temp preserved on successful commit.
             dead_orphan = d / ".aurora-38.99999999.deadbeef0123.tmp.png"
             dead_orphan.write_bytes(b"abandoned-temp")

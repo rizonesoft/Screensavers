@@ -249,7 +249,7 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise OSError(f"cannot read recovery manifest {manifest_path} (preserving backups): {exc}") from exc
-    if manifest.get("state") != "committed":
+    if manifest.get("state") not in ("preparing", "committed"):
         for entry in manifest.get("entries", []):
             dest = parent_dir / entry["name"]
             bak_name = entry.get("backup")
@@ -298,8 +298,9 @@ def atomic_save_png_set(entries, optimize=False):
                 dest = Path(dest_path)
                 tmp = _stage_png_file(image, dest, optimize=optimize)
                 staged.append((dest, tmp))
-            # Persist on-disk backups + manifest BEFORE replacing any destination so even SIGKILL recovers cleanly.
+            # Persist preparing state BEFORE writing any backup so a crash during backup prep cleans up cleanly on retry.
             txn_dir.mkdir(exist_ok=True)
+            _write_manifest(txn_dir, {"state": "preparing", "entries": []})
             for dest, _ in staged:
                 if dest.is_file():
                     bak_name = f"{dest.name}.bak"
