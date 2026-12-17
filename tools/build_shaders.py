@@ -94,10 +94,10 @@ def run_tree(cmd, timeout=120, env=None):
 
 
 class _LockFile:
-    """Cross-process shared/exclusive lock backed by a lockfile in tempfile.gettempdir()."""
+    """Cross-process shared/exclusive lock backed by a stable lockfile inside out_dir (independent of TMPDIR)."""
 
-    def __init__(self, prefix, key, exclusive=True, nonblocking=False):
-        self._path = Path(tempfile.gettempdir()) / f"{prefix}_{key}.lock"
+    def __init__(self, lock_path, exclusive=True, nonblocking=False):
+        self._path = Path(lock_path)
         self._exclusive = exclusive
         self._nonblocking = nonblocking
         self._fd = None
@@ -144,13 +144,12 @@ class _LockFile:
 
 
 def _dir_lock(target_dir):
-    key = hashlib.sha256(str(Path(target_dir).resolve()).encode("utf-8")).hexdigest()[:16]
-    return _LockFile("build_shaders_dir", key, exclusive=True, nonblocking=False)
+    return _LockFile(Path(target_dir) / ".build_shaders.lock", exclusive=True, nonblocking=False)
 
 
 def _gen_lock(gen_dir, exclusive=False, nonblocking=False):
-    key = hashlib.sha256(str(Path(gen_dir).resolve()).encode("utf-8")).hexdigest()[:16]
-    return _LockFile("build_shaders_gen", key, exclusive=exclusive, nonblocking=nonblocking)
+    gen_dir = Path(gen_dir)
+    return _LockFile(gen_dir.parent / f".{gen_dir.name}.lock", exclusive=exclusive, nonblocking=nonblocking)
 
 
 def _write_json_atomic(path, payload):
@@ -184,6 +183,10 @@ def _prune_inactive_generations(out_dir):
             if glock.try_acquire():
                 try:
                     shutil.rmtree(child, ignore_errors=True)
+                    try:
+                        (out_dir / f".{child.name}.lock").unlink()
+                    except OSError:
+                        pass
                 finally:
                     glock.release()
         elif child.is_file() and child.name.startswith(f".{CURRENT_MANIFEST}.") and child.name.endswith(".tmp"):

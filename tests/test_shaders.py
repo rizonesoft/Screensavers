@@ -330,21 +330,69 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             self.assertFalse(held_gen.exists(), "inactive unpinned generation was not pruned after reader exited")
             self.assertEqual(BS.resolve_published_dir(out_dir), gen3)
 
+            # Cross-process regression for shader-lock-namespace: child holds open_published_generation under TMPDIR=tmp_a
+            # while parent publishes under TMPDIR=tmp_b; lockfile lives in out_dir so pruning still respects the reader!
+            tmp_a, tmp_b = base / "tmp_a", base / "tmp_b"
+            tmp_a.mkdir(); tmp_b.mkdir()
+            ready_flag, release_flag = base / "reader_ready", base / "reader_release"
+            child_code = (
+                "import importlib.util, pathlib, time\n"
+                f"spec = importlib.util.spec_from_file_location('bs', {str(ROOT / 'tools' / 'build_shaders.py')!r})\n"
+                "bs = importlib.util.module_from_spec(spec); spec.loader.exec_module(bs)\n"
+                f"with bs.open_published_generation({str(out_dir)!r}) as g:\n"
+                f"    pathlib.Path({str(ready_flag)!r}).write_text(str(g), encoding='utf-8')\n"
+                f"    while not pathlib.Path({str(release_flag)!r}).exists():\n"
+                "        time.sleep(0.02)\n"
+            )
+            import subprocess as _sp
+            child_env = {**os.environ, "TMPDIR": str(tmp_a), "TEMP": str(tmp_a), "TMP": str(tmp_a)}
+            child_proc = _sp.Popen(
+                [sys.executable, "-B", "-c", child_code],
+                env=child_env,
+                start_new_session=(os.name != "nt"),
+                creationflags=(_sp.CREATE_NO_WINDOW if os.name == "nt" else 0),
+            )
+            try:
+                import time as _t
+                deadline = _t.monotonic() + 10.0
+                while not ready_flag.is_file() and _t.monotonic() < deadline:
+                    _t.sleep(0.02)
+                self.assertTrue(ready_flag.is_file(), "child reader did not acquire generation lock")
+                child_held = Path(ready_flag.read_text(encoding="utf-8"))
+                old_tmpdir = os.environ.get("TMPDIR")
+                os.environ["TMPDIR"] = str(tmp_b)
+                try:
+                    gen_after_xproc = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+                finally:
+                    if old_tmpdir is None:
+                        os.environ.pop("TMPDIR", None)
+                    else:
+                        os.environ["TMPDIR"] = old_tmpdir
+                self.assertNotEqual(gen_after_xproc, child_held)
+                self.assertTrue(child_held.is_dir(), "publisher with different TMPDIR deleted child-held generation")
+            finally:
+                release_flag.write_text("go", encoding="utf-8")
+                child_proc.wait(timeout=10)
+            self.assertEqual(child_proc.returncode, 0)
+            # Next publish after child exits prunes child_held cleanly.
+            gen4 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+            self.assertFalse(child_held.exists())
+
             # Plant an orphan .gen-dead directory (simulating a hard kill mid-staging); retry succeeds and prunes it.
             orphan = out_dir / ".gen-deadbeef0000"
             orphan.mkdir()
             (orphan / "partial.c").write_bytes(b"partial")
-            gen4 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
-            self.assertEqual(BS.resolve_published_dir(out_dir), gen4)
-            self.assertEqual((gen4 / "a.c").read_bytes(), b"gen2-a")
-            self.assertEqual((gen4 / "b.c").read_bytes(), b"gen2-b")
+            gen5 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen5)
+            self.assertEqual((gen5 / "a.c").read_bytes(), b"gen2-a")
+            self.assertEqual((gen5 / "b.c").read_bytes(), b"gen2-b")
             self.assertFalse(orphan.exists())
-            self.assertFalse(gen3.exists())
+            self.assertFalse(gen4.exists())
 
             # Subset publish under lock refuses to overwrite a larger generation.
             with self.assertRaises(SystemExit):
                 BS.publish_generation(out_dir, [("a.c", n1)], is_subset=True)
-            self.assertEqual(BS.resolve_published_dir(out_dir), gen4)
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen5)
 
             # Missing pinned commit in sdk.json fails nonzero without silent fallback.
             bad_sdk = base / "sdk.json"
