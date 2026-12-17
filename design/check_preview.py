@@ -9,21 +9,26 @@
 
 Add --savers silk clock to any of them for those savers alone.
 
-Needs Python Playwright with Chromium, Pillow and NumPy. The page is drawn by Chromium's software renderer, so no
-graphics card is needed. LIMITS are measured, not chosen: design/SPEC.md, "Pixel acceptance", says how.
+Needs Pillow and NumPy for offline candidate comparison, plus Python Playwright with Chromium to draw the page.
+The page is drawn by Chromium's software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
+design/SPEC.md, "Pixel acceptance", says how.
 """
 import argparse
 import io
+import os
+import secrets
+import stat
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-from playwright.sync_api import sync_playwright
+from PIL import Image, UnidentifiedImageError
 
 HERE = Path(__file__).resolve().parent
 FRAMES = HERE / "frames"
 SAVERS = ["silk", "aurora", "drift", "starfield", "glyphfall", "clock"]
+MAX_WIDTH = 7680
+MAX_HEIGHT = 4320
 NOW = "new Date(2026, 11, 17, 10, 8, 36)"
 STATES = {f"{name}-{t}": (name, t, "") for name in SAVERS for t in (3, 38, 140)}
 STATES |= {"glyphfall-38-green": ("glyphfall", 38, "colour='#3ddc84'"),
@@ -33,8 +38,103 @@ LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "dr
           "starfield": (3.3, 0.6, 0.11, 0.6), "glyphfall": (4.4, 0.9, 0.33, 1.1), "clock": (2.3, 1.1, 0.35, 1.3)}
 
 
+def parse_size(raw):
+    """Parse WxH into (width, height) within 1..7680 x 1..4320, raising ValueError on malformed input."""
+    if not isinstance(raw, str) or "x" not in raw:
+        raise ValueError(f"invalid size {raw!r}: expected WxH")
+    parts = raw.split("x")
+    if len(parts) != 2 or not all(p.isdigit() for p in parts):
+        raise ValueError(f"invalid size {raw!r}: expected positive integers WxH")
+    width, height = int(parts[0]), int(parts[1])
+    if width < 1 or width > MAX_WIDTH or height < 1 or height > MAX_HEIGHT:
+        raise ValueError(f"size {width}x{height} out of bounds (1..{MAX_WIDTH} x 1..{MAX_HEIGHT})")
+    return (width, height)
+
+
+def is_link_or_junction(path):
+    """True when path itself is a symlink or Windows reparse point/junction."""
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    attrs = getattr(st, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+    return bool(attrs & reparse)
+
+
+def check_safe_dir(path, label, must_exist=True):
+    """Refuse symlinks/junctions on path and verify directory state."""
+    p = Path(path)
+    if is_link_or_junction(p):
+        raise SystemExit(f"check_preview: {label} must not be a symlink or junction: {p}")
+    if must_exist and not p.is_dir():
+        raise SystemExit(f"check_preview: {label} is not a directory: {p}")
+    return p
+
+
+def check_safe_child_file(directory, filename, label):
+    """Refuse path traversal and symlink/junction files inside directory."""
+    if "/" in filename or "\\" in filename or ".." in Path(filename).parts:
+        raise SystemExit(f"check_preview: unsafe filename for {label}: {filename}")
+    base = Path(directory).resolve()
+    target = Path(directory) / filename
+    if is_link_or_junction(target):
+        raise SystemExit(f"check_preview: {label} must not be a symlink or junction: {target}")
+    resolved = target.resolve(strict=False)
+    if resolved.parent != base:
+        raise SystemExit(f"check_preview: {label} escapes directory: {target}")
+    return target
+
+
+def same_directory(dir_a, dir_b):
+    """True when two directory paths resolve to the same physical directory."""
+    try:
+        return os.path.samefile(dir_a, dir_b)
+    except OSError:
+        return os.path.realpath(dir_a) == os.path.realpath(dir_b)
+
+
+def atomic_save_png(image, dest_path, optimize=False):
+    """Write a PNG atomically via a unique temp file in dest_path's folder so failures never truncate existing files."""
+    dest = Path(dest_path)
+    if is_link_or_junction(dest):
+        raise OSError(f"refusing to overwrite symlink or junction: {dest}")
+    tmp = dest.parent / f".{dest.stem}.{os.getpid()}.{secrets.token_hex(6)}.tmp.png"
+    try:
+        with open(tmp, "wb") as handle:
+            image.save(handle, format="PNG", optimize=optimize)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, dest)
+    except BaseException:
+        if os.path.lexists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError as cleanup_exc:
+                print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
+        raise
+
+
+def load_rgb_image(path, label):
+    """Open an image file and return its RGB uint8 numpy array, raising SystemExit on corrupt/unreadable input."""
+    try:
+        with Image.open(path) as img:
+            return np.asarray(img.convert("RGB"))
+    except (OSError, UnidentifiedImageError, ValueError) as exc:
+        raise SystemExit(f"check_preview: {label}: unreadable or corrupt image {path}: {exc}") from exc
+
+
 def draw(size, only=None):
     """{state: RGB array} of the approved page."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise SystemExit(
+            "check_preview: Playwright is required to draw the design page "
+            "(install playwright + chromium, or pass --candidate DIR for offline comparison)"
+        ) from exc
     made = {}
     with sync_playwright() as play:
         browser = play.chromium.launch(channel="chromium", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
@@ -58,12 +158,17 @@ def draw(size, only=None):
     return made
 
 
+def metrics(want, got):
+    """Return the four comparison metrics (% > 2, % > 8, % > 24, mean) for equal-shape RGB arrays."""
+    off = np.abs(want.astype(int) - got.astype(int)).max(axis=2)
+    return (*(float((off > level).mean() * 100) for level in (2, 8, 24)), float(off.mean()))
+
+
 def compare(name, want, got):
     """What is wrong with a frame, or None."""
     if want.shape != got.shape:
         return f"is {got.shape[1]}x{got.shape[0]}, not {want.shape[1]}x{want.shape[0]}"
-    off = np.abs(want.astype(int) - got.astype(int)).max(axis=2)
-    seen = (*(float((off > level).mean() * 100) for level in (2, 8, 24)), float(off.mean()))
+    seen = metrics(want, got)
     over = [f"{what} {value:.3f} over {limit}" for what, value, limit in
             zip(("% by more than 2", "% by more than 8", "% by more than 24", "mean"), seen, LIMITS[name]) if value > limit]
     return ", ".join(over) or None
@@ -91,29 +196,79 @@ def main():
     parser.add_argument("--size", default="960x540")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    size = tuple(int(n) for n in args.size.split("x"))
+    try:
+        size = parse_size(args.size)
+    except ValueError as exc:
+        raise SystemExit(f"check_preview: {exc}") from exc
     wanted = [state for state, (name, *_) in STATES.items() if name in args.savers]
     if args.out:
-        args.out.mkdir(parents=True, exist_ok=True)
+        out_dir = check_safe_dir(args.out, "--out", must_exist=False)
+        out_dir.mkdir(parents=True, exist_ok=True)
         for state, frame in draw(size, wanted).items():
-            Image.fromarray(frame).save(args.out / f"{state}.png")
+            dest = check_safe_child_file(out_dir, f"{state}.png", f"--out {state}")
+            try:
+                atomic_save_png(Image.fromarray(frame), dest, optimize=False)
+            except OSError as exc:
+                raise SystemExit(f"check_preview: failed writing {dest}: {exc}") from exc
         return 0
     if args.write:
-        FRAMES.mkdir(exist_ok=True)
+        frames_dir = check_safe_dir(FRAMES, "design/frames", must_exist=False)
+        frames_dir.mkdir(exist_ok=True)
         for state, frame in draw((960, 540), wanted).items():
-            Image.fromarray(frame).save(FRAMES / f"{state}.png", optimize=True)
-    missing = [state for state in wanted if not (args.frames / f"{state}.png").is_file()]
+            dest = check_safe_child_file(frames_dir, f"{state}.png", f"--write {state}")
+            try:
+                atomic_save_png(Image.fromarray(frame), dest, optimize=True)
+            except OSError as exc:
+                raise SystemExit(f"check_preview: failed writing {dest}: {exc}") from exc
+    frames_dir = check_safe_dir(args.frames, "--frames", must_exist=True)
+    if args.candidate is not None:
+        cand_dir = check_safe_dir(args.candidate, "--candidate", must_exist=True)
+        if same_directory(frames_dir, cand_dir):
+            raise SystemExit(f"check_preview: --candidate must not resolve to --frames ({frames_dir})")
+    else:
+        cand_dir = None
+
+    missing = []
+    frame_paths = {}
+    for state in wanted:
+        ref_path = check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
+        if not ref_path.is_file():
+            missing.append(state)
+        else:
+            frame_paths[state] = ref_path
     if missing:
         raise SystemExit(f"check_preview: no reference for {', '.join(missing)}")
-    frames = {state: np.asarray(Image.open(args.frames / f"{state}.png").convert("RGB")) for state in wanted}
+
+    frames = {}
+    size_faults = []
+    for state in wanted:
+        arr = load_rgb_image(frame_paths[state], f"reference {state}")
+        if (arr.shape[1], arr.shape[0]) != size:
+            size_faults.append(f"{state}: reference is {arr.shape[1]}x{arr.shape[0]}, not requested {size[0]}x{size[1]}")
+        frames[state] = arr
+    if size_faults:
+        print("\n".join(size_faults))
+        return 1
+
     faults = list(controls(frames))
-    if args.candidate:
-        got = {state: np.asarray(Image.open(file).convert("RGB")) for state in wanted
-               if (file := args.candidate / f"{state}.png").is_file()}
+    if cand_dir is not None:
+        got = {}
+        for state in wanted:
+            cand_path = check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
+            if cand_path.is_file():
+                got[state] = load_rgb_image(cand_path, f"candidate {state}")
     else:
         got = draw(size, wanted)
+
     for state in wanted:
-        fault = compare(STATES[state][0], frames[state], got[state]) if state in got else "was not drawn"
+        if state not in got:
+            faults.append(f"{state}: was not drawn")
+            continue
+        arr = got[state]
+        if (arr.shape[1], arr.shape[0]) != size:
+            faults.append(f"{state}: is {arr.shape[1]}x{arr.shape[0]}, not {size[0]}x{size[1]}")
+            continue
+        fault = compare(STATES[state][0], frames[state], arr)
         if fault:
             faults.append(f"{state}: {fault}")
     print("\n".join(faults) if faults else f"{len(wanted)} states match, and every planted difference is caught")

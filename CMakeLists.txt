@@ -6,3 +6,4 @@ set(ENGINE engine/engine.c)
 
 impossible_add_program(Screensavers WINDOW TIER 0 SOURCES src/main.c ${ENGINE})
 impossible_add_program(engine-tests CONSOLE TIER 0 SOURCES tests/engine_tests.c ${ENGINE})
+impossible_add_program(saver-frames CONSOLE TIER 0 SOURCES tools/saver_frames.c ${ENGINE})
