@@ -3,152 +3,486 @@ schema_version: 1
 id: screensavers
 domain: 01-savers
 status: active
-title: "TODO-01 -- Screensavers"
+title: "TODO-01 -- Engine, CPU painters and Windows programs"
 ---
 
-# TODO-01 -- Screensavers
+# TODO-01 -- Engine, CPU painters and Windows programs
 
-> **Goal:** Six original screensavers run as Windows screensavers, smooth on any screen and light on the machine.
+> **Goal:** Six original screensavers run as Windows screensavers from one engine that needs no graphics card and that Impossible OS can take.
 
-> **Current state:** Measured 2026-11-23. The repository holds only the template program. Nothing here waits for Impossible OS.
+> **Current state:** Measured 2026-12-17 at `bc677cd`. `engine/engine.c`, `src/main.c` and `tests/engine_tests.c` are the template program and draw nothing. The approved design is in `design/`: the page, its contract, 20 reference frames and their checker. Nothing here waits for Impossible OS.
 
 ## Inputs
 
-- Impossible SDK `docs/specs/2026-11-23-interface-and-apps-design.md`: where a feature belongs.
-- `sdk.json`: the SDK commit. Windows use Impossible UI as its controls arrive, and the window sample's drawing until then.
-
+- `design/SPEC.md`: the design contract; every painter section names its part.
+- `design/screensavers.html`: the numbers behind the picture. `design/frames/` and `design/check_preview.py`: the proof.
+- Impossible SDK `docs/specs/2026-11-23-interface-and-apps-design.md`: where a feature belongs. `sdk.json`: its commit.
+- -> XREF: D01 T02 §1 -- the GPU painters of the same scenes
+- -> XREF: D01 T03 §1 -- what makes the scenes live
+- -> XREF: D01 T04 §1 -- what Impossible OS and a release need
 
 ## Outcome
 
-- Silk, Starfield, Aurora, Glyphfall, Drift and Clock run from one engine as `.scr` programs.
-- Each settles at the screen's own rate and uses under a fifth of one core at 1080p.
+- Silk, Starfield, Aurora, Glyphfall, Drift and Clock run from one engine as `.scr` programs, on every monitor.
+- Silk, Glyphfall and Clock equal the approved frames without a graphics card; the other three keep state, composition and light.
+- Glyphfall's colour and Clock's format are set in a window and kept.
+- Each settles at the screen's own rate and uses under a fifth of one core at 1080p, or draws at the size that does.
 
+**Adjacency:** list=applicable @ D01 T04 §1; document=not-applicable (a saver makes no document); settings=applicable @ D01 T01 §5; reporting=not-applicable (nothing is counted for a person); notifications=not-applicable (a saver never interrupts); permissions=not-applicable (it reads and writes only its own file in the user's folder); audit=not-applicable (no shared record exists); exchange=not-applicable (two choices need no export); reverse=applicable @ D01 T01 §5
 
-**Adjacency:** all=not-applicable (keeps only its own settings or saved game, owned by its own section)
-
-**Adjacency rationale:** Nothing else is recorded.
+**Adjacency rationale:** Settings are the only record. Cancel and Reset are their reverse, and the catalogue for Impossible OS is the list of savers.
 
 ## Implementation Order
 
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
-| 1 | §1 | Frame engine and noise | -- | [ ] |
-| 2 | §2 | Silk, Aurora and Drift | §1 | [ ] |
-| 3 | §3 | Starfield, Glyphfall and Clock | §1 | [ ] |
-| 4 | §4 | Windows screensaver programs | §2, §3 | [ ] |
-| 5 | §5 | Settings and what is kept | §4 | [ ] |
+| 1 | §1 | Fixed-point maths, random numbers and noise | §8 | [ ] |
+| 2 | §2 | Silk on the CPU | §6, §8 | [ ] |
+| 3 | §3 | Glyphfall on the CPU | §6, §8 | [ ] |
+| 4 | §4 | Windows screensaver contract | §2, §3, §7 | [ ] |
+| 5 | §5 | Settings windows | §4, §11, §14, §15, §16 | [ ] |
+| 6 | §6 | Frame loop, paint and pace | §1 | [ ] |
+| 7 | §7 | Clock on the CPU | §6, §8 | [ ] |
+| 8 | §8 | Reference frames and their comparison | -- | [ ] |
+| 9 | §9 | Six screensaver programs from one source | §4, §5 | [ ] |
+| 10 | §10 | Every monitor at its own size | §4 | [ ] |
+| 11 | §11 | Choices kept between runs | §4 | [ ] |
+| 12 | §12 | Dark screens, battery and sleep | §9, §10 | [ ] |
+| 13 | §13 | Scene state of stars, sky and sea | §1, T03 §12, T03 §13, T03 §14 | [ ] |
+| 14 | §14 | Starfield on the CPU | §6, §8, §13 | [ ] |
+| 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
+| 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
 
-## 1. Frame engine and noise
+## 1. Fixed-point maths, random numbers and noise
 
-A deterministic clock-driven frame loop, fixed-point maths, seeded random numbers and smooth noise.
-
-**Phase:** 1
-**Needs:** none
-**Surface:** no
-
-**Build order:**
-
-1. Write `engine/frame.c`. Done when: the same seed and time give the same bytes
-2. Cover it in `tests/engine_tests.c`. Done when: the checks fail on a planted fault.
-
-- [ ] Write fixed-point sine, square root and noise in `engine/maths.c`. Done when: each is within its stated error of a reference table. Cheaper substitute: floating point.
-- [ ] Draw additive lines, glows and fades into a pixel buffer in `engine/paint.c`. Done when: reference frames match. Cheaper substitute: one brush.
-- [ ] Scale quality to the time a frame takes. Done when: a test clock that runs slow lowers the work within 10 frames. Cheaper substitute: fixed work.
-- [ ] Commit: `engine: frames, maths and paint`
-
-**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
-
-## 2. Silk, Aurora and Drift
-
-The flowing ones: brand ribbons, northern lights and the logo drifting through soft light. All art is ours.
+Every saver needs the same sums on every machine. The random numbers are those of the design, or no star or fish lands where the frames have it.
 
 **Phase:** 1
 **Needs:** none
 **Surface:** no
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
 **Build order:**
 
-1. Write `engine/flow.c`. Done when: three savers give their reference frames
-2. Cover it in `tests/engine_tests.c`. Done when: the checks fail on a planted fault.
+1. Write `engine/maths.c`. Done when: every function is inside its stated error.
+2. Write `engine/random.c`. Done when: the first 2,800 rows equal the page's `particles`.
 
-- [ ] Draw Silk's ribbons from noise in `engine/silk.c`. Done when: 100 frames match for a seed. Cheaper substitute: a looped picture.
-- [ ] Draw Aurora's curtains in `engine/aurora.c`. Done when: 100 frames match for a seed. Cheaper substitute: a gradient.
-- [ ] Move the logo in `engine/drift.c` without ever resting in one place. Done when: every pixel is dark at least a third of an hour's frames. Cheaper substitute: a bounce.
-- [ ] Commit: `engine: silk, aurora and drift`
+- [ ] Write sine, cosine, square root, power and exponential in fixed point in `engine/maths.c`. Done when: each is within its error in `engine/maths.h` of a table made by `tools/make_tables.py`. Cheaper substitute: floating point.
+- [ ] Write `rand_next` with the seed 12345 and multiplier of `rand` in `design/screensavers.html`, in `engine/random.c`. Done when: the first 16,800 numbers equal those the page gives, from a committed table. Cheaper substitute: a generator of our own.
+- [ ] Write the hashes `h1`, `h3` and `h4` of the page in `engine/random.c`. Done when: 10,000 inputs each equal a table read from the page. Cheaper substitute: a float hash.
+- [ ] Write value noise and five-octave noise in `engine/noise.c`. Done when: each differs from the page's `vn` and `fbm` by under 1 in 4,096 over 10,000 points. Cheaper substitute: one octave.
+- [ ] Refuse a size, time or seed out of range in `engine/saver.h`'s checks. Done when: the edge table passes and no input overflows under the undefined-behaviour sanitizer. Cheaper substitute: clamping in silence.
+- [ ] Plant a fault in each function in `tests/engine_tests.c`. Done when: each planted fault makes its own test fail. Cheaper substitute: one test for all.
+- [ ] Commit: `engine: maths, random numbers and noise`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
 
-## 3. Starfield, Glyphfall and Clock
+## 2. Silk on the CPU
 
-The particle and text ones. Glyphfall uses our own signs; the clock moves so that nothing burns in.
+Silk is approved. Every quantity but one is constant down a column, so it is worked out once per column and the pixels are cheap.
 
 **Phase:** 1
 **Needs:** none
-**Surface:** no
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Silk" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
 **Build order:**
 
-1. Write `engine/particles.c`. Done when: three savers give their reference frames
+1. Write `engine/silk.c`. Done when: its frames pass the GPU limits of `design/check_preview.py`.
 2. Cover it in `tests/engine_tests.c`. Done when: the checks fail on a planted fault.
 
-- [ ] Fly through stars with depth and streaks in `engine/starfield.c`. Done when: 100 frames match for a seed. Cheaper substitute: dots.
-- [ ] Let our own signs fall in `engine/glyphfall.c`. Done when: 100 frames match for a seed. Cheaper substitute: letters of a font.
-- [ ] Draw the time large and moving in `engine/clock.c`. Done when: every minute of a day draws, in 12 and 24 hours. Cheaper substitute: one format.
-- [ ] Commit: `engine: starfield, glyphfall and clock`
+- [ ] Work out centre, width, curl and shine of the four ribbons per column in `engine/silk.c` (`design/SPEC.md` "Silk"). Done when: each equals the page's value within 1 in 4,096 at 200 columns and 5 times. Cheaper substitute: a looped picture.
+- [ ] Blend field, glow and ribbons per pixel in the page's order in `engine/silk.c`. Done when: the three silk states pass `design/check_preview.py --candidate` at its own limits. Cheaper substitute: a gradient.
+- [ ] Draw the thread noise at 46, 128 and 300 cycles with its fade in `engine/silk.c`. Done when: no ring pattern: the strongest single frequency in a ribbon holds under 5 percent of its energy. Cheaper substitute: evenly spaced lines.
+- [ ] Dither below one step in `engine/silk.c`. Done when: no run of equal values longer than 24 pixels crosses the top field at 3840 x 2160. Cheaper substitute: no dither.
+- [ ] Measure the frame in `tests/engine_tests.c`. Done when: a 1920 x 1080 frame takes under 12 ms on one core of the reference machine, or the painter draws at the size that does. Cheaper substitute: an unmeasured claim.
+- [ ] Commit: `engine: silk`
 
-**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 tools/check_frames.py silk` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
 
-## 4. Windows screensaver programs
+## 3. Glyphfall on the CPU
 
-The Windows contract: full screen on every monitor, preview in the settings dialog, configuration, and leaving at once.
+Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter draws the same picture as the GPU.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Glyphfall" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/glyphfall.c`. Done when: its four states pass.
+2. Make the sign sheet. Done when: 64 signs are in the repository with their licences.
+
+- [ ] Rasterise the 64 signs of the page into a coverage sheet with `tools/make_signs.py` from its two embedded fonts. Done when: the sheet is byte-identical across two runs and each sign equals the page's atlas within 8 of 255. Cheaper substitute: a font of the system.
+- [ ] Keep both fonts' notices in `licenses/`. Done when: `tools/check_notices.py` fails when either is missing. Cheaper substitute: a link.
+- [ ] Work out head, age, span, gaps and changing signs per cell in `engine/glyphfall.c` (`design/SPEC.md` "Glyphfall"). Done when: each cell of three reference times has the page's sign and age. Cheaper substitute: random letters.
+- [ ] Draw both layers, the cooling cell and the head glow in `engine/glyphfall.c`. Done when: `glyphfall-3`, `-38`, `-140` pass the limits. Cheaper substitute: one layer.
+- [ ] Take the colour from the settings in `engine/glyphfall.c`. Done when: `glyphfall-38-green` passes, and black, white and 100 random colours keep the head lighter than its tail. Cheaper substitute: a fixed blue.
+- [ ] Redraw only cells that changed in `engine/glyphfall.c`. Done when: the frame equals a full redraw for 1,000 frames and takes under a third of its time. Cheaper substitute: drawing everything.
+- [ ] Commit: `engine: glyphfall`
+
+**Test checkpoint:** `python3 tools/check_frames.py glyphfall` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
+
+## 4. Windows screensaver contract
+
+Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave at once.
 
 **Phase:** 2
 **Needs:** windows-host, display-session
 **Surface:** yes
-**Fidelity:** WinUI's controls and spacing through Impossible UI; own drawing only where the program is its own picture.
+**Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
 **Job:** rest the eyes, and go away at a touch.
-**Treatment:** WinUI's controls through Impossible UI where there are controls; its own drawing elsewhere.
-**Chrome:** none while running; a small settings window.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
 
 **Build order:**
 
-1. Write `src/saver.c`. Done when: Windows lists and runs all six
-2. Walk it by keyboard alone. Done when: the walk in `tests/` passes.
+1. Write `src/saver.c`. Done when: each way in runs and ends cleanly.
+2. Walk it on a real desktop. Done when: the walk in `tests/test_windows.py` passes.
 
-- [ ] Answer `/s`, `/p` and `/c` in `src/saver.c`. Done when: each is driven by a test and exits cleanly. Cheaper substitute: `/s` only.
-- [ ] Cover every monitor at its own size and DPI. Done when: a two monitor run fills both. Cheaper substitute: the first monitor.
-- [ ] Leave at key, click or real pointer movement, never at the first stray one. Done when: the event table passes. Cheaper substitute: any event.
-- [ ] Stop drawing when the screen is off. Done when: a test sees no frames. Cheaper substitute: drawing on.
-- [ ] Raise the program from tier 0 to tier 1 in `app.json` and `CMakeLists.txt` with the first window call. Done when: the build's measured tier equals the declared one. The SDK refuses a program that declares more than it uses (2026-12-16).
+- [ ] Read `/s`, `/p <handle>`, `/c`, `/c:<handle>` and no argument, in either case, in `src/arguments.c`. Done when: a table of 40 command lines gives the right action, and text that is none of them opens the settings. Cheaper substitute: `/s` only.
+- [ ] Open a borderless top window over the screen in `src/saver.c`. Done when: the first frame is drawn before the window is shown, so nothing white flashes. Cheaper substitute: a maximised window.
+- [ ] Draw inside the window given with `/p` in `src/preview.c`. Done when: the preview ends within 200 ms of its parent closing and refuses a handle that is not a window. Cheaper substitute: a window of its own.
+- [ ] Leave at a key, a click, a touch or 8 pixels of real pointer movement in `src/leave.c`. Done when: the event table passes, with the first stray movement and movement back to the start ignored. Cheaper substitute: any event.
+- [ ] Hide the pointer while running and give it back in `src/saver.c`. Done when: the pointer is back after every way out, a crash of the painter included. Cheaper substitute: hiding for good.
+- [ ] Run one saver at a time in `src/saver.c`. Done when: a second start ends at once with code 0. Cheaper substitute: two on top of each other.
+- [ ] Raise the program from tier 0 to tier 1 in `app.json` and `CMakeLists.txt` with the first window call. Done when: the build's measured tier equals the declared one (the SDK refuses more than is used). Cheaper substitute: the highest tier.
 - [ ] Commit: `savers: the Windows contract`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
-## 5. Settings and what is kept
+## 5. Settings windows
 
-Each saver's choices is kept between runs in the user's folder, safely.
+Each saver opens its own window, on Windows through the Settings button and in Impossible OS from its selector.
 
 **Phase:** 2
 **Needs:** windows-host, display-session
 **Surface:** yes
-**Fidelity:** WinUI's controls and spacing through Impossible UI; own drawing only where the program is its own picture.
-**Job:** rest the eyes, and go away at a touch.
-**Treatment:** WinUI's controls through Impossible UI where there are controls; its own drawing elsewhere.
-**Chrome:** none while running; a small settings window.
+**Fidelity:** `design/SPEC.md` "Settings"; WinUI's controls and spacing through Impossible UI.
+**Job:** change one thing, see it, and leave.
+**Treatment:** WinUI's controls through Impossible UI and nothing drawn here but the saver's picture.
+**Chrome:** the SDK's Windows 11 window and title bar.
+**Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
 
 **Build order:**
 
-1. Write `src/settings.c`. Done when: a restart brings it back
-2. Walk it by keyboard alone. Done when: the walk in `tests/` passes.
+1. Write `src/settings_window.c`. Done when: every setting in the contract works.
+2. Walk it by keyboard alone. Done when: the walk in `tests/test_windows.py` passes.
 
-- [ ] Save with a version and a checksum in `src/settings.c`. Done when: killing the program at any moment leaves the old or the new file. Cheaper substitute: writing in place.
-- [ ] Set a damaged file aside and start. Done when: every cut-off prefix of the file starts cleanly. Cheaper substitute: deleting it.
-- [ ] Show the settings and their effect at once. Done when: each setting has a test that reads it back. Cheaper substitute: a restart to apply.
-- [ ] Commit: `settings and what is kept`
+- [ ] Open the SDK's Windows 11 window with its title bar in `src/settings_window.c` (`design/SPEC.md` "Settings"). Done when: its frames equal the SDK's reference window at 100, 150 and 200 percent. Cheaper substitute: a window drawn here.
+- [ ] Show the saver live at 16 to 9 above the controls in `src/settings_window.c`. Done when: a changed setting is in the next frame drawn. Cheaper substitute: a still picture.
+- [ ] Add the colour picker and Reset for Glyphfall in `src/settings_window.c`. Done when: a chosen colour is in the next frame and Reset gives `#248CFF`. Cheaper substitute: a list of five colours.
+- [ ] Add the 24-hour toggle for Clock in `src/settings_window.c`. Done when: a first run follows the system's format and `clock-38-12h` passes with it off. Cheaper substitute: always 24 hours.
+- [ ] Say that there is nothing to set for Silk, Aurora, Drift and Starfield in `src/settings_window.c`. Done when: each opens with its picture, one sentence and a Close button. Cheaper substitute: no window.
+- [ ] Keep on OK and bring back on Cancel and Escape in `src/settings_window.c`. Done when: the file is unchanged byte for byte after Cancel. Cheaper substitute: saving at each change.
+- [ ] Say in the window when a choice could not be kept, in `src/settings_window.c`. Done when: with a folder that cannot be written the message is there, named for assistive technology, and the window stays open. Cheaper substitute: silence.
+- [ ] Walk all windows by keyboard and read their names in `tests/test_windows.py`. Done when: every control is reached, worked and named, in light, dark and high contrast. Cheaper substitute: a look.
+- [ ] Commit: `savers: settings windows`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 6. Frame loop, paint and pace
+
+One loop for all savers. The time decides the picture; a late frame costs size, never speed.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** no
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/saver.h` and `engine/frame.c`. Done when: a test saver runs through them.
+2. Write `engine/paint.c`. Done when: its shapes match their tables.
+
+- [ ] Write the saver interface `init`, `step`, `paint`, `end` in `engine/saver.h`. Done when: a test saver with guarded memory runs 10,000 frames and gives everything back. Cheaper substitute: globals.
+- [ ] Advance in steps of 1/60 second in `engine/frame.c`. Done when: the state after a minute is the same at 24, 60 and 144 frames a second. Cheaper substitute: a step per frame.
+- [ ] Run at most 8 steps for a late frame in `engine/frame.c`. Done when: up to 133 ms late is caught up exactly; a longer stop pauses the saver's own time, and the state after a 10 second stall equals an unbroken run at the same saver time. Cheaper substitute: catching up for seconds.
+- [ ] Lower the render size by 15 percent when frames are late and raise it when there is time, in `engine/frame.c`. Done when: a test clock that runs slow lowers it within 10 frames, never below half, and it does not swing back and forth. Cheaper substitute: dropping to half at once.
+- [ ] Draw additive lines, soft discs, glows, sprites and fades in `engine/paint.c`. Done when: each equals its reference table, clipped at all four edges. Cheaper substitute: one brush.
+- [ ] Enlarge a smaller render to the screen in `engine/paint.c`. Done when: a ramp stays a ramp within 1 step and no edge pixel is lost. Cheaper substitute: nearest pixel.
+- [ ] Commit: `engine: frames, paint and pace`
+
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+
+## 7. Clock on the CPU
+
+Clock is approved. It is flat drawing, so this painter is the only one and gives the design's picture.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Clock" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/clock.c`. Done when: its four states pass.
+2. Draw a whole day. Done when: no minute is wrong.
+
+- [ ] Draw rim, dial, rays and marks once per size in `engine/clock.c` (`design/SPEC.md` "Clock"). Done when: a second frame at one size draws no dial again. Cheaper substitute: a picture file.
+- [ ] Draw the faceted hands with their shadows in `engine/clock.c`. Done when: `clock-3`, `-38`, `-140` pass the limits. Cheaper substitute: flat hands.
+- [ ] Set date and time in Selenium UI Light and Semibold with the SDK's text in `engine/clock.c`. Done when: all 1,440 minutes draw inside their box in 12 and 24 hours. Cheaper substitute: a system font.
+- [ ] Move dial and figures together in `engine/clock.c`, wide and tall. Done when: over an hour no pixel is bright for more than a tenth of it. Cheaper substitute: a bounce.
+- [ ] Read the time anew for every frame from the value given to `paint`. Done when: a change of clock, sleep, the turn of the year and both summer-time changes show the right time in the next frame. Cheaper substitute: counting seconds.
+- [ ] Dither the dark field in `engine/clock.c`. Done when: no visible step: neighbouring bands are never wider than 24 pixels at 3840 x 2160. Cheaper substitute: no dither.
+- [ ] Commit: `engine: clock`
+
+**Test checkpoint:** `python3 tools/check_frames.py clock` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
+
+## 8. Reference frames and their comparison
+
+The design is in `design/`. This section makes a built program answer to it, before the first painter is written.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** no
+**Threat model:** frames come from our own program and are of any size; the checker runs in Linux and in Windows; Chromium and its renderer can be another version.
+
+**Build order:**
+
+1. Write `tools/check_frames.py`. Done when: it refuses a wrong frame.
+2. Run the design's own check. Done when: 20 states match.
+
+- [ ] Run `python3 design/check_preview.py` from a clean checkout. Done when: it prints that 20 states match and every planted difference is caught. Cheaper substitute: one screenshot.
+- [ ] Add a test program `saver-frames` to `CMakeLists.txt` that writes one state as a BMP from name, time, size and setting. Done when: two runs give the same bytes. Cheaper substitute: a screen capture.
+- [ ] Write `tools/check_frames.py <saver...>` that draws the states of the named savers and calls `design/check_preview.py --candidate` with `--savers`. Done when: a missing state, a wrong size and a picture moved by one pixel each fail by name. Cheaper substitute: comparing with its own last frame.
+- [ ] Write the difference picture and the numbers of a failed state to the scratch folder in `tools/check_frames.py`. Done when: the path and the four numbers are in the output. Cheaper substitute: a plain no.
+- [ ] Compare the CPU painters of the GPU savers by 16 x 9 tiles in `tools/check_frames.py --tiles`. Done when: a frame from another moment and one a third darker both fail at 12 steps. Cheaper substitute: a mean over the whole frame.
+- [ ] Name the tool and the rule on limits in `AGENTS.md`. Done when: the section says never to raise a limit to pass. Cheaper substitute: nothing.
+- [ ] Commit: `tools: native frames against the design`
+
+**Test checkpoint:** `python3 design/check_preview.py` prints `20 states match, and every planted difference is caught`, and `python3 -m unittest tests.test_check_frames` passes.
+
+## 9. Six screensaver programs from one source
+
+Windows lists files that end in `.scr` and shows each file's own name, so the six are six small programs over one engine.
+
+**Phase:** 2
+**Needs:** windows-host, display-session
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
+
+**Build order:**
+
+1. Build six programs in `CMakeLists.txt`. Done when: each carries its own name.
+2. Install and choose each. Done when: Windows lists all six.
+
+- [ ] Build `Silk`, `Aurora`, `Drift`, `Starfield`, `Glyphfall` and `Clock` from `src/` with one definition each in `CMakeLists.txt`. Done when: each holds only its own saver and no painter of another. Cheaper substitute: six copies of the source.
+- [ ] Give each its description, version and icon from `identity/` in its resources. Done when: Windows' list shows the saver's name and not a file name; where the SDK cannot carry it, the change goes there with `contribute.py`. Cheaper substitute: one name for all.
+- [ ] Write each as `<Name>.scr` beside the program in `tools/package.py`. Done when: the two files are the same bytes and the import check passes on both. Cheaper substitute: a renamed copy by hand.
+- [ ] Choose and start each in the system's own dialog in `tests/test_windows.py`. Done when: all six preview, open their settings and run. Cheaper substitute: starting the file.
+- [ ] Keep the program `Screensavers` that Impossible OS imports, taking the saver as an argument, in `src/main.c`. Done when: `Screensavers drift /s` and `Drift.scr /s` draw the same frame. Cheaper substitute: dropping it.
+- [ ] Commit: `savers: six programs`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 10. Every monitor at its own size
+
+Each screen gets its own picture at its own size, and one that appears or goes is handled.
+
+**Phase:** 2
+**Needs:** windows-host, display-session
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
+
+**Build order:**
+
+1. Write `src/monitors.c`. Done when: two screens are filled.
+2. Change the screens while it runs. Done when: no strip stays uncovered.
+
+- [ ] Open one window for each monitor in physical pixels in `src/monitors.c`. Done when: two monitors at 100 and 150 percent are covered to the last pixel. Cheaper substitute: the first monitor.
+- [ ] Give each monitor its own seed in `src/monitors.c`. Done when: two screens never show the same frame and one screen alone shows the design's seed. Cheaper substitute: a mirror.
+- [ ] Answer a monitor added, removed, turned or resized in `src/monitors.c`. Done when: 100 random changes leave no bare strip and no memory behind. Cheaper substitute: a restart.
+- [ ] Share one set of tables and sheets between the screens in `src/monitors.c`. Done when: a second screen adds under a quarter of the first one's fixed memory. Cheaper substitute: a copy each.
+- [ ] Leave all screens at one event in `src/leave.c`. Done when: a key on any screen ends every window within 100 ms. Cheaper substitute: one window at a time.
+- [ ] Commit: `savers: every monitor`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 11. Choices kept between runs
+
+A small file in the user's folder, which nothing can make the savers fail over.
+
+**Phase:** 2
+**Needs:** windows-host, display-session
+**Surface:** no
+**Threat model:** the file can be missing, cut short, damaged, read-only or written by a newer version; two savers can run at once; the program can be killed during a write.
+
+**Build order:**
+
+1. Write `engine/choices.c` for the format. Done when: every broken file is survived.
+2. Write `src/choices_file.c` for the disk. Done when: a kill leaves the old or the new file.
+
+- [ ] Write the format with version and checksum in `engine/choices.c`. Done when: every value read back equals what was written. Cheaper substitute: plain text with no check.
+- [ ] Read any bytes in `engine/choices.c`. Done when: each cut-off prefix and 100,000 random files give the defaults or the choices and never a crash. Cheaper substitute: trusting the file.
+- [ ] Keep what a newer version wrote and this one does not know in `engine/choices.c`. Done when: an unknown setting is still there after a save. Cheaper substitute: dropping it.
+- [ ] Replace the file in one step in `src/choices_file.c`. Done when: killing the program at 200 random moments leaves the old or the new file. Cheaper substitute: writing in place.
+- [ ] Set a damaged file aside as `.damaged` in `src/choices_file.c`. Done when: the saver starts with its defaults and the old bytes are kept. Cheaper substitute: deleting it.
+- [ ] Return why a choice was not kept from `src/choices_file.c`. Done when: with a folder that cannot be written the saver runs and the caller gets the reason. Cheaper substitute: silence.
+- [ ] Commit: `savers: choices are kept`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 12. Dark screens, battery and sleep
+
+A saver that nobody sees must cost nothing.
+
+**Phase:** 2
+**Needs:** windows-host, display-session
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
+
+**Build order:**
+
+1. Write `src/power.c`. Done when: a dark screen draws nothing.
+2. Measure it. Done when: the numbers are in `docs/performance.md`.
+
+- [ ] Stop drawing while a screen is off, the session is locked or the window is covered, in `src/power.c`. Done when: a test sees no frame and under 0.1 percent of a core; a call the tier lacks goes to the SDK with `contribute.py`. Cheaper substitute: drawing on.
+- [ ] Draw 30 frames a second on battery saver in `src/power.c`. Done when: the rate changes within a second both ways and the motion keeps its speed. Cheaper substitute: a setting.
+- [ ] Go on after sleep in `src/power.c`. Done when: Clock is right and no state has jumped in the first frame. Cheaper substitute: a restart.
+- [ ] Respect the system's animation setting in `src/power.c`. Done when: with animation off the picture changes once a second and Clock is right. Cheaper substitute: ignoring it.
+- [ ] Record processor, memory and frame time of all six at 1080p and 4K in `docs/performance.md`. Done when: `tools/measure.py` makes the table and fails when a saver takes over a fifth of a core at 1080p. Cheaper substitute: a guess.
+- [ ] Commit: `savers: dark screens, battery and sleep`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 13. Scene state of stars, sky and sea
+
+Both painters read the same numbers from here: where each star, wave, curtain, fish and camera is.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** no
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/scene.h`. Done when: both painters can read every value.
+2. Compare with the page. Done when: the tables match.
+
+- [ ] Work out flight distance, speed, roll and heading of Starfield in `engine/starfield_state.c`. Done when: each equals the page's within 1 in 4,096 at 20 times over ten hours. Cheaper substitute: a counter.
+- [ ] Make the 7,000 star seeds once and use the first 7,000, 3,000 and 1,700 for the three depths, as the page does, in `engine/starfield_state.c`. Done when: every seed equals the page's, and 11,700 stars are drawn from them. Cheaper substitute: 11,700 seeds.
+- [ ] Make the 46 waves and their phases in `engine/sea_state.c`. Done when: direction, height and speed of each equal `spectrum` in the page. Cheaper substitute: one sine.
+- [ ] Work out camera, sun and refracted sun of Drift in `engine/drift_state.c`. Done when: each vector equals the page's within 1 in 4,096. Cheaper substitute: a fixed camera.
+- [ ] Place fish and manta by the page's paths in `engine/drift_state.c`. Done when: position, direction, kind and beat of each equal the page's at 5 times; this table stays as the painter's fixture when the school is simulated. Cheaper substitute: any place.
+- [ ] Work out the three curtains' folds and the star pole of Aurora in `engine/aurora_state.c`. Done when: each equals the page's at 100 points. Cheaper substitute: noise.
+- [ ] Hold the state for ten hours in `tests/engine_tests.c`. Done when: no value overflows or loses more than 1 in 4,096 at 36,000 seconds. Cheaper substitute: a minute.
+- [ ] Commit: `engine: scene state`
+
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+
+## 14. Starfield on the CPU
+
+The same stars in the same places, with clouds at a size the processor can carry.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/starfield.c`. Done when: the tile check passes.
+2. Measure it. Done when: it settles at the frame rate.
+
+- [ ] Draw each star as a round-ended streak that dims as it lengthens in `engine/starfield.c`. Done when: no star has a square end and the sum of its light is the same at every length. Cheaper substitute: lines of equal light.
+- [ ] March the clouds at an eighth of the size with a noise volume of 32 in `engine/clouds.c`. Done when: the open sky is at least half of each reference state. Cheaper substitute: flat haze.
+- [ ] Hide far stars behind clouds in `engine/starfield.c`. Done when: a star behind a cloud loses the light the cloud takes. Cheaper substitute: all stars on top.
+- [ ] Light the clouds from one side with three shadow steps in `engine/clouds.c`. Done when: the lit side is at least twice as bright as the far side. Cheaper substitute: one tone.
+- [ ] Pass the tile check in `tools/check_frames.py --tiles starfield`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
+- [ ] Commit: `engine: starfield on the CPU`
+
+**Test checkpoint:** `python3 tools/check_frames.py --tiles starfield` exits 0, and fails on a frame of another moment.
+
+## 15. Aurora on the CPU
+
+The land is traced once. The curtains are worked out per column, where their folds are.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/aurora.c`. Done when: the tile check passes.
+2. Measure it. Done when: it settles at the frame rate.
+
+- [ ] Make the height field in `engine/fjord.c`. Done when: it equals the page's `peaks` within 1 percent at 10,000 points. Cheaper substitute: a drawn outline.
+- [ ] Trace the land once per size, a strip each frame, in `engine/fjord.c`. Done when: the first frame is out within 100 ms and the land is whole within 2 seconds. Cheaper substitute: a wait.
+- [ ] Find each curtain's crossings per column in `engine/aurora.c`. Done when: folds overlap as in the page and no step shows in a steep fold. Cheaper substitute: filled curves.
+- [ ] Mirror land, sky and curtains in the water with the sea's slopes in `engine/aurora.c`. Done when: the mirrored light is under its source and broken by waves. Cheaper substitute: a flipped picture.
+- [ ] Light the land from broad patches of the sky in `engine/aurora.c`. Done when: no streak runs down the land below a bright ray. Cheaper substitute: the pixel above.
+- [ ] Pass the tile check in `tools/check_frames.py --tiles aurora`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
+- [ ] Commit: `engine: aurora on the CPU`
+
+**Test checkpoint:** `python3 tools/check_frames.py --tiles aurora` exits 0, and fails on a frame of another moment.
+
+## 16. Drift on the CPU
+
+The same sea and the same fish, with fewer shafts and simpler bodies.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Write `engine/drift.c`. Done when: the tile check passes.
+2. Measure it. Done when: it settles at the frame rate.
+
+- [ ] Draw the surface with refraction and mirrored water at a quarter of the size in `engine/sea.c`. Done when: the window overhead moves with the waves and has no hard edge. Cheaper substitute: a picture.
+- [ ] March the shafts at an eighth of the size with 12 steps in `engine/sea.c`. Done when: the shafts meet at the sun and no dither pattern shows. Cheaper substitute: painted rays.
+- [ ] Make body and fins of every kind in the page's table in `engine/fish_mesh.c`, full for the GPU and with at most 120 faces for this painter. Done when: points and directions of the full one equal the page's. Cheaper substitute: a flat shape.
+- [ ] Draw every kind, turtle and jellyfish included, nearest last, in `engine/fish.c`. Done when: each is told apart at 40 pixels and has back, side, belly and eye where the page has them. Cheaper substitute: the schooling fish only.
+- [ ] Give each fish its own light in `engine/fish.c`. Done when: in `drift-3` the brightest tenth of the school is at least four times as bright as the darkest. Cheaper substitute: one light for all.
+- [ ] Draw manta and specks in `engine/drift.c`. Done when: the manta is there in `drift-38` and no speck is larger than two pixels at 960 x 540. Cheaper substitute: leaving them out.
+- [ ] Pass the tile check in `tools/check_frames.py --tiles drift`. Done when: every drift state is within 12 steps in every tile. Cheaper substitute: a look.
+- [ ] Commit: `engine: drift on the CPU`
+
+**Test checkpoint:** `python3 tools/check_frames.py --tiles drift` exits 0, and fails on a frame of another moment.
 
 ## Verification
 
 - All six run for ten minutes on Windows without growing in memory.
+- `python3 tools/check_frames.py silk glyphfall clock` and `python3 tools/check_frames.py --tiles aurora drift starfield` pass.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.

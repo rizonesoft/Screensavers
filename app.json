@@ -4,5 +4,10 @@
   "version": "0.0.0",
   "tier": 0,
   "opens": [],
-  "needs": []
+  "needs": [
+    {
+      "id": "screensavers-selector",
+      "what": "The screen saver selector lists the savers, previews them and opens each one's settings"
+    }
+  ]
 }

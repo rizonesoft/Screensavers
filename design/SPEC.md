@@ -1,0 +1,172 @@
+# Screensavers design contract
+
+[Interactive design](screensavers.html) · [Reference frames](frames/) · [Checker](check_preview.py)
+
+This is the contract between the design and the programs. `screensavers.html` draws the six savers; this file says what in it is binding, what is free, and how a native frame is proved equal. Where the page and this file disagree, the page's picture wins and this file is corrected in the same commit. Imported 2026-12-17 from the operator's design round 14.
+
+## What is decided
+
+| Saver | Standing on 2026-12-17 | Binding |
+| --- | --- | --- |
+| Silk | Approved by the operator | Picture and motion |
+| Glyphfall | Approved, colour `#248CFF` | Picture and motion |
+| Clock | Approved | Picture and motion |
+| Aurora | Pending in the last review, accepted as the import baseline | Picture and motion |
+| Starfield | Revised to fewer clouds, accepted as the import baseline | Picture and motion |
+| Drift | Accepted as the import baseline; its motion is to be replaced | Picture; motion until the school is simulated |
+
+The operator's own words are requirements, and a change that brings back what they refused is a defect:
+
+- Starfield: "The clouds are too much and overwhelming." Stars lead; clouds stay thin, dim, far and near the edges.
+- Starfield: "make it look less like cotton and more like clouds". Still to be done: `todo/01-savers/TODO-03-living-scenes.md` §12.
+- Aurora: "can the mountains be realistic 3D mountains?" Still to be done: the same file, §13 and §16.
+- Drift: "needs more variety and the schools need to behave like real schools of fish". Still to be done: the same file, §14 and §15.
+- Drift: "The size of the fish is not the problem." Keep the lengths and distances below.
+- Drift: "The fish has no depth now. All the same brightness; should some not be darker?" Light belongs to a place.
+- Drift: "needs collision detection and proper physics with realistic lighting and fish movement".
+- Drift: "let's remove the logo completely". No saver carries a logo, a name or any other text but Clock's time and Glyphfall's signs.
+
+Drift's logo was removed at import. Three more things changed, none of them the look: Glyphfall's random numbers became whole-number ones, because the old ones chose different signs on different graphics cards; its digits use an embedded font, because the page used whatever the machine had; and Clock's grain got a fixed seed.
+
+## Rules for all six
+
+- **One picture, two painters, but for Clock,** which is flat drawing and has the CPU painter alone. The GPU painter is the reference picture. The CPU painter draws the same scene, from the same state, with less detail, for a machine without a usable GPU and for Impossible OS.
+- **State is shared and exact.** Where everything is (stars, fish, columns, hands) is computed once, in `engine/`, in whole numbers from a seed and a time. Both painters read it. Only the painters differ.
+- **Time is the only input.** The same seed, saver time, size and settings give the same picture. Nothing waits for a frame to be drawn, so a slow machine shows fewer frames and never slow motion. Saver time runs with the clock on the wall and pauses only while nothing can be drawn for more than 133 ms, as in sleep. Clock reads the wall's time.
+- **Nothing rests.** No bright edge stays on one spot long enough to mark a screen. Clock keeps moving. Aurora's land stays dark.
+- **No banding.** Every dark gradient is dithered by less than one step of 255.
+- **No strobing.** No area larger than a quarter of the screen changes brightness more than three times a second.
+- **Speed.** At the screen's own rate up to 60 frames a second. When a frame is late the render size falls, in steps of 15 percent to no less than half; the motion never slows.
+- **Our own art.** No photograph, no generated picture, no font but the embedded ones and no logo. Everything else is computed.
+
+## Glossary of the page
+
+Positions are fractions of the screen unless a unit is given. `t` is seconds since the start. Names in backticks are functions or shader programs in `screensavers.html`; read the numbers there, never from a picture.
+
+| Pass | What it makes | Used by |
+| --- | --- | --- |
+| `present` | Render size, then the copy to the screen | all GPU savers |
+| `pool` | Half-float target, 4-sample target with depth, six bloom levels, soft and half targets | all GPU savers |
+| `finish` | Bloom, film curve, vignette, gamma and dither | all but Silk |
+| `seaMap` | A tiling 512 x 512 sea: slope, focused light, height, from 46 waves | Drift, Aurora |
+| `makeCloudNoise` | A tiling 96 x 96 x 96 noise volume | Starfield |
+
+The random numbers are `rand()` with seed 12345 and the whole-number hashes `h1`, `h4` and `h3`. A port uses the same integers, or every star and fish lands elsewhere and no frame can match.
+
+## Silk
+
+Four ribbons of blue cloth cross a near-black field. One, in front, is brighter and greener.
+
+- Program `silk`. Colours are in steps of 255 and are not tone mapped: field `(1,3,22)` to `(5,22,69)` to `(2,9,30)` top to bottom, with a glow of `(0,81,213)`.
+- The ribbon's centre, width, curl and shine are sums of sines of the column and `t`; each is constant down a column, so a painter may work them out once per column.
+- The weave is irregular thread noise at 46, 128 and 300 cycles that fades before it can alias. Evenly spaced rings are the fault it replaced.
+
+## Aurora
+
+Curtains of light stand over a snowy fjord and are mirrored in it.
+
+- `curtains`: three folded sheets. A ray finds where it crosses each sheet, refined by five halvings, and takes its light from the height of the crossing. Green body, thin magenta foot, violet top. Folds brighten seen edge on and fade before they break. Each pixel takes four rays side by side, because a fold's edge is thinner than a pixel and breaks into beads with one.
+- `peaks` and `land`: a 2048 x 2048 height field, traced once per size with 16 samples and only relit afterwards.
+- `stars`: 2,600, turning slowly about a pole, dimmer towards the horizon.
+- `shore`: land lit by broad patches of the sky, haze at the waterline, and water that mirrors land, sky and curtains through seven slopes a pixel.
+- The low sky stays dark blue-green, and the shore has no black wedge.
+
+## Drift
+
+A live sea from twelve metres down: the sun through moving water, shafts, two schools, seven larger fish and now and then a manta.
+
+| Group | Count | Length | Path: sideways, height, distance, in metres |
+| --- | --- | --- | --- |
+| Far school | 120 | 0.80 m | 18, -9.4, -25 |
+| Near school | 130 | 0.80 m | 10.8, -9.6, -13.2 |
+| Larger fish | 7 | 1.55 m | 11, -10.9, -10.5 |
+| Manta | 1 | 2.15 m half span | crosses in 34 s, every 82 s |
+
+- `water`: refraction at the surface, with the bright window overhead and mirrored water outside it.
+- `shafts`: 30 steps through the water, each asking how brightly the surface above focused the sun there.
+- `fish`: dark back, silver side, pale belly, gill cover, jaw, eye, scales that catch light near the viewer, see-through fins, forked tail. The schooling fish have a yellow line and tail; the larger ones have faint bars.
+- **Light belongs to a place.** Each fish's `lit` is the product of three things: in a shaft or not, under its neighbours or not, and its own tone. Its underside is dark. Distance takes it into the water's colour. Fish against the sun are darker. At any moment a school must hold both bright silver and near-dark fish.
+- `manta`: pale below with gill slits, dark above, wings beating every 4.3 s.
+
+## Starfield
+
+A flight between star clouds that eases in and out of warp every 46 seconds.
+
+- `star`: three depths of stars, 7,000, 3,000 and 1,700, filling the view evenly at each depth. A star is a round-ended streak from where it was to where it is, dimmer as it lengthens. Boxes and square stars are the fault it replaced.
+- Speed runs from 2.6 to 7.6 units a second; the view rolls and drifts.
+- `clouds`: 64 steps through the noise volume, five more towards the light for the shadow, along a winding open passage. The nearest cloud starts 3.2 units away and is whole at 8; all are gone by 24.
+- At least half the screen is open sky in every reference frame, and the stars stay the brightest thing.
+- Far stars go behind clouds; near ones pass in front.
+
+## Glyphfall
+
+Signs fall in columns, with a fainter, smaller, slower layer behind.
+
+- Program `rain`. A cell is `max(8, min(width / 26, height / 37))` pixels high and 0.84 of that wide. The layer behind is 0.56 of the size, 0.62 of the speed and 0.085 of the light.
+- 64 signs: 46 katakana, mirrored, then `012345678901234567` in Cobalt Mono Bold, so a digit up to 7 is twice as likely as 8 or 9.
+- The head is near white with a glow in the chosen colour, the cell it just left cools over one step, and the tail fades with its length.
+- The colour is the person's choice; the default is `#248CFF`.
+
+## Clock
+
+A copper-rimmed midnight dial and the time in figures drift together over a dark field.
+
+- `clock`: the dial is 0.262 of the shorter side when wide and 0.249 when tall, where the figures go below it.
+- Faceted hands with shadows: the facet turned to the upper left is bright. The second hand sweeps.
+- Selenium UI Light and Semibold. Date as `THU 17 DEC`. Figures in 24 hours, or 12 hours with AM or PM below.
+- It tells the right time always: paused, with animation turned off, after sleep, and when the clock is changed.
+
+## Settings
+
+Each saver opens its own window from the system's Settings button, and from the screen saver selector in Impossible OS.
+
+| Saver | Setting | Control | Default |
+| --- | --- | --- | --- |
+| Glyphfall | Colour, with Reset | Colour picker and button | `#248CFF` |
+| Clock | 24-hour clock | Toggle switch | The system's own format |
+| Silk, Aurora, Drift, Starfield | None: the window says so and shows the saver | None | None |
+
+- The window is the Impossible SDK's Windows 11 window with its title bar, and every control is Impossible UI's: no control is drawn here.
+- A live picture of the saver fills the top at 16 to 9, and a change shows in it at once.
+- OK keeps the change, Cancel and Escape bring back what was there. Every control is reached and worked by keyboard, has a name for assistive technology and is right in light, dark and high contrast.
+
+The review page's cards, decisions, Pause, Export and version number belong to the page and are not built.
+
+## Pixel acceptance
+
+Run `python3 design/check_preview.py`. It draws 20 states of the page at 960 x 540 with Chromium's software renderer and compares them with `frames/`. The program proves itself with `--candidate DIR`, a folder of its own frames under the same names, and `--savers` names the savers it already draws.
+
+States: each saver at 3, 38 and 140 seconds, Glyphfall in `#3DDC84`, and Clock in 12 hours. Clock's time is 10:08:36 on 17 December 2026.
+
+**What counts as equal.** Two correct graphics cards do not give the same bytes: the same page, drawn by an RTX 2060 and by the software renderer, differs a little, mostly where edges are smoothed. `LIMITS` in the checker is that measured difference with half as much again for another card, and nothing looser. It is a share of pixels more than 2, 8 and 24 steps of 255 away, and a mean. Every run first proves that a picture moved by one pixel, dimmed by a third, or taken from another moment is refused.
+
+- Never raise a limit to make a frame pass. A limit changes only with a measurement from two correct renderers, recorded here.
+- Never compare a program's frame with another of its own frames as proof of the design.
+- At 1920 x 1080 and 3840 x 2160, draw the reference with `--size` and `--out`, compare with `--frames`, and use the same limits; they were checked at 1920 x 1080 with one state of each saver. Those frames are not committed.
+- The CPU painters of Silk, Glyphfall and Clock are held to `LIMITS`. Those of Aurora, Drift and Starfield are not. Their sections state the measure: the same state, the same composition, and the same average light in each of 16 x 9 tiles within 12 steps of 255.
+
+Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told.
+
+| Saver | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
+| --- | --- | --- | --- | --- |
+| Silk | 0.038 | 0.000 | 0.000 | 0.106 |
+| Aurora | 0.378 | 0.028 | 0.003 | 0.290 |
+| Drift | 1.432 | 0.563 | 0.100 | 0.379 |
+| Starfield | 2.177 | 0.369 | 0.068 | 0.394 |
+| Glyphfall | 2.916 | 0.576 | 0.214 | 0.739 |
+| Clock | 1.493 | 0.688 | 0.219 | 0.829 |
+
+## Changing the design
+
+1. Change `screensavers.html`, look at it, and have the operator approve a change to an approved saver's look.
+2. Run `python3 design/check_preview.py --write`, then look at every frame that changed.
+3. Measure the limits again on a graphics card and on the software renderer, and correct the table above and `LIMITS` together.
+4. Correct this file in the same commit, name the sections it reopens, and put old and new side by side in `docs/design-log.md`.
+
+A section of the plan that carries the operator's own words may change the page without asking again. The operator sees the result in `docs/design-log.md` and at the end (`todo/01-savers/TODO-04-release.md` §5), and a remark there becomes a section.
+
+A section that improves a saver (`todo/01-savers/TODO-03-living-scenes.md`) adds motion or light to this design. It keeps the composition, the palette and the operator's words above, and it keeps the reference state drawable, so that the frames here still prove the painter.
+
+## Licences
+
+Everything drawn is original. Embedded: Selenium UI and Cobalt Mono (SIL Open Font License 1.1) and a katakana subset of Droid Sans Fallback (Apache License 2.0). Their notices are inside `screensavers.html` and travel with every program that embeds them.

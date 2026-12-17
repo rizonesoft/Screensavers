@@ -1,10 +1,13 @@
 {
   "title": "Screensavers implementation plan",
-  "acceptance": "Six original screensavers run as Windows screensavers, smooth on any screen and light on the machine.",
+  "acceptance": "Six original screensavers equal the approved design in design/, run as Windows screensavers on any screen, move as living scenes and are light on the machine.",
   "phases": {
-    "0": "Repository and tooling",
-    "1": "Engine",
-    "2": "Window",
+    "0": "Design proof and shaders",
+    "1": "Engine and CPU painters",
+    "2": "Windows programs",
+    "3": "GPU scenes",
+    "4": "Living scenes",
+    "5": "Release and Impossible OS",
     "99": "Manual, operator only"
   },
   "needs": [
@@ -17,7 +20,8 @@
     "attended",
     "owner-decision",
     "third-party",
-    "operator"
+    "operator",
+    "sdk-gpu"
   ],
   "probes": {
     "windows-host": [
@@ -29,6 +33,11 @@
       "python3",
       "tools/windows_host.py",
       "desktop"
+    ],
+    "sdk-gpu": [
+      "python3",
+      "tools/sdk_ready.py",
+      "gpu"
     ]
   }
 }

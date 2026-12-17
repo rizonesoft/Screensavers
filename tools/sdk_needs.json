@@ -1,0 +1,15 @@
+{
+  "gpu": {
+    "what": "Direct3D 11 drawing for the savers: depth, samples, smaller levels, a 3D noise texture, instanced draws and textures read in the vertex shader",
+    "header": ["IM_GPU_LOST"],
+    "methods": {
+      "ID3D11Device": ["CreateDepthStencilState", "CreateDepthStencilView", "CreateTexture3D", "CheckMultisampleQualityLevels", "CreateTexture2D", "CreateRenderTargetView", "CreateShaderResourceView", "CreateBlendState", "CreateSamplerState", "CreateBuffer", "CreateVertexShader", "CreatePixelShader"],
+      "ID3D11DeviceContext": ["ClearDepthStencilView", "OMSetDepthStencilState", "ResolveSubresource", "GenerateMips", "DrawIndexedInstanced", "VSSetShaderResources", "VSSetSamplers", "CopyResource", "Map", "Unmap"],
+      "ID3D11Texture3D": ["Release"],
+      "ID3D11DepthStencilView": ["Release"],
+      "ID3D11DepthStencilState": ["Release"],
+      "IDXGISwapChain1": ["Present", "ResizeBuffers"]
+    },
+    "sections": ["D09 T03 §6", "D09 T03 §7"]
+  }
+}
