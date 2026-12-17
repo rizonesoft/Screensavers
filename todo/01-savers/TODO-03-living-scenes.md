@@ -46,7 +46,7 @@ title: "TODO-03 -- Living scenes"
 | 11 | §11 | A clock in living light | T01 §7 | [ ] |
 | 12 | §12 | Star clouds that look like clouds | -- | [x] |
 | 13 | §13 | Real mountains for Aurora | -- | [x] |
-| 14 | §14 | More kinds of life in Drift | -- | [ ] |
+| 14 | §14 | More kinds of life in Drift | -- | [x] |
 | 15 | §15 | Schools that behave like real schools | §4, §14 | [ ] |
 | 16 | §16 | A slow glide through the fjord | T02 §11 | [ ] |
 
@@ -457,9 +457,12 @@ The operator on 2026-12-17: "Drift needs more variety". There are two bodies now
 - [x] Add states to `STATES` in `design/check_preview.py` until every kind is in one. Done when: a test names each kind and the state that holds it. Cheaper substitute: three states.
 - [x] Keep the sizes and distances of the schools in `design/SPEC.md` "Drift". Done when: the kinds of today are unchanged: "The size of the fish is not the problem". Cheaper substitute: larger fish.
 - [x] Compare old and new side by side in `docs/design-log.md`. Done when: a sheet shows every kind from the side, from the front and as a shadow. Cheaper substitute: a sentence.
-- [ ] Commit: `design: more kinds of life`
+- [x] Commit: `design: more kinds of life`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with the new drift frames, and fails against the old ones.
+
+> **Verified:** 2026-12-17 | §14 | 22ca9cbc6ef1d0d343d2e8e0938b993d63f93ad9
+> **Review:** `docs/reviews/d01-t03-s14.json`
 
 ## 15. Schools that behave like real schools
 
