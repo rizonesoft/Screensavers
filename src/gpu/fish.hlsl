@@ -59,7 +59,8 @@ float3 school_path(float s) {
 float4 view_proj(float3 p) {
     p -= eye;
     float z = dot(p, camF);
-    return float4(dot(p, camR) / lens.x, dot(p, camU) / lens.y, z * 1.004 - 0.4008, z);
+    // D3D11 [0, w] clip depth converted from WebGL [-w, w]: (z*1.004 - 0.4008 + z) * 0.5
+    return float4(dot(p, camR) / lens.x, dot(p, camU) / lens.y, z * 1.002 - 0.2004, z);
 }
 
 struct FishVSIn {

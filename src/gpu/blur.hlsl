@@ -15,7 +15,7 @@ float4 main(FSIn inp) : SV_Target {
     for (int y = -3; y <= 3; y++) {
         for (int x = -3; x <= 3; x++) {
             float k = exp(-float(x * x + y * y) * 0.16);
-            c += k * src_tex.Sample(lin_smp, inp.uv + float2(float(x), float(y)) * px).rgb;
+            c += k * src_tex.Sample(lin_smp, inp.tex_uv + float2(float(x), float(y)) * px).rgb;
             n += k;
         }
     }

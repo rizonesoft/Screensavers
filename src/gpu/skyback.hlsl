@@ -34,6 +34,6 @@ float3 sky_sample(float2 u) {
 
 float4 main(FSIn inp) : SV_Target {
     float3 d = look_dir(inp.uv);
-    float3 col = (d.y > -0.01) ? (dome(d) + sky_sample(inp.uv)) : float3(0.0, 0.0, 0.0);
+    float3 col = (d.y > -0.01) ? (dome(d) + sky_sample(inp.tex_uv)) : float3(0.0, 0.0, 0.0);
     return float4(col, 1.0);
 }

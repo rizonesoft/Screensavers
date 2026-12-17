@@ -14,7 +14,7 @@ float3 sample_clamped(float2 uv, float x, float y) {
 }
 
 float4 main(FSIn inp) : SV_Target {
-    float2 uv = inp.uv;
+    float2 uv = inp.tex_uv;
     float3 c = 0.25 * sample_clamped(uv, 0.0, 0.0)
         + 0.125 * (sample_clamped(uv, -1.0, -1.0) + sample_clamped(uv, 1.0, -1.0)
                  + sample_clamped(uv, -1.0,  1.0) + sample_clamped(uv, 1.0,  1.0))

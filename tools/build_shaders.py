@@ -11,9 +11,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -22,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SRC = ROOT / "src" / "gpu"
 DEFAULT_OUT = ROOT / "build" / "shaders"
 DEFAULT_SDK_JSON = ROOT / "sdk.json"
+CURRENT_MANIFEST = "CURRENT.json"
 
 # Exact 32 shader entrypoints covering all 24 programs in design/screensavers.html plus shared fullscreen VS.
 # Each tuple: (source_filename, profile, entry, c_symbol, output_filename)
@@ -61,6 +64,35 @@ SHADERS = (
 )
 
 
+def run_tree(cmd, timeout=120, env=None):
+    """Run cmd in its own process group and kill the entire process tree on timeout."""
+    kwargs = {
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+        "env": env,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+    else:
+        kwargs["start_new_session"] = True
+    proc = subprocess.Popen(cmd, **kwargs)
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        proc.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+
+
 class _DirLock:
     """Cross-process exclusive lock for atomic shader set publication."""
 
@@ -93,20 +125,33 @@ class _DirLock:
                 self._fd = None
 
 
-def _write_manifest(txn_dir, payload):
-    tmp = txn_dir / ".manifest.tmp"
+def _write_json_atomic(path, payload):
+    path = Path(path)
+    tmp = path.parent / f".{path.name}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh)
+        json.dump(payload, fh, sort_keys=True)
         fh.flush()
         os.fsync(fh.fileno())
-    os.replace(tmp, txn_dir / "manifest.json")
+    os.replace(tmp, path)
+
+
+def _copy_atomic(src, dst):
+    """Non-destructively copy src to dst via temp file + fsync + os.replace (never consumes src)."""
+    dst = Path(dst)
+    tmp = dst.parent / f".{dst.name}.{os.getpid()}.rb.tmp"
+    data = Path(src).read_bytes()
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, dst)
 
 
 def _recover_interrupted_txn(txn_dir, out_dir):
     manifest_path = txn_dir / "manifest.json"
     if not manifest_path.is_file():
-        tmp_only = [p.name for p in txn_dir.iterdir()]
-        if tmp_only in ([], [".manifest.tmp"]):
+        leftovers = [p.name for p in txn_dir.iterdir()]
+        if all(name.endswith(".tmp") for name in leftovers):
             shutil.rmtree(txn_dir)
             return
         raise OSError(f"interrupted shader transaction {txn_dir} has missing manifest; refusing to delete backups")
@@ -118,6 +163,7 @@ def _recover_interrupted_txn(txn_dir, out_dir):
         return
     if state != "in_progress":
         raise OSError(f"interrupted shader transaction {txn_dir} has unknown state {state!r}")
+    # Non-destructive restoration: backups stay intact until EVERY entry is restored cleanly.
     for meta in entries:
         dest = out_dir / meta["name"]
         if not meta["existed"]:
@@ -127,23 +173,73 @@ def _recover_interrupted_txn(txn_dir, out_dir):
             bak = txn_dir / meta["backup"]
             if not bak.is_file():
                 raise OSError(f"missing backup {bak} during shader rollback")
-            os.replace(bak, dest)
+            _copy_atomic(bak, dest)
     shutil.rmtree(txn_dir)
 
 
+def _prune_old_generations(out_dir, active_gen):
+    for child in out_dir.iterdir():
+        if child.is_dir() and child.name.startswith(".gen-") and child.name != active_gen:
+            shutil.rmtree(child, ignore_errors=True)
+
+
+def resolve_published_dir(out_dir):
+    """Resolve the active immutable generation directory from out_dir/CURRENT.json."""
+    out_dir = Path(out_dir)
+    manifest_path = out_dir / CURRENT_MANIFEST
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"no published shader generation manifest at {manifest_path}")
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    gen_name = data.get("generation")
+    files = data.get("files", {})
+    if not isinstance(gen_name, str) or not gen_name.startswith(".gen-") or "/" in gen_name or "\\" in gen_name:
+        raise ValueError(f"invalid generation name {gen_name!r} in {manifest_path}")
+    gen_dir = out_dir / gen_name
+    if not gen_dir.is_dir():
+        raise FileNotFoundError(f"published generation directory missing: {gen_dir}")
+    for fname, expected_sha in files.items():
+        fpath = gen_dir / fname
+        if not fpath.is_file():
+            raise FileNotFoundError(f"published generation {gen_name} missing {fname}")
+        actual_sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
+        if actual_sha != expected_sha:
+            raise ValueError(f"checksum mismatch in published generation {gen_name} for {fname}")
+    return gen_dir
+
+
 def publish_file_set(out_dir, staged_entries):
-    """Atomically publish all staged .c files into out_dir with persisted backup and rollback."""
+    """Publish staged .c files into an immutable generation switched atomically via CURRENT.json, plus idempotent top-level mirror."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     txn_dir = out_dir / ".build_shaders_txn"
     with _DirLock(out_dir):
         if txn_dir.is_dir():
             _recover_interrupted_txn(txn_dir, out_dir)
+
+        # 1. Populate immutable generation directory and switch CURRENT.json in one atomic os.replace.
+        gen_name = f".gen-{uuid.uuid4().hex[:12]}"
+        gen_dir = out_dir / gen_name
+        gen_dir.mkdir(parents=True, exist_ok=False)
+        file_hashes = {}
+        try:
+            for dest_name, staged_path in staged_entries:
+                raw = Path(staged_path).read_bytes()
+                file_hashes[dest_name] = hashlib.sha256(raw).hexdigest()
+                target_in_gen = gen_dir / dest_name
+                with open(target_in_gen, "wb") as fh:
+                    fh.write(raw)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+        except BaseException:
+            shutil.rmtree(gen_dir, ignore_errors=True)
+            raise
+
+        # 2. Mirror top-level files transactionally with non-destructive backups so interrupted rollback is always retryable.
         manifest_entries = []
         committed = []
         try:
             txn_dir.mkdir(exist_ok=True)
-            _write_manifest(txn_dir, {"state": "preparing", "entries": []})
+            _write_json_atomic(txn_dir / "manifest.json", {"state": "preparing", "entries": []})
             for dest_name, _ in staged_entries:
                 dest = out_dir / dest_name
                 if dest.is_file():
@@ -156,14 +252,17 @@ def publish_file_set(out_dir, staged_entries):
                     manifest_entries.append({"name": dest_name, "existed": True, "backup": bak_name})
                 else:
                     manifest_entries.append({"name": dest_name, "existed": False, "backup": None})
-            _write_manifest(txn_dir, {"state": "in_progress", "entries": manifest_entries})
+            _write_json_atomic(txn_dir / "manifest.json", {"state": "in_progress", "entries": manifest_entries})
             for (dest_name, staged_path), meta in zip(staged_entries, manifest_entries):
                 dest = out_dir / dest_name
                 os.replace(staged_path, dest)
                 committed.append((dest, meta))
-            _write_manifest(txn_dir, {"state": "committed", "entries": manifest_entries})
+            # Single atomic generation switch visible to consumers of CURRENT.json.
+            _write_json_atomic(out_dir / CURRENT_MANIFEST, {"generation": gen_name, "files": file_hashes})
+            _write_json_atomic(txn_dir / "manifest.json", {"state": "committed", "entries": manifest_entries})
         except BaseException:
-            rollback_errors = []
+            shutil.rmtree(gen_dir, ignore_errors=True)
+            rollback_ok = True
             for dest, meta in reversed(committed):
                 try:
                     if not meta["existed"]:
@@ -172,17 +271,19 @@ def publish_file_set(out_dir, staged_entries):
                     else:
                         bak = txn_dir / meta["backup"]
                         if bak.is_file():
-                            os.replace(bak, dest)
-                except OSError as rb_err:
-                    rollback_errors.append(f"{dest.name}: {rb_err}")
-            if not rollback_errors and txn_dir.is_dir():
+                            _copy_atomic(bak, dest)
+                except OSError:
+                    rollback_ok = False
+            # Keep txn_dir and ALL backups intact if any rollback failed so the next retry can finish recovery.
+            if rollback_ok and txn_dir.is_dir():
                 shutil.rmtree(txn_dir, ignore_errors=True)
             raise
         shutil.rmtree(txn_dir, ignore_errors=True)
+        _prune_old_generations(out_dir, gen_name)
 
 
 def extract_c_array_bytes(c_text, symbol):
-    """Recover exact raw DXBC bytes from a shaders.py emitted C file and verify declared length."""
+    """Recover exact raw DXBC bytes from a shaders.py emitted C file and verify declared length and _size/_len."""
     arr_re = re.compile(
         rf"\bconst\s+(?:unsigned\s+char|uint8_t)\s+{re.escape(symbol)}\s*\[\s*(\d*)\s*\]\s*=\s*\{{([^}}]*)\}}\s*;",
         re.S,
@@ -195,10 +296,13 @@ def extract_c_array_bytes(c_text, symbol):
     raw = bytes(int(tok, 0) for tok in tokens)
     if declared_arr_len is not None and declared_arr_len != len(raw):
         raise ValueError(f"array length mismatch for {symbol!r}: declared {declared_arr_len}, parsed {len(raw)}")
-    len_re = re.compile(rf"\bconst\s+(?:size_t|unsigned(?:\s+int)?)\s+{re.escape(symbol)}_len\s*=\s*(\d+)\s*;")
-    lm = len_re.search(c_text)
-    if lm is not None and int(lm.group(1)) != len(raw):
-        raise ValueError(f"{symbol}_len mismatch: declared {int(lm.group(1))}, parsed {len(raw)}")
+    for suffix in ("size", "len"):
+        len_re = re.compile(
+            rf"\bconst\s+(?:size_t|unsigned(?:\s+int)?)\s+{re.escape(symbol)}_{suffix}\s*=\s*(\d+)[uU]?\s*;"
+        )
+        lm = len_re.search(c_text)
+        if lm is not None and int(lm.group(1)) != len(raw):
+            raise ValueError(f"{symbol}_{suffix} mismatch: declared {int(lm.group(1))}, parsed {len(raw)}")
     if not raw:
         raise ValueError(f"empty bytecode array for symbol {symbol!r}")
     return raw
@@ -239,10 +343,10 @@ def verify_emitted_c(c_path, symbol, profile, shaders_py, tiers_json, tmp_dir):
     raw = extract_c_array_bytes(c_text, symbol)
     dxbc_path = Path(tmp_dir) / f"{symbol}.dxbc"
     dxbc_path.write_bytes(raw)
-    res = subprocess.run(
+    res = run_tree(
         [sys.executable, "-B", str(shaders_py), "check-bytecode",
          "--input", str(dxbc_path), "--profile", profile, "--tiers", str(tiers_json)],
-        capture_output=True, text=True, timeout=60,
+        timeout=60,
     )
     if res.returncode != 0:
         detail = (res.stderr or res.stdout or "").strip()
@@ -253,25 +357,45 @@ def verify_emitted_c(c_path, symbol, profile, shaders_py, tiers_json, tmp_dir):
 def build_all(src_dir=DEFAULT_SRC, out_dir=DEFAULT_OUT, sdk_json=DEFAULT_SDK_JSON, only=None):
     src_dir = Path(src_dir)
     out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Recover any previously interrupted publication BEFORE compiling or checking outputs.
+    txn_dir = out_dir / ".build_shaders_txn"
+    with _DirLock(out_dir):
+        if txn_dir.is_dir():
+            _recover_interrupted_txn(txn_dir, out_dir)
+
     pinned_dir, shaders_py, tiers_json = resolve_pinned_sdk(sdk_json)
 
-    # Verify compiler availability before compiling any shader.
-    chk = subprocess.run(
-        [sys.executable, "-B", str(shaders_py), "check-compiler"],
-        capture_output=True, text=True, timeout=60,
-    )
+    chk = run_tree([sys.executable, "-B", str(shaders_py), "check-compiler"], timeout=60)
     if chk.returncode != 0:
         detail = (chk.stderr or chk.stdout or "").strip()
         raise SystemExit(f"build_shaders: pinned compiler unavailable ({detail})")
 
     targets = SHADERS
     if only:
-        wanted = set(only)
-        targets = tuple(t for t in SHADERS if t[0] in wanted or t[3] in wanted or Path(t[0]).stem in wanted)
-        if not targets:
-            raise SystemExit(f"build_shaders: no matching shaders for {sorted(wanted)}")
+        unknown = []
+        matched = []
+        for req in only:
+            hits = [t for t in SHADERS if req in (t[0], t[3], Path(t[0]).stem)]
+            if not hits:
+                unknown.append(req)
+            else:
+                for h in hits:
+                    if h not in matched:
+                        matched.append(h)
+        if unknown:
+            raise SystemExit(f"build_shaders: unknown shader name(s): {', '.join(unknown)}")
+        targets = tuple(matched)
+        # Refuse to publish a partial subset on top of a different existing published generation.
+        existing_c = {p.name for p in out_dir.glob("*.c")}
+        target_c = {t[4] for t in targets}
+        if existing_c and not existing_c.issubset(target_c):
+            raise SystemExit(
+                f"build_shaders: refusing to publish partial subset into {out_dir} which already holds "
+                f"other shaders ({len(existing_c - target_c)} unrelated files); run a full build or use a fresh --out"
+            )
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stage_shaders_", dir=str(out_dir)) as stage_td:
         stage_dir = Path(stage_td)
         staged_entries = []
@@ -280,12 +404,12 @@ def build_all(src_dir=DEFAULT_SRC, out_dir=DEFAULT_OUT, sdk_json=DEFAULT_SDK_JSO
             if not src_path.is_file():
                 raise SystemExit(f"build_shaders: missing shader source {src_path}")
             staged_c = stage_dir / output
-            res = subprocess.run(
+            res = run_tree(
                 [sys.executable, "-B", str(shaders_py), "compile",
                  "--input", str(src_path), "--output", str(staged_c),
                  "--profile", profile, "--symbol", symbol, "--entry", entry,
                  "--tiers", str(tiers_json)],
-                capture_output=True, text=True, timeout=120,
+                timeout=120,
             )
             if res.returncode != 0:
                 detail = (res.stderr or res.stdout or "").strip()

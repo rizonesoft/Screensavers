@@ -26,7 +26,7 @@ float focus_wave(float3 p, float lod) {
 float4 view_proj(float3 p) {
     p -= eye;
     float z = dot(p, camF);
-    return float4(dot(p, camR) / lens.x, dot(p, camU) / lens.y, z * 1.004 - 0.4008, z);
+    return float4(dot(p, camR) / lens.x, dot(p, camU) / lens.y, z * 1.002 - 0.2004, z);
 }
 
 struct SnowVSIn {

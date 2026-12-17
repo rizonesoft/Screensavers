@@ -33,20 +33,24 @@ float3 dome(float3 d) {
     return lerp(float3(0.0032, 0.0125, 0.0205), float3(0.0006, 0.0016, 0.0065), smoothstep(0.0, 0.55, e));
 }
 
+float2 rt_uv(float2 u) {
+    return float2(u.x, 1.0 - u.y);
+}
+
 float3 broad(float2 at) {
-    return curtains_tex.SampleLevel(lin_smp, at, log2(res.x) - 2.6).rgb;
+    return curtains_tex.SampleLevel(lin_smp, rt_uv(at), log2(res.x) - 2.6).rgb;
 }
 
 float3 glowing(float2 at) {
-    return curtains_tex.SampleLevel(lin_smp, at, 0.0).rgb;
+    return curtains_tex.SampleLevel(lin_smp, rt_uv(at), 0.0).rgb;
 }
 
 float4 sample_wave(float2 p) {
-    return waves_tex.SampleLevel(wrap_smp, p / 18.0, 0.0);
+    return waves_tex.Sample(wrap_smp, p / 18.0);
 }
 
 float4 ground(float2 u) {
-    float4 g = land_tex.SampleLevel(lin_smp, u, 0.0);
+    float4 g = land_tex.SampleLevel(lin_smp, rt_uv(u), 0.0);
     float3 l = 0.55 * broad(float2(0.28, 0.62)) + 0.45 * broad(float2(0.5, 0.5)) + float3(0.004, 0.016, 0.018);
     float3 r = 0.6 * broad(float2(0.75, 0.58)) + 0.3 * broad(float2(0.6, 0.7)) + float3(0.003, 0.008, 0.016);
     float3 c = g.r * (l * 0.74 + float3(0.0035, 0.009, 0.018)) + g.g * r * 0.86;

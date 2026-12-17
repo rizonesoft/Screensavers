@@ -15,7 +15,7 @@ float4 main(FSIn inp) : SV_Target {
     float4 c = float4(0.0, 0.0, 0.0, 0.0);
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
-            c += src_tex.SampleLevel(lin_smp, inp.uv + float2(float(x), float(y)) * px, 0.0);
+            c += src_tex.SampleLevel(lin_smp, inp.tex_uv + float2(float(x), float(y)) * px, 0.0);
         }
     }
     c /= 9.0;

@@ -95,5 +95,5 @@ float4 main(FSIn inp) : SV_Target {
         float3 T = exp(-x * WATER_ABS);
         c = lerp(base, s, T * smoothstep(0.015, 0.10, d.y));
     }
-    return float4(c + soft_shafts(inp.uv), 1.0);
+    return float4(c + soft_shafts(inp.tex_uv), 1.0);
 }

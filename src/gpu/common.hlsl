@@ -7,8 +7,9 @@ static const float PI = 3.14159265;
 static const float TAU = 6.28318530;
 
 struct FSIn {
-    float4 pos : SV_Position;
-    float2 uv  : TEXCOORD0;
+    float4 pos    : SV_Position;
+    float2 uv     : TEXCOORD0; // bottom-up procedural UV (0=bottom, 1=top, matching WebGL uv)
+    float2 tex_uv : TEXCOORD1; // top-down D3D11 render-target UV (0=top, 1=bottom)
 };
 
 float glsl_mod(float x, float y) {

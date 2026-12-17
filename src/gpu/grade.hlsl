@@ -15,7 +15,7 @@ float3 film(float3 x) {
 }
 
 float4 main(FSIn inp) : SV_Target {
-    float3 c = src_tex.Sample(lin_smp, inp.uv).rgb + glow_tex.Sample(lin_smp, inp.uv).rgb * strength;
+    float3 c = src_tex.Sample(lin_smp, inp.tex_uv).rgb + glow_tex.Sample(lin_smp, inp.tex_uv).rgb * strength;
     float2 v = inp.uv - 0.5;
     c *= 1.0 - 0.42 * dot(v, v);
     c = pow(max(0.0, film(c * exposure)), float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));

@@ -13,7 +13,7 @@ float4 main(FSIn inp) : SV_Target {
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
             float w = float((2 - abs(x)) * (2 - abs(y))) / 16.0;
-            c += src_tex.Sample(lin_smp, inp.uv + float2(float(x), float(y)) * px).rgb * w;
+            c += src_tex.Sample(lin_smp, inp.tex_uv + float2(float(x), float(y)) * px).rgb * w;
         }
     }
     return float4(c * 0.8, 1.0);
