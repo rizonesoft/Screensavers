@@ -289,7 +289,6 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
 
                 # Per-bank lighting, directional rim, dust lanes, colour, depth, and open-sky checks.
                 total_banks = 0
-                major_banks = 0
                 for t in (3, 38, 140):
                     arr, pre_max, star_max = new_ref[t]
                     rgb = np.clip(arr[:, :, :3], 0.0, 10.0)
@@ -309,7 +308,7 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                     self.assertTrue(np.any(trans < 0.05), f"t={t}: missing opaque core (T < 0.05)")
                     self.assertTrue(np.any((trans >= 0.35) & (trans <= 0.85)), f"t={t}: missing translucent outer veil")
 
-                    banks = _connected_banks(density > 0.12, min_area=400)
+                    banks = _connected_banks(density > 0.12, min_area=2000)
                     self.assertGreater(len(banks), 0, f"t={t}: no qualifying cloud bank found")
                     total_banks += len(banks)
                     # Light vector L = normalize(-0.62, +0.66, 0.30); in image top-down coords y increases downward,
@@ -324,16 +323,14 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                         ratio = p90 / p10
                         self.assertGreaterEqual(ratio, 8.0, f"t={t} bank {b_idx}: dynamic range {ratio:.2f} < 8.0")
 
-                        # Per-bank directional rim lighting along L on every major bank (area >= 2000).
-                        if int(bm.sum()) >= 2000:
-                            major_banks += 1
-                            lf = bm & (dot_l > 0.005)
-                            sf = bm & (dot_l < -0.005)
-                            self.assertTrue(np.any(lf) and np.any(sf), f"t={t} bank {b_idx}: missing light/shadow rims")
-                            lf_mean = float(luma[lf].mean())
-                            sf_mean = float(luma[sf].mean())
-                            self.assertGreater(lf_mean, sf_mean,
-                                               f"t={t} bank {b_idx}: light-facing rim ({lf_mean:.5f}) <= shadow rim ({sf_mean:.5f})")
+                        # Per-bank directional rim lighting along L on EVERY qualifying bank.
+                        lf = bm & (dot_l > 0.005)
+                        sf = bm & (dot_l < -0.005)
+                        self.assertTrue(np.any(lf) and np.any(sf), f"t={t} bank {b_idx}: missing light/shadow rims")
+                        lf_mean = float(luma[lf].mean())
+                        sf_mean = float(luma[sf].mean())
+                        self.assertGreater(lf_mean, sf_mean,
+                                           f"t={t} bank {b_idx}: light-facing rim ({lf_mean:.5f}) <= shadow rim ({sf_mean:.5f})")
 
                         # Rose and blue both present inside the same bank.
                         lit_mask = bm & (luma > float(np.percentile(b_luma, 35)))
@@ -344,19 +341,18 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                         self.assertGreaterEqual(rose_share, 0.05, f"t={t} bank {b_idx}: rose share {rose_share:.3f} < 0.05")
                         self.assertGreaterEqual(blue_share, 0.05, f"t={t} bank {b_idx}: blue share {blue_share:.3f} < 0.05")
 
-                        # Per-bank dust lanes crossing lit gas: dark dense pixels adjacent to bright lit pixels.
+                        # Per-bank dust lanes (1 - T > 0.35) crossing lit gas on EVERY qualifying bank.
                         bright = bm & (luma >= float(np.percentile(b_luma, 70)))
                         pad_b = np.pad(bright, 3, mode="constant", constant_values=False)
                         near_lit = np.zeros_like(bright)
                         for dy in range(7):
                             for dx in range(7):
                                 near_lit |= pad_b[dy:dy + hh, dx:dx + hw]
-                        dust_in_lit = bm & near_lit & (density > 0.20) & (luma < float(np.median(b_luma)) * 0.75)
-                        self.assertGreaterEqual(int(dust_in_lit.sum()), 15,
+                        dust_in_lit = bm & near_lit & (density > 0.35) & (luma < float(np.median(b_luma)) * 0.75)
+                        self.assertGreaterEqual(int(dust_in_lit.sum()), 20,
                                                 f"t={t} bank {b_idx}: insufficient dust-lane pixels crossing lit gas ({int(dust_in_lit.sum())})")
 
-                self.assertGreaterEqual(total_banks, 3)
-                self.assertGreaterEqual(major_banks, 3)
+                self.assertGreaterEqual(total_banks, 6)
 
                 # Direct WebGL star-shader depth-occlusion proof using an exact single-star VAO:
                 # tests pure deep==1 (z=35.0) and pure deep==0 (z=1.0) with zero depth-population mixing
