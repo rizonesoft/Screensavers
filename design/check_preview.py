@@ -14,6 +14,7 @@ The page is drawn by Chromium's software renderer, so no graphics card is needed
 design/SPEC.md, "Pixel acceptance", says how.
 """
 import argparse
+import contextlib
 import io
 import os
 import secrets
@@ -237,12 +238,29 @@ class _DirLock:
             self._handle = None
 
 
+def _validate_safe_single_name(name, label):
+    if not isinstance(name, str) or not name or name in (".", ".."):
+        raise OSError(f"unsafe {label} in transaction manifest: {name!r}")
+    if "/" in name or "\\" in name or ":" in name or "\x00" in name:
+        raise OSError(f"unsafe {label} in transaction manifest: {name!r}")
+    return name
+
+
 def _recover_interrupted_txn(txn_dir, parent_dir):
     """Recover an interrupted transaction: restore backups if in_progress, or finish cleanup if committed."""
     import json
+    if is_link_or_junction(txn_dir):
+        raise OSError(f"refusing symlink or junction transaction directory: {txn_dir}")
+    if not txn_dir.is_dir():
+        raise OSError(f"transaction path is not a directory: {txn_dir}")
     manifest_path = txn_dir / "manifest.json"
+    if os.path.lexists(manifest_path) and is_link_or_junction(manifest_path):
+        raise OSError(f"refusing symlink or junction transaction manifest: {manifest_path}")
+    children = list(txn_dir.iterdir())
+    for child in children:
+        if is_link_or_junction(child):
+            raise OSError(f"refusing symlink or junction inside transaction directory: {child}")
     if not manifest_path.is_file():
-        children = list(txn_dir.iterdir())
         non_tmp = [c for c in children if c.name != ".manifest.tmp"]
         if non_tmp:
             raise OSError(f"incomplete transaction directory without manifest (preserving backups): {txn_dir}")
@@ -254,17 +272,29 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise OSError(f"cannot read recovery manifest {manifest_path} (preserving backups): {exc}") from exc
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("entries", []), list):
+        raise OSError(f"invalid recovery manifest structure in {manifest_path}")
     if manifest.get("state") not in ("preparing", "committed"):
         for entry in manifest.get("entries", []):
-            dest = parent_dir / entry["name"]
+            if not isinstance(entry, dict):
+                raise OSError(f"invalid recovery manifest entry in {manifest_path}")
+            name = _validate_safe_single_name(entry.get("name"), "entry name")
+            dest = parent_dir / name
+            if os.path.lexists(dest) and is_link_or_junction(dest):
+                raise OSError(f"refusing to recover over symlink or junction: {dest}")
             bak_name = entry.get("backup")
             if bak_name:
+                _validate_safe_single_name(bak_name, "backup name")
                 bak_path = txn_dir / bak_name
+                if os.path.lexists(bak_path) and is_link_or_junction(bak_path):
+                    raise OSError(f"refusing symlink or junction backup file: {bak_path}")
                 if bak_path.is_file():
                     os.replace(bak_path, dest)
             elif entry.get("existed") is False and os.path.lexists(dest):
                 os.unlink(dest)
     for child in list(txn_dir.iterdir()):
+        if is_link_or_junction(child):
+            raise OSError(f"refusing to unlink symlink or junction inside transaction directory: {child}")
         try:
             child.unlink()
         except OSError as cleanup_exc:
@@ -273,6 +303,17 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
         txn_dir.rmdir()
     except OSError as cleanup_exc:
         print(f"check_preview: failed to remove recovered txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+
+
+@contextlib.contextmanager
+def locked_dir_for_read(dir_path):
+    """Acquire the directory publication lock and recover any interrupted transaction before reading."""
+    root = Path(dir_path)
+    with _DirLock(root):
+        txn_dir = root / ".check_preview_txn"
+        if os.path.lexists(txn_dir):
+            _recover_interrupted_txn(txn_dir, root)
+        yield
 
 
 def _write_manifest(txn_dir, payload):
@@ -293,7 +334,7 @@ def atomic_save_png_set(entries, optimize=False):
     parent_dir = Path(entries[0][0]).parent
     txn_dir = parent_dir / ".check_preview_txn"
     with _DirLock(parent_dir):
-        if txn_dir.is_dir():
+        if os.path.lexists(txn_dir):
             _recover_interrupted_txn(txn_dir, parent_dir)
         staged = []
         manifest_entries = []
@@ -525,23 +566,23 @@ def main():
     frames = {}
     size_faults = []
     # Serialize with concurrent writers and recover any interrupted publication before reading reference PNGs.
-    with _DirLock(frames_dir):
-        txn_dir = frames_dir / ".check_preview_txn"
-        if txn_dir.is_dir():
-            _recover_interrupted_txn(txn_dir, frames_dir)
-        for state in wanted:
-            ref_path = check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
-            if not ref_path.is_file():
-                missing.append(state)
-            else:
-                frame_paths[state] = ref_path
-        if missing:
-            raise SystemExit(f"check_preview: no reference for {', '.join(missing)}")
-        for state in wanted:
-            arr = load_rgb_image(frame_paths[state], f"reference {state}")
-            if (arr.shape[1], arr.shape[0]) != size:
-                size_faults.append(f"{state}: reference is {arr.shape[1]}x{arr.shape[0]}, not requested {size[0]}x{size[1]}")
-            frames[state] = arr
+    try:
+        with locked_dir_for_read(frames_dir):
+            for state in wanted:
+                ref_path = check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
+                if not ref_path.is_file():
+                    missing.append(state)
+                else:
+                    frame_paths[state] = ref_path
+            if missing:
+                raise SystemExit(f"check_preview: no reference for {', '.join(missing)}")
+            for state in wanted:
+                arr = load_rgb_image(frame_paths[state], f"reference {state}")
+                if (arr.shape[1], arr.shape[0]) != size:
+                    size_faults.append(f"{state}: reference is {arr.shape[1]}x{arr.shape[0]}, not requested {size[0]}x{size[1]}")
+                frames[state] = arr
+    except OSError as exc:
+        raise SystemExit(f"check_preview: cannot access --frames ({frames_dir}): {exc}") from exc
     if size_faults:
         print("\n".join(size_faults))
         return 1
@@ -549,10 +590,14 @@ def main():
     faults = list(controls(frames))
     if cand_dir is not None:
         got = {}
-        for state in wanted:
-            cand_path = check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
-            if cand_path.is_file():
-                got[state] = load_rgb_image(cand_path, f"candidate {state}")
+        try:
+            with locked_dir_for_read(cand_dir):
+                for state in wanted:
+                    cand_path = check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
+                    if cand_path.is_file():
+                        got[state] = load_rgb_image(cand_path, f"candidate {state}")
+        except OSError as exc:
+            raise SystemExit(f"check_preview: cannot access --candidate ({cand_dir}): {exc}") from exc
     else:
         got = draw(size, wanted)
 

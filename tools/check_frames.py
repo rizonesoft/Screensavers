@@ -494,46 +494,52 @@ def main(argv=None):
         return run_dir
 
     # Validate reference paths and dimensions (header-only in strict mode to avoid holding 8K arrays across processes).
+    # Hold the publication lock and recover any interrupted transaction before probing reference PNGs.
     ref_paths = {}
     ref_failure_lines = []
-    for state in wanted:
-        saver = CP.STATES[state][0]
-        try:
-            ref_path = CP.check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
-        except SystemExit as exc:
-            print(str(exc), file=sys.stderr)
-            return 2
-        if not ref_path.is_file():
-            reason, detail, actual_size = "missing", f"missing reference frame {ref_path}", None
-        else:
-            try:
-                raw_ref = ref_path.read_bytes()
-                with Image.open(CP.io.BytesIO(raw_ref)) as probe:
-                    ref_fmt = probe.format
-                    ref_size = probe.size
-                    probe.verify()
-                if ref_fmt == "PNG" and (CP.PNG_IEND not in raw_ref[-64:] or not raw_ref.rstrip(b"\x00").endswith(CP.PNG_IEND)):
-                    raise ValueError("truncated PNG: missing IEND trailer")
-            except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
-                reason, detail, actual_size = "corrupt", f"unreadable or truncated reference image: {exc}", None
-            else:
-                if ref_size != size:
-                    reason = "size_mismatch"
-                    detail = f"reference is {ref_size[0]}x{ref_size[1]}, not requested {size[0]}x{size[1]}"
-                    actual_size = ref_size
+    try:
+        with CP.locked_dir_for_read(frames_dir):
+            for state in wanted:
+                saver = CP.STATES[state][0]
+                try:
+                    ref_path = CP.check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
+                except SystemExit as exc:
+                    print(str(exc), file=sys.stderr)
+                    return 2
+                if not ref_path.is_file():
+                    reason, detail, actual_size = "missing", f"missing reference frame {ref_path}", None
                 else:
-                    ref_paths[state] = ref_path
-                    continue
-        try:
-            rdir = ensure_run_dir()
-            jpath, ppath, mdict = write_failure_artifact(
-                rdir, state, saver, mode, reason, detail, size,
-                actual_size=actual_size, want=None, got=None, side="reference",
-            )
-        except OSError as exc:
-            print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
-            return 2
-        ref_failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
+                    try:
+                        raw_ref = ref_path.read_bytes()
+                        with Image.open(CP.io.BytesIO(raw_ref)) as probe:
+                            ref_fmt = probe.format
+                            ref_size = probe.size
+                            probe.verify()
+                        if ref_fmt == "PNG" and (CP.PNG_IEND not in raw_ref[-64:] or not raw_ref.rstrip(b"\x00").endswith(CP.PNG_IEND)):
+                            raise ValueError("truncated PNG: missing IEND trailer")
+                    except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
+                        reason, detail, actual_size = "corrupt", f"unreadable or truncated reference image: {exc}", None
+                    else:
+                        if ref_size != size:
+                            reason = "size_mismatch"
+                            detail = f"reference is {ref_size[0]}x{ref_size[1]}, not requested {size[0]}x{size[1]}"
+                            actual_size = ref_size
+                        else:
+                            ref_paths[state] = ref_path
+                            continue
+                try:
+                    rdir = ensure_run_dir()
+                    jpath, ppath, mdict = write_failure_artifact(
+                        rdir, state, saver, mode, reason, detail, size,
+                        actual_size=actual_size, want=None, got=None, side="reference",
+                    )
+                except OSError as exc:
+                    print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
+                    return 2
+                ref_failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
+    except OSError as exc:
+        print(f"check_frames: cannot access --frames ({frames_dir}): {exc}", file=sys.stderr)
+        return 2
     if ref_failure_lines:
         print("\n".join(ref_failure_lines))
         return 1
@@ -618,18 +624,45 @@ def main(argv=None):
             print("\n".join(failure_lines))
             return 1
 
-        # --tiles mode: load references, run per-run negative controls, then compare candidates.
+        # --tiles mode: load references under the publication lock, run per-run negative controls, then compare candidates.
         refs = {}
-        for state in wanted:
-            try:
-                refs[state] = CP.load_rgb_image(ref_paths[state], f"reference {state}")
-            except SystemExit as exc:
-                print(str(exc), file=sys.stderr)
-                return 2
+        try:
+            with CP.locked_dir_for_read(frames_dir):
+                for state in wanted:
+                    try:
+                        refs[state] = CP.load_rgb_image(ref_paths[state], f"reference {state}")
+                    except SystemExit as exc:
+                        print(str(exc), file=sys.stderr)
+                        return 2
+        except OSError as exc:
+            print(f"check_frames: cannot access --frames ({frames_dir}): {exc}", file=sys.stderr)
+            return 2
         ctrl_faults = list(tile_controls(refs))
         if ctrl_faults:
             print("\n".join(ctrl_faults), file=sys.stderr)
             return 1
+
+        cand_loaded = {}
+        try:
+            with CP.locked_dir_for_read(cand_dir):
+                for state in wanted:
+                    if state in native_faults:
+                        continue
+                    try:
+                        cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
+                    except SystemExit as exc:
+                        print(str(exc), file=sys.stderr)
+                        return 2
+                    if not cpath.is_file():
+                        cand_loaded[state] = ("missing", "was not drawn", None, None)
+                    else:
+                        try:
+                            cand_loaded[state] = (None, None, None, CP.verify_and_open_rgb(cpath))
+                        except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
+                            cand_loaded[state] = ("corrupt", f"corrupt image: {exc}", None, None)
+        except OSError as exc:
+            print(f"check_frames: cannot access --candidate ({cand_dir}): {exc}", file=sys.stderr)
+            return 2
 
         for state in wanted:
             saver = CP.STATES[state][0]
@@ -638,28 +671,17 @@ def main(argv=None):
                 reason, detail = native_faults[state]
                 actual_size, got = None, None
             else:
-                try:
-                    cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
-                except SystemExit as exc:
-                    print(str(exc), file=sys.stderr)
-                    return 2
-                if not cpath.is_file():
-                    reason, detail, actual_size, got = "missing", "was not drawn", None, None
-                else:
-                    try:
-                        got = CP.verify_and_open_rgb(cpath)
-                    except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
-                        reason, detail, actual_size, got = "corrupt", f"corrupt image: {exc}", None, None
+                reason, detail, actual_size, got = cand_loaded[state]
+                if reason is None:
+                    actual_size = (got.shape[1], got.shape[0])
+                    if actual_size != size:
+                        reason = "size_mismatch"
+                        detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
                     else:
-                        actual_size = (got.shape[1], got.shape[0])
-                        if actual_size != size:
-                            reason = "size_mismatch"
-                            detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
-                        else:
-                            tile_info = compare_tiles(refs[state], got)
-                            if tile_info["ok"]:
-                                continue
-                            reason, detail = "tile_limit", tile_info["detail"]
+                        tile_info = compare_tiles(refs[state], got)
+                        if tile_info["ok"]:
+                            continue
+                        reason, detail = "tile_limit", tile_info["detail"]
             try:
                 rdir = ensure_run_dir()
                 jpath, ppath, mdict = write_failure_artifact(

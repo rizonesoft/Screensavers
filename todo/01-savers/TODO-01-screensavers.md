@@ -275,7 +275,7 @@ The design is in `design/`. This section makes a built program answer to it, bef
 - [x] Document `tools/check_frames.py`, both strict and `--tiles` modes, how to invoke them, and the rule never to raise a limit to pass in `AGENTS.md`. Done when: `AGENTS.md` names `tools/check_frames.py`, explains both modes and invocation, and states never to raise a limit to pass. Cheaper substitute: keeping only the existing `design/check_preview.py` line.
 - [ ] Commit: `tools: native frames against the design`
 
-**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds, `python3 design/check_preview.py` prints `20 states match, and every planted difference is caught`, and `python3 -m unittest tests.test_check_frames` passes (including native `saver-frames.exe` BMP verification on Windows/WSL).
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds, `python3 design/check_preview.py` prints `20 states match, and every planted difference is caught`, and `python3 -m unittest tests.test_check_frames` passes (including native `saver-frames.exe` BMP verification on Windows/WSL). **Corrected 2026-12-17:** `D01 T03 §14` (`22ca9cb`) subsequently expanded `design/SPEC.md` and `design/check_preview.py` from 20 to 22 states (adding `drift-14-school` and `drift-38-manta`), so `design/check_preview.py` now prints `22 states match, and every planted difference is caught` (a strict superset of the original 20 states).
 
 ## 9. Six screensaver programs from one source
 

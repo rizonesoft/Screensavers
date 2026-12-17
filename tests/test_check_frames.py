@@ -505,6 +505,99 @@ class CheckFramesTests(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
         self.assertIn("failed launching saver-frames", res.stderr)
 
+    def test_refuses_linked_txn_dir_and_unsafe_manifest_paths(self):
+        # External directory targeted by a symlinked .check_preview_txn must never be touched or unlinked.
+        ext_dir = self.root / "external_txn"
+        ext_dir.mkdir()
+        ext_sentinel = ext_dir / "keep.txt"
+        ext_sentinel.write_bytes(b"KEEP-EXTERNAL")
+        (ext_dir / "manifest.json").write_text(json.dumps({
+            "state": "in_progress",
+            "entries": [{"name": "silk-3.png", "existed": False, "backup": None}],
+        }), encoding="utf-8")
+
+        frames_dir = self.root / "frames_linked_txn"
+        frames_dir.mkdir()
+        _copy_states(CP.FRAMES, frames_dir, ["silk-3", "silk-38", "silk-140"])
+        os.symlink(ext_dir, frames_dir / ".check_preview_txn")
+
+        cand_dir = self.root / "cand_linked_txn"
+        cand_dir.mkdir()
+        _copy_states(CP.FRAMES, cand_dir, ["silk-3", "silk-38", "silk-140"])
+
+        res_cp = self._run_cp("--frames", str(frames_dir), "--candidate", str(cand_dir), "--savers", "silk")
+        self.assertNotEqual(res_cp.returncode, 0)
+        self.assertIn("symlink or junction", res_cp.stderr.lower())
+        self.assertTrue(ext_sentinel.is_file())
+        self.assertEqual(ext_sentinel.read_bytes(), b"KEEP-EXTERNAL")
+
+        res_cf = self._run_cf("--frames", str(frames_dir), "--candidate", str(cand_dir),
+                              "--scratch", str(self.scratch), "silk")
+        self.assertEqual(res_cf.returncode, 2)
+        self.assertIn("symlink or junction", res_cf.stderr.lower())
+        self.assertTrue(ext_sentinel.is_file())
+
+        # Unsafe manifest entry path ("../escape.png") inside a real .check_preview_txn must be refused.
+        escape_victim = self.root / "escape.png"
+        escape_victim.write_bytes(b"DO-NOT-DELETE")
+        bad_dir = self.root / "bad_manifest_frames"
+        bad_dir.mkdir()
+        _copy_states(CP.FRAMES, bad_dir, ["silk-3", "silk-38", "silk-140"])
+        txn = bad_dir / ".check_preview_txn"
+        txn.mkdir()
+        (txn / "manifest.json").write_text(json.dumps({
+            "state": "in_progress",
+            "entries": [{"name": "../escape.png", "existed": False, "backup": None}],
+        }), encoding="utf-8")
+        res_bad = self._run_cp("--frames", str(bad_dir), "--candidate", str(cand_dir), "--savers", "silk")
+        self.assertNotEqual(res_bad.returncode, 0)
+        self.assertIn("unsafe", res_bad.stderr.lower())
+        self.assertEqual(escape_victim.read_bytes(), b"DO-NOT-DELETE")
+
+    def test_readers_recover_interrupted_txn_in_frames_and_candidate(self):
+        aurora_states = ["aurora-3", "aurora-38", "aurora-140"]
+        ref_dir = self.root / "ref_recover"
+        cand_dir = self.root / "cand_recover"
+        ref_dir.mkdir()
+        cand_dir.mkdir()
+        _copy_states(CP.FRAMES, ref_dir, aurora_states)
+        _copy_states(CP.FRAMES, cand_dir, aurora_states)
+        good_bytes = (cand_dir / "aurora-3.png").read_bytes()
+
+        # Plant an interrupted in_progress txn in cand_dir (corrupt live PNG, good backup in .check_preview_txn).
+        cand_txn = cand_dir / ".check_preview_txn"
+        cand_txn.mkdir()
+        (cand_txn / "aurora-3.png.bak").write_bytes(good_bytes)
+        (cand_txn / "manifest.json").write_text(json.dumps({
+            "state": "in_progress",
+            "entries": [{"name": "aurora-3.png", "existed": True, "backup": "aurora-3.png.bak"}],
+        }), encoding="utf-8")
+        (cand_dir / "aurora-3.png").write_bytes(b"CORRUPT-PARTIAL-WRITE")
+
+        res_cp = self._run_cp("--frames", str(ref_dir), "--candidate", str(cand_dir), "--savers", "aurora")
+        self.assertEqual(res_cp.returncode, 0, res_cp.stdout + res_cp.stderr)
+        self.assertFalse(cand_txn.exists())
+        self.assertEqual((cand_dir / "aurora-3.png").read_bytes(), good_bytes)
+
+        # Now plant interrupted in_progress txns in BOTH ref_dir and cand_dir and run check_frames --tiles.
+        for target_dir in (ref_dir, cand_dir):
+            tdir = target_dir / ".check_preview_txn"
+            tdir.mkdir()
+            (tdir / "aurora-3.png.bak").write_bytes(good_bytes)
+            (tdir / "manifest.json").write_text(json.dumps({
+                "state": "in_progress",
+                "entries": [{"name": "aurora-3.png", "existed": True, "backup": "aurora-3.png.bak"}],
+            }), encoding="utf-8")
+            (target_dir / "aurora-3.png").write_bytes(b"CORRUPT-PARTIAL-WRITE")
+
+        res_tiles = self._run_cf("--tiles", "--frames", str(ref_dir), "--candidate", str(cand_dir),
+                                 "--scratch", str(self.scratch), "aurora")
+        self.assertEqual(res_tiles.returncode, 0, res_tiles.stdout + res_tiles.stderr)
+        self.assertFalse((ref_dir / ".check_preview_txn").exists())
+        self.assertFalse((cand_dir / ".check_preview_txn").exists())
+        self.assertEqual((ref_dir / "aurora-3.png").read_bytes(), good_bytes)
+        self.assertEqual((cand_dir / "aurora-3.png").read_bytes(), good_bytes)
+
 
 @unittest.skipUnless(CF.can_run_windows_exe(), "needs Windows or WSL to run saver-frames.exe")
 class NativeSaverFramesTests(unittest.TestCase):
