@@ -277,6 +277,7 @@ Mountains traced once and lit anew each frame, under a slowly turning sky.
 - [ ] Trace the land in 16 separate passes in `src/gpu/fjord.c`. Done when: no single call takes over 50 ms on the slowest test card, so Windows never resets it. Cheaper substitute: one long pass.
 - [ ] Trace again only when the size changes in `src/gpu/fjord.c`. Done when: 100 frames trace it once. Cheaper substitute: every frame.
 - [ ] Draw 2,600 stars round the pole in `src/gpu/fjord.c`. Done when: they go behind the land and fade at the horizon. Cheaper substitute: a still sky.
+- [ ] Re-measure hardware-versus-software pixel error and per-draw / first-frame timing (<= 50 ms per draw, <= 100 ms first picture) of the updated Aurora mountains against `LIMITS` in `design/check_preview.py` and record the measured figures in `docs/design-log.md`. Done when: `design/SPEC.md` "Changing the design" hardware re-measurement for `D01 T03 §13` is recorded with measured numbers and `LIMITS` are never raised to pass. Cheaper substitute: assuming software numbers match hardware.
 - [ ] Commit: `gpu: the fjord's land and stars`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.

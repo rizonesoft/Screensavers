@@ -390,6 +390,8 @@ The operator on 2026-12-17: "make it look less like cotton and more like clouds"
 
 ## 13. Real mountains for Aurora
 
+> **Started:** 2026-12-17T03:12Z
+
 The operator on 2026-12-17: "can the mountains be realistic 3D mountains?" They are a traced height field now, smooth as dough. Water, ice and rock give a mountain its form, and this gives them theirs, in the page first.
 
 **Phase:** 0
@@ -399,7 +401,9 @@ The operator on 2026-12-17: "can the mountains be realistic 3D mountains?" They 
 **Job:** rest the eyes, and go away at a touch.
 **Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
 **Chrome:** none while running.
-**Threat model:** the page runs in current Chromium, Edge and Firefox with WebGL 2; no single draw may take over 50 ms on the slowest test card; other savers' frames must not change.
+**Threat model:** strict standard WebGL 2 / GLSL ES 3.00 shaders (no vendor extensions, no undefined reversed `smoothstep` or negative-base `pow`) running in current Chromium, Edge, and Firefox and verified automatically via headless Chromium SwiftShader (Edge/Firefox visual look covered by `D01 T04 §5`); no single draw call may stall the GPU (> 50 ms on the slowest test card, hardware timing re-verified in `D01 T02 §9`); concurrent or interrupted reference regeneration (`design/check_preview.py --write --savers aurora`) preserves archived originals in `docs/design-log/aurora-old/`, writes atomically with PID-safe orphan cleanup, and detects partial sets; inputs are deterministic fixed-seed shader/heightfield parameters with zero external input; all 17 non-Aurora reference frames must remain byte-exact.
+
+**Corrected 2026-12-17:** Plan details verified against `design/screensavers.html:605-690`: (1) archive the 3 immutable pre-change Aurora PNGs (`aurora-3`, `aurora-38`, `aurora-140`) from `77f77e1` into `docs/design-log/aurora-old/` before running `python3 design/check_preview.py --write --savers aurora`, and verify byte-exact equality of the archive and all 17 non-Aurora PNGs; (2) verify EVERY old Aurora state (`aurora-3`, `aurora-38`, `aurora-140`) individually fails pixel limits against its replacement and all 6 non-trivial mixed old/new subsets fail; (3) generate the base terrain via deterministic D8 hydraulic flow-accumulation + stream-power incision and thermal talus relaxation (settling loose rock to 30-40 degrees) plus steep U-shaped glacier fjord walls, hanging side valleys ending above the waterline, and multi-direction horizon sky-visibility AO, uploaded to `peaks` and upsampled/detailed to `2048 x 2048` on the GPU; (4) render `land` in 16 separate jittered passes with slope/height/wind snow (bare cliffs > 50 deg, snow-filled lee sides and gullies, broken snowline), stratified rock with tilted strata layers, cracks, and wet dark shoreline stone, coniferous treeline thinning monotonically with height on lower slopes, ridge self-shadowing + valley sky-AO occlusion, and 3-range aerial perspective (near, middle, far progressively paler and bluer); (5) keep `land` dark under the curtains so the sky half stays brighter than the land half in every Aurora reference frame, benchmark per-draw and first-frame timing in Chromium SwiftShader (`gl.readPixels` sync) with hardware re-measurement owned by `D01 T02 §9`; (6) add `tests/test_aurora_mountains.py` verifying every geomorphology, shading, shadow, aerial-perspective, archive, and timing invariant, update `design/SPEC.md` "Aurora" without raising `LIMITS`, run mandatory one-shot Opus design check, and record old-vs-new side-by-side comparison and numbers in `docs/design-log.md`.
 
 **Build order:**
 
