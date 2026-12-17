@@ -94,7 +94,7 @@ A flight between star clouds that eases in and out of warp every 46 seconds.
 
 - `star`: three depths of stars, 7,000, 3,000 and 1,700, filling the view evenly at each depth. A star is a round-ended streak from where it was to where it is, dimmer as it lengthens. Boxes and square stars are the fault it replaced.
 - Speed runs from 2.6 to 7.6 units a second; the view rolls and drifts.
-- `clouds`: 64 steps through the noise volume, five more towards the light for the shadow, along a winding open passage. The nearest cloud starts 3.2 units away and is whole at 8; all are gone by 24.
+- `clouds`: 60 steps through the 96 x 96 x 96 domain-warped nebula volume (large filamentary body, sheared medium flow warp, fine wispy ridges, crisp dust lanes), five more towards the light for the shadow, along a winding open passage. Each bank fades to a translucent outer veil where far stars show through and thickens into an opaque dark core; bright rose H-alpha rims face the light, cool blue reflection scatters across outer veils and flanks, and dark dust lanes cut across lit ridges. The nearest cloud starts 3.2 units away and is whole at 8; all are gone by 24.
 - At least half the screen is open sky in every reference frame, and the stars stay the brightest thing.
 - Far stars go behind clouds; near ones pass in front.
 

@@ -374,13 +374,13 @@ The operator on 2026-12-17: "make it look less like cotton and more like clouds"
 1. Change `makeCloudNoise` and `clouds` in `design/screensavers.html`. Done when: the items below hold in the frames.
 2. Write the frames again as `design/SPEC.md` "Changing the design" says. Done when: the checker passes and the contract describes the new clouds.
 
-- [ ] Shape each bank from a large form, a middle form and fine wisps pulled along a flow in `design/screensavers.html`. Done when: the outline has torn and thin edges beside firm ones, and no round lump is repeated in a frame. Cheaper substitute: more of the same noise.
-- [ ] Let density grow inward and fade to a veil outward in `design/screensavers.html`. Done when: a bank shows stars through its edge and none through its core. Cheaper substitute: one density.
-- [ ] Light it as a gas between stars: a bright rim towards the light, dark lanes of dust across it, a deep core, in `design/screensavers.html`. Done when: in each bank the brightest tenth is at least eight times as bright as the darkest, with a lane in front of light. Cheaper substitute: a soft grey shade.
-- [ ] Colour by what the gas does, rose where it glows and blue where it scatters, in `design/screensavers.html`. Done when: two colours meet inside one bank and no bank is a single tint. Cheaper substitute: a tint for each bank.
-- [ ] Keep the operator's earlier word in `design/screensavers.html`: "too much and overwhelming". Done when: open sky stays at least half of 60 frames taken a minute apart, and the stars are the brightest thing in each. Cheaper substitute: bigger clouds.
-- [ ] Keep the page at speed in `design/screensavers.html`. Done when: a 1920 x 1080 frame takes at most a third longer than before on the same card. Cheaper substitute: any cost.
-- [ ] Compare old and new side by side in `docs/design-log.md`. Done when: both pictures, the numbers and the operator's words stand together. Cheaper substitute: a sentence.
+- [x] Shape each bank from a large form, a middle form and fine wisps pulled along a flow in `design/screensavers.html`. Done when: the outline has torn and thin edges beside firm ones, and no round lump is repeated in a frame. Cheaper substitute: more of the same noise.
+- [x] Let density grow inward and fade to a veil outward in `design/screensavers.html`. Done when: a bank shows stars through its edge and none through its core. Cheaper substitute: one density.
+- [x] Light it as a gas between stars: a bright rim towards the light, dark lanes of dust across it, a deep core, in `design/screensavers.html`. Done when: in each bank the brightest tenth is at least eight times as bright as the darkest, with a lane in front of light. Cheaper substitute: a soft grey shade.
+- [x] Colour by what the gas does, rose where it glows and blue where it scatters, in `design/screensavers.html`. Done when: two colours meet inside one bank and no bank is a single tint. Cheaper substitute: a tint for each bank.
+- [x] Keep the operator's earlier word in `design/screensavers.html`: "too much and overwhelming". Done when: open sky stays at least half of 60 frames taken a minute apart, and the stars are the brightest thing in each. Cheaper substitute: bigger clouds.
+- [x] Keep the page at speed in `design/screensavers.html`. Done when: a 1920 x 1080 frame takes at most a third longer than before on the same card. Cheaper substitute: any cost.
+- [x] Compare old and new side by side in `docs/design-log.md`. Done when: both pictures, the numbers and the operator's words stand together. Cheaper substitute: a sentence.
 - [ ] Commit: `design: star clouds that look like clouds`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with all 20 states (including the new starfield frames), `python3 design/check_preview.py --frames docs/design-log/starfield-old --savers starfield` fails on all 3 archived starfield states, and `python3 -m unittest tests.test_starfield_clouds` passes.
