@@ -245,12 +245,16 @@ Clock is approved. It is flat drawing, so this painter is the only one and gives
 
 ## 8. Reference frames and their comparison
 
+> **Started:** 2026-12-17T00:22Z
+
 The design is in `design/`. This section makes a built program answer to it, before the first painter is written.
 
 **Phase:** 0
 **Needs:** none
 **Surface:** no
-**Threat model:** frames come from our own program and are of any size; the checker runs in Linux and in Windows; Chromium and its renderer can be another version.
+**Threat model:** runs on Linux/WSL and Windows with Python 3.10+ and the pinned Impossible SDK C toolchain; Chromium and its software renderer can vary by version; concurrent runs isolate output in per-run unique temp and scratch directories and write files atomically (`im_write` / temp-then-replace); output and candidate paths reject symlinks, Windows junctions, and path traversal; inputs come from local `saver-frames`, `design/frames/`, and CLI arguments, with malformed arguments, oversized dimensions (`> 7680x4320`), missing files, or corrupt images refused with a non-zero exit code and diagnostic.
+
+**Corrected 2026-12-17:** Tightened Threat model to cover all four parts (platforms, concurrent writers, hostile filesystem objects, input origin) and pinned CLI contracts before plan review: `saver-frames` accepts `--saver <name> --time <seconds> --width <w> --height <h> [--setting <value>] --out <path.bmp>` via `<impossible/text.h>` `im_args`, validates arguments (known saver, non-negative integer time, `1..7680` x `1..4320`), renders deterministic pixels through `engine/` (no floats, no OS calls), encodes 24-bpp BMP via `im_bmp_encode`, writes atomically via `im_write`, and exits non-zero with a message on invalid args or write failure; `tools/check_frames.py` accepts `<saver...>`, `--candidate <dir>`, `--frames <dir>`, `--exe <path>`, `--size <WxH>`, `--scratch <dir>`, and `--tiles` (16 x 9 tile mean RGB brightness difference `<= 12.0` steps of 255 per `design/SPEC.md`), converts BMPs to PNGs in an isolated temp directory when invoking `saver-frames`, delegates pixel comparison to `design/check_preview.py --candidate --savers`, writes `<state>-diff.png` and `<state>-diff.json` into a unique scratch run directory on failure, prints the diff path and the four metrics (`% > 2`, `% > 8`, `% > 24`, `mean`), and exits non-zero on any failure.
 
 **Build order:**
 
