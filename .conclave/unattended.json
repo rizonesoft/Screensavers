@@ -50,9 +50,9 @@
     {
       "name": "build",
       "command": [
-        "python3",
-        "../SDK/tools/app_build.py",
-        "."
+        "bash",
+        "-c",
+        "mkdir -p build && python3 ../SDK/tools/app_build.py . 2>&1 | tee build/preflight-build.log; exit ${PIPESTATUS[0]}"
       ],
       "timeout_seconds": 900
     }
