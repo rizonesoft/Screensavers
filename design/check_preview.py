@@ -117,6 +117,36 @@ def same_directory(dir_a, dir_b):
         return os.path.realpath(dir_a) == os.path.realpath(dir_b)
 
 
+def _pid_is_alive(pid):
+    """Return True if pid appears to belong to a currently running process (safe default: True)."""
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":
+        import ctypes
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return kernel32.GetLastError() != 87
+        try:
+            code = ctypes.c_ulong(0)
+            if kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return code.value == STILL_ACTIVE
+            return True
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
 def atomic_save_png(image, dest_path, optimize=False):
     """Write a PNG atomically via a unique temp file in dest_path's folder so failures never truncate existing files."""
     dest = Path(dest_path)
@@ -136,9 +166,17 @@ def atomic_save_png(image, dest_path, optimize=False):
             except OSError as cleanup_exc:
                 print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
         raise
-    # Sweep any stale temp files left by an earlier interrupted write of the same target.
-    for orphan in dest.parent.glob(f".{dest.stem}.*.tmp.png"):
+    # Sweep only stale temp files left by dead processes (never touch an active concurrent writer's temp file).
+    prefix = f".{dest.stem}."
+    suffix = ".tmp.png"
+    for orphan in dest.parent.glob(f"{prefix}*{suffix}"):
         if orphan == tmp:
+            continue
+        middle = orphan.name[len(prefix):-len(suffix)]
+        parts = middle.split(".")
+        if len(parts) != 2 or not parts[0].isdigit():
+            continue
+        if _pid_is_alive(int(parts[0])):
             continue
         try:
             if not is_link_or_junction(orphan):

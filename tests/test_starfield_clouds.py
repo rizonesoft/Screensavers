@@ -135,15 +135,18 @@ class StarfieldStaticContractTests(unittest.TestCase):
         self.assertIn("design-log", (res.stdout + res.stderr).lower())
 
     def test_atomic_save_png_recovers_from_interrupted_temp_orphan(self):
+        import os
         from PIL import Image
         with tempfile.TemporaryDirectory(prefix="sf_atomic_") as td:
             dest = Path(td) / "starfield-3.png"
-            orphan = Path(td) / ".starfield-3.99999.deadbeef0123.tmp.png"
-            orphan.write_bytes(b"partial-png-from-interrupted-run")
+            dead_orphan = Path(td) / ".starfield-3.99999999.deadbeef0123.tmp.png"
+            dead_orphan.write_bytes(b"partial-png-from-interrupted-run")
+            live_orphan = Path(td) / f".starfield-3.{os.getppid()}.aabbccddeeff.tmp.png"
+            live_orphan.write_bytes(b"in-progress-concurrent-writer")
             CP.atomic_save_png(Image.new("RGB", (8, 8), (12, 34, 56)), dest)
             self.assertTrue(dest.is_file())
-            self.assertFalse(orphan.exists(), "stale orphan temp PNG was not cleaned up after successful write")
-            self.assertEqual(list(Path(td).glob(".*.tmp.png")), [])
+            self.assertFalse(dead_orphan.exists(), "stale orphan temp PNG from dead PID was not cleaned up")
+            self.assertTrue(live_orphan.exists(), "active concurrent writer temp PNG must not be deleted")
 
     def test_every_old_starfield_state_and_all_six_mixed_sets_fail(self):
         states = ("starfield-3", "starfield-38", "starfield-140")
@@ -208,9 +211,22 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                 quality = 1;
                 active = 3;
                 time = {t};
-                paint(stage.firstChild, 3);
-                const fullPx = new Uint8Array(stage.firstChild.width * stage.firstChild.height * 4);
-                gl.readPixels(0, 0, stage.firstChild.width, stage.firstChild.height, gl.RGBA, gl.UNSIGNED_BYTE, fullPx);
+                // Snapshot exact pre-star HDR buffer (after cloudmix, right before the first star draw).
+                let preStar = null;
+                const origDraw = gl.drawArraysInstanced.bind(gl);
+                gl.drawArraysInstanced = function(...args) {{
+                    if (preStar === null) {{
+                        const curQ = pool(stage.firstChild.width, stage.firstChild.height);
+                        preStar = new Float32Array(curQ.hdr.w * curQ.hdr.h * 4);
+                        gl.readPixels(0, 0, curQ.hdr.w, curQ.hdr.h, gl.RGBA, gl.FLOAT, preStar);
+                    }}
+                    return origDraw(...args);
+                }};
+                try {{
+                    paint(stage.firstChild, 3);
+                }} finally {{
+                    gl.drawArraysInstanced = origDraw;
+                }}
                 const q = pool(stage.firstChild.width, stage.firstChild.height);
                 const h = q.half();
                 gl.bindFramebuffer(gl.FRAMEBUFFER, h.fb);
@@ -220,24 +236,25 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                 const hdrPx = new Float32Array(q.hdr.w * q.hdr.h * 4);
                 gl.readPixels(0, 0, q.hdr.w, q.hdr.h, gl.RGBA, gl.FLOAT, hdrPx);
                 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-                let maxComp = 0;
-                for (let i = 0; i < fullPx.length; i += 4) {{
-                    const l = (fullPx[i] + fullPx[i+1] + fullPx[i+2]) / 3;
-                    if (l > maxComp) maxComp = l;
+                let preMax = 0, starMax = 0;
+                for (let i = 0; i < hdrPx.length; i += 4) {{
+                    const pl = (preStar[i] + preStar[i+1] + preStar[i+2]) / 3;
+                    const hl = (hdrPx[i] + hdrPx[i+1] + hdrPx[i+2]) / 3;
+                    const sl = Math.max(0, hl - pl);
+                    if (pl > preMax) preMax = pl;
+                    if (sl > starMax) starMax = sl;
                 }}
                 return {{
                     hw: h.w, hh: h.h,
-                    hdrW: q.hdr.w, hdrH: q.hdr.h,
                     cloud: Array.from(px),
-                    hdr: Array.from(hdrPx),
-                    maxComp: maxComp,
+                    preMax: preMax,
+                    starMax: starMax,
                     err: gl.getError(),
                 }};
             }}""")
             self.assertEqual(info["err"], 0, f"WebGL error at t={t}: {info['err']}")
             arr = np.array(info["cloud"], dtype=np.float32).reshape((info["hh"], info["hw"], 4))[::-1, :, :]
-            hdr = np.array(info["hdr"], dtype=np.float32).reshape((info["hdrH"], info["hdrW"], 4))[::-1, :, :]
-            results[t] = (arr, float(info["maxComp"]), hdr)
+            results[t] = (arr, float(info["preMax"]), float(info["starMax"]))
         return results
 
     def test_cloud_morphology_lighting_colour_depth_coverage_and_speed(self):
@@ -274,19 +291,15 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                 total_banks = 0
                 major_banks = 0
                 for t in (3, 38, 140):
-                    arr, _, hdr = new_ref[t]
+                    arr, pre_max, star_max = new_ref[t]
                     rgb = np.clip(arr[:, :, :3], 0.0, 10.0)
                     trans = np.clip(arr[:, :, 3], 0.0, 1.0)
                     density = 1.0 - trans
                     luma = rgb.mean(axis=2)
 
-                    # Isolated star peak (HDR minus upsampled cloud pass) must clearly exceed isolated cloud peak.
-                    cloud_up = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)[:hdr.shape[0], :hdr.shape[1], :]
-                    star_only_luma = np.maximum(0.0, hdr[:, :, :3].mean(axis=2) - cloud_up.mean(axis=2))
-                    star_peak = float(star_only_luma.max())
-                    cloud_peak = float(luma.max())
-                    self.assertGreater(star_peak, cloud_peak * 2.0,
-                                       f"t={t}: isolated star peak ({star_peak:.4f}) must lead isolated cloud peak ({cloud_peak:.4f})")
+                    # Isolated star peak (post-star minus exact pre-star HDR buffer) must clearly exceed pre-star cloud/sky peak.
+                    self.assertGreater(star_max, pre_max * 2.0,
+                                       f"t={t}: isolated star peak ({star_max:.4f}) must lead pre-star cloud peak ({pre_max:.4f})")
 
                     # Open sky >= 50%.
                     open_sky = float((trans > 0.90).mean())
@@ -345,8 +358,9 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                 self.assertGreaterEqual(total_banks, 3)
                 self.assertGreaterEqual(major_banks, 3)
 
-                # Direct WebGL star-shader depth-occlusion proof: test deep~1 (far layer) and deep==0 (near layer)
-                # against opaque core (T=0.02), translucent outer veil (T=0.50), and open sky (T=1.0).
+                # Direct WebGL star-shader depth-occlusion proof using an exact single-star VAO:
+                # tests pure deep==1 (z=35.0) and pure deep==0 (z=1.0) with zero depth-population mixing
+                # against opaque core (T=0.02), translucent outer veil (T=0.50), and open sky (T=1.00).
                 occ = page.evaluate("""() => {
                     stage.hidden = false;
                     largest = [7680, 4320];
@@ -359,13 +373,29 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                     const half = q.half();
                     const s = programs['star'];
                     const aspect = w / h;
-                    const t = 38;
-                    const warp = Math.pow(Math.max(0, Math.sin(t * .12 - .6)), 4);
-                    const speed = 1.6 + 15 * warp;
-                    const dist = t * 1.9 + 9 * Math.sin(t * .12 - .6);
-                    const roll = Math.sin(t * .043) * .16;
-                    const cx = Math.sin(t * .061) * .14, cy = Math.cos(t * .047) * .09;
-                    function runLayer(far, n, gain, alphaVal) {
+                    const quad = new Float32Array([0,-1, 1,-1, 1,1, 0,-1, 1,1, 0,1]);
+                    const vao = gl.createVertexArray();
+                    gl.bindVertexArray(vao);
+                    const qb = gl.createBuffer();
+                    gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+                    gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+                    gl.enableVertexAttribArray(0);
+                    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+                    const ib = gl.createBuffer();
+                    gl.bindBuffer(gl.ARRAY_BUFFER, ib);
+                    gl.enableVertexAttribArray(1);
+                    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0);
+                    gl.vertexAttribDivisor(1, 1);
+                    gl.enableVertexAttribArray(2);
+                    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+                    gl.vertexAttribDivisor(2, 1);
+
+                    function runSingleStar(targetZ, far, alphaVal) {
+                        // z = far * (1 - fract(a.z + dist/far)) + 0.12; with dist=0, a.z = 1 - (targetZ - 0.12) / far.
+                        const az = 1.0 - (targetZ - 0.12) / far;
+                        const inst = new Float32Array([0.5, 0.5, az, 0.0, 0.9, 0.5, 0.5, 0.5]);
+                        gl.bindBuffer(gl.ARRAY_BUFFER, ib);
+                        gl.bufferData(gl.ARRAY_BUFFER, inst, gl.DYNAMIC_DRAW);
                         into(half);
                         gl.clearColor(0, 0, 0, alphaVal);
                         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -374,9 +404,9 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                         gl.clear(gl.COLOR_BUFFER_BIT);
                         gl.enable(gl.BLEND);
                         gl.blendFunc(gl.ONE, gl.ONE);
-                        gl.bindVertexArray(starMesh.vao);
-                        use(s, {veil: half.tex, aspect, dist, roll, far, speed, gain, res: [w, h], heading: [cx * aspect, cy]});
-                        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+                        gl.bindVertexArray(vao);
+                        use(s, {veil: half.tex, aspect, dist: 0, roll: 0, far, speed: 1.6, gain: 1.0, res: [w, h], heading: [0, 0]});
+                        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 1);
                         gl.disable(gl.BLEND);
                         const px = new Float32Array(q.hdr.w * q.hdr.h * 4);
                         gl.readPixels(0, 0, q.hdr.w, q.hdr.h, gl.RGBA, gl.FLOAT, px);
@@ -387,42 +417,41 @@ class StarfieldLiveWebGLTests(unittest.TestCase):
                             sum += l;
                             if (l > mx) mx = l;
                         }
-                        return {mean: sum / (q.hdr.w * q.hdr.h), max: mx};
+                        return {sum, max: mx};
                     }
-                    return {
-                        farCore: runLayer(70, 7000, 0.7, 0.02),
-                        farVeil: runLayer(70, 7000, 0.7, 0.50),
-                        farOpen: runLayer(70, 7000, 0.7, 1.00),
-                        nearCore: runLayer(1.8, 1700, 1.2, 0.02),
-                        nearOpen: runLayer(1.8, 1700, 1.2, 1.00),
+                    const out = {
+                        farCore: runSingleStar(35.0, 70.0, 0.02),
+                        farVeil: runSingleStar(35.0, 70.0, 0.50),
+                        farOpen: runSingleStar(35.0, 70.0, 1.00),
+                        nearCore: runSingleStar(1.0, 11.0, 0.02),
+                        nearVeil: runSingleStar(1.0, 11.0, 0.50),
+                        nearOpen: runSingleStar(1.0, 11.0, 1.00),
                     };
+                    gl.deleteBuffer(qb);
+                    gl.deleteBuffer(ib);
+                    gl.deleteVertexArray(vao);
+                    return out;
                 }""")
-                self.assertGreater(occ["farOpen"]["mean"], 0.0)
-                self.assertLess(occ["farCore"]["mean"], occ["farOpen"]["mean"] * 0.10,
-                                f"opaque core must block >90% of far stars ({occ['farCore']} vs {occ['farOpen']})")
-                self.assertGreater(occ["farVeil"]["mean"], occ["farOpen"]["mean"] * 0.35,
-                                   f"translucent veil must transmit far stars ({occ['farVeil']} vs {occ['farOpen']})")
-                self.assertLess(occ["farVeil"]["mean"], occ["farOpen"]["mean"] * 0.70,
-                                f"translucent veil must partially attenuate far stars ({occ['farVeil']} vs {occ['farOpen']})")
-                self.assertGreater(occ["nearOpen"]["mean"], 0.0)
-                self.assertGreaterEqual(occ["nearCore"]["mean"], occ["nearOpen"]["mean"] * 0.99,
-                                        f"foreground stars (deep==0) must pass unattenuated in front of opaque cores ({occ['nearCore']} vs {occ['nearOpen']})")
-                self.assertGreaterEqual(occ["nearCore"]["max"], occ["nearOpen"]["max"] * 0.99,
-                                        f"foreground star peak (deep==0) must pass unattenuated ({occ['nearCore']} vs {occ['nearOpen']})")
+                self.assertGreater(occ["farOpen"]["max"], 0.01)
+                self.assertAlmostEqual(occ["farCore"]["max"] / occ["farOpen"]["max"], 0.02, delta=0.005,
+                                       msg=f"deep==1 star peak must scale to 0.02 behind opaque core ({occ['farCore']} vs {occ['farOpen']})")
+                self.assertAlmostEqual(occ["farVeil"]["max"] / occ["farOpen"]["max"], 0.50, delta=0.02,
+                                       msg=f"deep==1 star peak must scale to 0.50 behind translucent veil ({occ['farVeil']} vs {occ['farOpen']})")
+                self.assertGreater(occ["nearOpen"]["max"], 0.5)
+                self.assertAlmostEqual(occ["nearCore"]["max"] / occ["nearOpen"]["max"], 1.00, delta=0.01,
+                                       msg=f"deep==0 foreground star must be unattenuated over opaque core ({occ['nearCore']} vs {occ['nearOpen']})")
+                self.assertAlmostEqual(occ["nearVeil"]["max"] / occ["nearOpen"]["max"], 1.00, delta=0.01,
+                                       msg=f"deep==0 foreground star must be unattenuated over translucent veil ({occ['nearVeil']} vs {occ['nearOpen']})")
 
                 # 2. 60 frames taken 60s apart (t = 0..3540) at 480x270: open sky >= 50% and isolated star peak > cloud peak.
                 minute_times = [m * 60 for m in range(60)]
                 min_caps = self._capture_cloud_pass(page, HTML_PATH.as_uri(), minute_times, width=480, height=270)
                 for t in minute_times:
-                    arr, _, hdr = min_caps[t]
-                    rgb = np.clip(arr[:, :, :3], 0.0, 10.0)
+                    arr, pre_max, star_max = min_caps[t]
                     open_sky = float((np.clip(arr[:, :, 3], 0.0, 1.0) > 0.90).mean())
                     self.assertGreaterEqual(open_sky, 0.50, f"t={t}s: open sky {open_sky:.3f} < 0.50")
-                    cloud_up = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)[:hdr.shape[0], :hdr.shape[1], :]
-                    star_only_peak = float(np.maximum(0.0, hdr[:, :, :3].mean(axis=2) - cloud_up.mean(axis=2)).max())
-                    cloud_only_peak = float(rgb.mean(axis=2).max())
-                    self.assertGreater(star_only_peak, cloud_only_peak * 2.0,
-                                       f"t={t}s: isolated star peak ({star_only_peak:.4f}) must exceed isolated cloud peak ({cloud_only_peak:.4f})")
+                    self.assertGreater(star_max, pre_max * 2.0,
+                                       f"t={t}s: isolated star peak ({star_max:.4f}) must exceed pre-star cloud peak ({pre_max:.4f})")
 
                 # 3. 1920x1080 speed benchmark (fixed quality=1, synchronized via gl.readPixels(), median of 3 frames each).
                 def bench(uri):
