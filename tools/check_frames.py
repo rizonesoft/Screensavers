@@ -590,6 +590,7 @@ def main(argv=None):
                 "--size", f"{size[0]}x{size[1]}",
                 "--savers", *args.savers,
             ]
+            lock_cleanup_errors = []
             try:
                 cp_res = subprocess.run(cp_cmd, capture_output=True, text=True, timeout=180)
             except (OSError, subprocess.TimeoutExpired) as exc:
@@ -601,7 +602,10 @@ def main(argv=None):
                     try:
                         lock_file.unlink(missing_ok=True)
                     except OSError as lock_exc:
-                        print(f"check_frames: warning: could not remove snapshot lock {lock_file}: {lock_exc}", file=sys.stderr)
+                        lock_cleanup_errors.append(f"{lock_file}: {lock_exc}")
+            if lock_cleanup_errors:
+                print(f"check_frames: failed removing snapshot lock(s): {'; '.join(lock_cleanup_errors)}", file=sys.stderr)
+                return 2
             if cp_res.returncode == 0 and not native_faults:
                 print(cp_res.stdout.strip())
                 return 0

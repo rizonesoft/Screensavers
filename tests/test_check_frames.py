@@ -743,9 +743,18 @@ class CheckFramesTests(unittest.TestCase):
                 yield
 
         # Strict mode must still pass against the validated reference snapshot without shape mismatch
-        # and must not leak snapshot lock files in the system temp directory.
-        before_locks = set(Path(tempfile.gettempdir()).glob("screensavers-check-preview-*.lock"))
-        with mock.patch.object(CP, "locked_dir_for_read", side_effect=mutate_ref_when_cand_locked):
+        # and must remove the two disposable snapshot lock files owned by this invocation.
+        captured_snap_locks = []
+        orig_run = CF.subprocess.run
+
+        def capture_and_run(cmd, *args, **kwargs):
+            for flag in ("--frames", "--candidate"):
+                if flag in cmd:
+                    captured_snap_locks.append(CP._DirLock(Path(cmd[cmd.index(flag) + 1])).lock_path)
+            return orig_run(cmd, *args, **kwargs)
+
+        with mock.patch.object(CP, "locked_dir_for_read", side_effect=mutate_ref_when_cand_locked), \
+                mock.patch.object(CF.subprocess, "run", side_effect=capture_and_run):
             rc_strict = CF.main([
                 "--frames", str(ref_dir),
                 "--candidate", str(cand_dir),
@@ -753,9 +762,39 @@ class CheckFramesTests(unittest.TestCase):
                 "aurora",
             ])
         self.assertEqual(rc_strict, 0)
-        after_locks = set(Path(tempfile.gettempdir()).glob("screensavers-check-preview-*.lock"))
-        expected_persistent = {CP._DirLock(ref_dir).lock_path, CP._DirLock(cand_dir).lock_path}
-        self.assertEqual(after_locks - before_locks - expected_persistent, set())
+        self.assertEqual(len(captured_snap_locks), 2)
+        for lock_path in captured_snap_locks:
+            self.assertFalse(lock_path.exists())
+
+        # If removing a disposable snapshot lock hits a sharing violation, check_frames must exit non-zero (2).
+        _copy_states(CP.FRAMES, ref_dir, aurora_states)
+        failed_locks = []
+        orig_unlink = Path.unlink
+
+        def fail_snap_lock_unlink(path_self, *args, **kwargs):
+            if path_self in failed_locks:
+                raise PermissionError("simulated Windows sharing violation on snapshot lock")
+            return orig_unlink(path_self, *args, **kwargs)
+
+        def capture_for_fail(cmd, *args, **kwargs):
+            for flag in ("--frames", "--candidate"):
+                if flag in cmd:
+                    failed_locks.append(CP._DirLock(Path(cmd[cmd.index(flag) + 1])).lock_path)
+            return orig_run(cmd, *args, **kwargs)
+
+        try:
+            with mock.patch.object(CF.subprocess, "run", side_effect=capture_for_fail), \
+                    mock.patch.object(Path, "unlink", fail_snap_lock_unlink):
+                rc_lock_err = CF.main([
+                    "--frames", str(ref_dir),
+                    "--candidate", str(cand_dir),
+                    "--scratch", str(self.scratch),
+                    "aurora",
+                ])
+            self.assertEqual(rc_lock_err, 2)
+        finally:
+            for lock_path in failed_locks:
+                lock_path.unlink(missing_ok=True)
 
         # Restore ref_dir and verify --tiles mode is equally isolated from concurrent reference republishing.
         _copy_states(CP.FRAMES, ref_dir, aurora_states)
