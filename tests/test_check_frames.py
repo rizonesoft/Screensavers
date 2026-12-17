@@ -18,6 +18,7 @@ from PIL import Image
 # cmd.exe by its own path: a WSL session started by wsl.exe (as an on-call start is) has no Windows folders on
 # PATH, and cmd.exe by name was not found there (2026-12-17). Interop still runs it by path.
 CMD = shutil.which("cmd.exe") or "/mnt/c/Windows/System32/cmd.exe"
+ATTRIB = shutil.which("attrib.exe") or "/mnt/c/Windows/System32/attrib.exe"
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -628,8 +629,10 @@ class NativeSaverFramesTests(unittest.TestCase):
         ro_sentinel = b"PRESERVE-READONLY-BMP"
         ro_target.write_bytes(ro_sentinel)
         try:
-            subprocess.run([CMD, "/c", "attrib", "+R", "readonly.bmp"],
-                           cwd=str(ro_dir), capture_output=True, check=True, timeout=30)
+            # attrib.exe by its own path on the file's Windows path: no cmd.exe, working folder or PATH between
+            # them, and its own words in the failure (an on-call start saw it exit 1 with nothing said, 2026-12-17).
+            ro = subprocess.run([ATTRIB, "+R", ro_win], capture_output=True, text=True, timeout=30)
+            self.assertEqual(ro.returncode, 0, f"attrib +R {ro_win}: {ro.stdout}{ro.stderr}")
             r_ro = self._run_exe(
                 "--saver", "silk", "--time", "3", "--width", "8", "--height", "8", "--test-pattern",
                 "--out", ro_win,
@@ -638,8 +641,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             self.assertEqual(ro_target.read_bytes(), ro_sentinel)
             self.assertEqual(list(ro_dir.glob("readonly.bmp.*.part")), [])
         finally:
-            subprocess.run([CMD, "/c", "attrib", "-R", "readonly.bmp"],
-                           cwd=str(ro_dir), capture_output=True, timeout=30)
+            subprocess.run([ATTRIB, "-R", ro_win], capture_output=True, timeout=30)
             shutil.rmtree(ro_dir, ignore_errors=True)
 
         # Concurrent native writers targeting the same BMP path succeed or fail cleanly without corrupting the file.
