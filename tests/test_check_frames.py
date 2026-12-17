@@ -385,10 +385,23 @@ class CheckFramesTests(unittest.TestCase):
         self.assertFalse(CF.compare_tiles(base, np.roll(base, 1, axis=0))["ok"])
         self.assertFalse(CF.compare_tiles(base, np.roll(base, -1, axis=0))["ok"])
         self.assertFalse(CF.compare_tiles(base[:8, :15], base[:8, :15])["ok"])
-        # Uncorrelated noise with matching tile means must fail correlation < 0.70.
-        rng = np.random.default_rng(42)
-        uncorr = rng.integers(100, 180, size=base.shape, dtype=np.uint8)
-        self.assertFalse(CF.compare_tiles(base, uncorr)["ok"])
+        # Isolated correlation < 0.70 fixture: flip each tile vertically so ALL 144 tile means match
+        # identically (max_diff == 0.0) while pixel-level correlation drops below 0.70.
+        tiled_base = np.zeros((540, 960, 3), dtype=np.uint8)
+        for r in range(9):
+            for c in range(16):
+                r0, r1 = r * 60, (r + 1) * 60
+                c0, c1 = c * 60, (c + 1) * 60
+                ramp = np.linspace(40, 200, 60, dtype=np.uint8)[:, None]
+                tiled_base[r0:r1, c0:c1] = ramp[:, :, None]
+        flipped_tiles = tiled_base.copy()
+        for r in range(9):
+            r0, r1 = r * 60, (r + 1) * 60
+            flipped_tiles[r0:r1] = tiled_base[r0:r1][::-1]
+        corr_info = CF.compare_tiles(tiled_base, flipped_tiles)
+        self.assertFalse(corr_info["ok"])
+        self.assertEqual(corr_info["failing_tiles"], [])
+        self.assertLess(corr_info["composition_corr"], 0.70)
 
         # 4. Wrong moment, 2/3 brightness, 1-px shifts, RGB/BGR swap, and grayscale all fail --tiles on real frames.
         for saver in ("aurora", "drift", "starfield"):
@@ -500,12 +513,12 @@ class NativeSaverFramesTests(unittest.TestCase):
         args_a = [
             "--saver", "glyphfall", "--time", "38", "--width", "13", "--height", "7",
             "--seed", "12345", "--now", "2026-12-17T10:08:36", "--setting", "colour=#3ddc84",
-            "--out", CF.to_exe_path_arg(bmp_a),
+            "--test-pattern", "--out", CF.to_exe_path_arg(bmp_a),
         ]
         args_b = [
             "--saver", "glyphfall", "--time", "38", "--width", "13", "--height", "7",
             "--seed", "12345", "--now", "2026-12-17T10:08:36", "--setting", "colour=#3ddc84",
-            "--out", CF.to_exe_path_arg(bmp_b),
+            "--test-pattern", "--out", CF.to_exe_path_arg(bmp_b),
         ]
         r1 = self._run_exe(*args_a)
         self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
@@ -539,7 +552,7 @@ class NativeSaverFramesTests(unittest.TestCase):
         rs = self._run_exe(
             "--saver", "glyphfall", "--time", "38", "--width", "13", "--height", "7",
             "--seed", "16789561", "--now", "2026-12-17T10:08:36", "--setting", "colour=#3ddc84",
-            "--out", CF.to_exe_path_arg(bmp_seed),
+            "--test-pattern", "--out", CF.to_exe_path_arg(bmp_seed),
         )
         self.assertEqual(rs.returncode, 0, rs.stdout + rs.stderr)
         got_seed = np.asarray(Image.open(bmp_seed).convert("RGB"))
@@ -551,7 +564,7 @@ class NativeSaverFramesTests(unittest.TestCase):
         bmp_clk = self.root / "clock_12h.bmp"
         rc = self._run_exe(
             "--saver", "clock", "--time", "3", "--width", "11", "--height", "9",
-            "--now", "2024-02-29T23:59:59", "--setting", "12h",
+            "--now", "2024-02-29T23:59:59", "--setting", "12h", "--test-pattern",
             "--out", CF.to_exe_path_arg(bmp_clk),
         )
         self.assertEqual(rc.returncode, 0, rc.stdout + rc.stderr)
@@ -630,6 +643,10 @@ class NativeSaverFramesTests(unittest.TestCase):
             ]
             conc_results = [f.result() for f in futs]
         self.assertTrue(any(r.returncode == 0 for r in conc_results))
+        for r in conc_results:
+            if r.returncode != 0:
+                self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+                self.assertIn("saver-frames: write failed", r.stdout + r.stderr)
         got_conc = np.asarray(Image.open(conc_bmp).convert("RGB"))
         want_conc = expected_harness_rgb("silk", 3, 13, 7)
         np.testing.assert_array_equal(got_conc, want_conc)
@@ -660,6 +677,7 @@ class NativeSaverFramesTests(unittest.TestCase):
                     capture_output=True, text=True, timeout=60,
                 )
                 self.assertNotEqual(res_cp.returncode, 0)
+                self.assertIn("symlink or junction", res_cp.stderr.lower())
                 self.assertEqual(victim.read_bytes(), sentinel)
             finally:
                 subprocess.run(["cmd.exe", "/c", "rmdir", "junc"], cwd=str(tmp_dir), capture_output=True, timeout=30)

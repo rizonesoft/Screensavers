@@ -249,7 +249,7 @@ def main():
     wanted = [state for state, (name, *_) in STATES.items() if name in args.savers]
     if args.out is not None:
         out_dir = check_safe_dir(args.out, "--out", must_exist=False)
-        if FRAMES.exists() and same_directory(out_dir, FRAMES):
+        if same_directory(out_dir, FRAMES):
             raise SystemExit(f"check_preview: --out must not target approved reference directory ({FRAMES}); use --write")
         out_dir.mkdir(parents=True, exist_ok=True)
         for state, frame in draw(size, wanted).items():

@@ -386,10 +386,13 @@ def render_native_states(exe_path, wanted, size, out_png_dir, test_pattern=False
                 continue
             try:
                 arr = CP.verify_and_open_rgb(bmp_path)
-                CP.atomic_save_png(Image.fromarray(arr), out_png_dir / f"{state}.png", optimize=False)
             except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
                 native_faults[state] = ("corrupt", f"saver-frames wrote corrupt BMP: {exc}")
-                (out_png_dir / f"{state}.png").write_bytes(b"corrupt-native-bmp")
+                continue
+            try:
+                CP.atomic_save_png(Image.fromarray(arr), out_png_dir / f"{state}.png", optimize=False)
+            except OSError as exc:
+                raise RuntimeError(f"failed saving converted PNG for {state}: {exc}") from exc
     return native_faults
 
 
@@ -489,10 +492,15 @@ def main(argv=None):
             reason, detail, actual_size = "missing", f"missing reference frame {ref_path}", None
         else:
             try:
-                with Image.open(ref_path) as probe:
+                raw_ref = ref_path.read_bytes()
+                with Image.open(CP.io.BytesIO(raw_ref)) as probe:
+                    ref_fmt = probe.format
                     ref_size = probe.size
-            except (OSError, UnidentifiedImageError, ValueError) as exc:
-                reason, detail, actual_size = "corrupt", f"unreadable reference image: {exc}", None
+                    probe.verify()
+                if ref_fmt == "PNG" and (CP.PNG_IEND not in raw_ref[-64:] or not raw_ref.rstrip(b"\x00").endswith(CP.PNG_IEND)):
+                    raise ValueError("truncated PNG: missing IEND trailer")
+            except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
+                reason, detail, actual_size = "corrupt", f"unreadable or truncated reference image: {exc}", None
             else:
                 if ref_size != size:
                     reason = "size_mismatch"
