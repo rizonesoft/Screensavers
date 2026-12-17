@@ -73,7 +73,7 @@ Curtains of light stand over a snowy fjord and are mirrored in it.
 
 ## Drift
 
-A live sea from twelve metres down: the sun through moving water, shafts, and a rotating cast of nine kinds of sea life chosen by the minute (3 kinds per minute, 4 to 5 over any rolling two-minute window, never all 9 in one frame), all defined in one unified `KINDS` table. Drift has no logo (operator, 2026-12-17).
+A live sea from twelve metres down: the sun through moving water, shafts, and a rotating cast of nine kinds of sea life chosen by the minute (3 kinds scheduled per minute, 3 to 5 visible kinds over any rolling two-minute window, never all 9 in one frame), all defined in one unified `KINDS` table. Drift has no logo (operator, 2026-12-17).
 
 | Kind | Group | Count | Length | Path / motion |
 | --- | --- | --- | --- | --- |
