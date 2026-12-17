@@ -3510,6 +3510,33 @@ class ImplementedEvidenceTests(ThreePass):
         self.ok("round", None, say="Nothing found.\nOVERALL: approve")
         self.assertEqual(len(self.calls()), rot_calls + 1)
 
+    def test_writer_tails_after_stops_at_next_returned_reconciliation(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("review_dispatch_mod", SCRIPTS_DIR / "review-dispatch.py")
+        rd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rd)
+        comp = {"writer_lines": ["- Filed: D01 T01 §17 (gap 1) because out of scope"], "writer_raw": ["- Filed: D01 T01 §17 (gap 1) because out of scope"]}
+        unret = {"reviewer": "none", "review": "", "writer_lines": ["## Writer note: retry"], "writer_raw": ["## Writer note: retry"]}
+        recon = {
+            "writer": "agy",
+            "reviewer": "astra",
+            "model": "gpt-6.3-astra",
+            "cli": "codex",
+            "run": "2026-12-17T00:00:00Z",
+            "candidate": "a" * 40,
+            "effort": "low",
+            "lenses": ["adversarial"],
+            "verdict": "gaps",
+            "review": "1. **open, P3.** Later gap.\nLENS adversarial: findings\nHIGHEST: P3\nRECONCILIATION: gaps",
+            "writer_lines": ["- Filed: D01 T01 §18 (gap 8) because expanded"],
+            "writer_raw": ["- Filed: D01 T01 §18 (gap 8) because expanded"],
+        }
+        found = {"completions": [comp], "reconciliations": [unret, recon]}
+        tails = rd._writer_tails_after(found, comp)
+        self.assertEqual([t[0] for t in tails], [comp["writer_lines"], unret["writer_lines"]])
+        recon_tails = rd._writer_tails_after(found, recon)
+        self.assertEqual([t[0] for t in recon_tails], [recon["writer_lines"]])
+
 
 if __name__ == "__main__":
     unittest.main()
