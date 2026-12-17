@@ -52,12 +52,16 @@ title: "TODO-02 -- GPU scenes, equal to the design"
 
 ## 1. Every shader through the pinned compiler
 
+> **Started:** 2026-12-17T05:22Z
+
 Nobody has yet put shaders of this size through the SDK's compiler. This finds out first, and it needs no graphics card.
 
 **Phase:** 0
 **Needs:** none
 **Surface:** no
 **Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320; no shader compiler on the machine.
+
+**Corrected 2026-12-17:** Verified all shaders in `design/screensavers.html` (24 `program(...)` calls after `D01 T03 §12..§14`) and pinned SDK `a5ddf3e5de0a97b91c9dbed7552184d213d7b8f1` (`tools/shaders.py` with cached `vkd3d-compiler-2.2`, `abi/tiers.json`): (1) port every shader in `design/screensavers.html` to `src/gpu/*.hlsl`, including the shared fullscreen triangle vertex shader (`fullscreen.hlsl`, `vs_5_0`) and the 3 post-plan shaders added by `§12`/`§14` (`cloudmix`, `turtle`, `jelly`), giving 25 HLSL files / 32 compiled shader entrypoints (`fullscreen` VS + `silk`, `rain`, `clouds`, `cloudmix`, `waves`, `shafts`, `blur`, `water`, `peaks`, `land`, `curtains`, `skyback`, `shore`, `down`, `up`, `grade`, `cloudnoise` PS + paired VS/PS for `star`, `fish`, `manta`, `turtle`, `jelly`, `snow`, `stars`), where `fish`, `manta`, `turtle`, `jelly`, and `snow` sample the waves texture in their vertex shaders (`SampleLevel(..., 0)`); (2) keep one single definition of `h1`, `h3`, `h4`, `vn`, `fbm`, and `ign` (plus shared constants/helpers) in `src/gpu/common.hlsl` included by all shaders that use them, with an automated test proving no second definition exists anywhere under `src/gpu/`; (3) write `tools/build_shaders.py` to resolve the pinned SDK commit from `sdk.json` (via `app_build.sdk_at` / `IMPOSSIBLE_SDK_REPO`, never floating on `../SDK` working tree), invoke the pinned SDK's `tools/shaders.py compile` for every shader entrypoint into deterministic C byte arrays under an output directory (default `build/shaders`, overridable via `--out`), verify every output with `check-bytecode`, print the exact failing shader file/profile/entry on any compilation error, and support `--shader` / `--check-only` for targeted testing; (4) document every `vkd3d-compiler` refusal, quirk, or HLSL translation detail in `docs/shaders.md` with file:line, root cause, and resolution (either HLSL fix or SDK `contribute.py` commit); (5) add `tests/test_shaders.py` verifying deterministic byte-for-byte reproducibility across two runs into fresh directories, non-zero exit naming the exact broken shader when a shader is intentionally broken in a temp copy, single-definition invariant in `src/gpu/common.hlsl`, and every `design/screensavers.html` `program(...)` having a matching compiled target in `tools/build_shaders.py`.
 
 **Build order:**
 
