@@ -405,7 +405,7 @@ What completes the picture. Drift has no logo (operator, 2026-12-17).
 - [ ] Draw `manta.hlsl` in `src/gpu/manta.c`. Done when: its crossing begins and ends off the screen. Cheaper substitute: a flat shape.
 - [ ] Draw turtle and jellyfish with their own ways of moving in `src/gpu/slow.c`. Done when: each equals the page at five moments of its stroke or pulse. Cheaper substitute: the fish's bend.
 - [ ] Draw 700 specks in the light in `src/gpu/manta.c`. Done when: they brighten in a shaft. Cheaper substitute: white dots.
-- [ ] Compare at 1920 x 1080 and 3840 x 2160 with references made by `--size` and `--out` and read by `--frames`. Done when: all pass the same limits. Cheaper substitute: one size.
+- [ ] Compare at 1920 x 1080 and 3840 x 2160 with references made by `--size` and `--out` and read by `--frames`, and re-measure hardware WebGL versus SwiftShader pixel error on all Drift states against unchanged `LIMITS` in `design/check_preview.py`, recording passing numbers in `docs/design-log.md` and `design/SPEC.md`. Done when: all Drift states pass unchanged `LIMITS` at 1080p and 4K and `LIMITS` are never raised to pass. Cheaper substitute: one size or unmeasured hardware.
 - [ ] Commit: `gpu: manta, slow swimmers and specks`
 
 **Test checkpoint:** `python3 tools/check_frames.py --gpu drift` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.

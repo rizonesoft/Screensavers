@@ -428,6 +428,8 @@ The operator on 2026-12-17: "can the mountains be realistic 3D mountains?" They 
 
 ## 14. More kinds of life in Drift
 
+> **Started:** 2026-12-17T04:25Z
+
 The operator on 2026-12-17: "Drift needs more variety". There are two bodies now, one of them in two sizes.
 
 **Phase:** 0
@@ -437,7 +439,9 @@ The operator on 2026-12-17: "Drift needs more variety". There are two bodies now
 **Job:** rest the eyes, and go away at a touch.
 **Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
 **Chrome:** none while running.
-**Threat model:** the page runs in current Chromium, Edge and Firefox with WebGL 2; other savers' frames must not change.
+**Threat model:** strict standard WebGL 2 / GLSL ES 3.00 shaders (no vendor extensions, no undefined reversed `smoothstep` or negative-base `pow` across all Drift shaders including `fish`, `manta`, `turtle`, `jellyfish`, `water`, `shafts`, `snow`) running in current Chromium, Edge, and Firefox and verified automatically via headless Chromium SwiftShader and Playwright Firefox (Edge covered by `D01 T04 §5`); reference regeneration (`design/check_preview.py --write --savers drift`) uses transactional set publication with cross-process locking, persisted backups, and rollback on failure; archived originals in `docs/design-log/drift-old/` and all non-Drift reference frames remain byte-exact; inputs are deterministic fixed-seed parameters with zero external input; adding states to `STATES` keeps `tests/test_starfield_clouds.py`, `tests/test_aurora_mountains.py`, and `tests/test_check_frames.py` passing.
+
+**Corrected 2026-12-17:** Plan details verified against `design/screensavers.html:430-603`, `design/check_preview.py:33-38`, and `design/SPEC.md:74-90`: (1) archive the 3 immutable pre-change Drift PNGs (`drift-3`, `drift-38`, `drift-140`) from `35e2f17` into `docs/design-log/drift-old/` before regenerating; (2) replace the 3 hardcoded fish draw rows with a unified data-driven `KINDS` table where every kind (3 schooling kinds: `yellowline`, slim silver `sardine`, deep flat `bannerfish`; 3 hunters: `jack`, long `barracuda`, heavy `tuna`; 3 slow swimmers: rowing `turtle`, pulsing `jellyfish`, existing `manta`) is one row, and all 6 bony-fish kinds share one parametric `makeFish(kind)` mesh builder + one `fish` shader (a new fish kind is a new row and zero new shaders); (3) fix undefined GLSL ES 3.00 reversed `smoothstep` and negative-base `pow` calls across Drift's shaders; (4) vary per-instance length (`>= 15%` spread), body depth, colour tint, and scars within each kind so no two individuals in a frame are equal; (5) drive visible company by deterministic minute-based `chooseCompany(t)` so 3 to 5 kinds appear over any 2-minute window and no single frame holds all 9 kinds, while keeping `yellowline` (0.80 m at 18/-9.4/-25 and 10.8/-9.6/-13.2) and `jack` (1.55 m at 11/-10.9/-10.5) at their approved `design/SPEC.md` sizes and distances; (6) add `drift-210` and `drift-280` (or exact timestamps needed) to `STATES` in `design/check_preview.py` so every kind is present in at least one reference state, and update historical frame-count checks in `tests/test_starfield_clouds.py`, `tests/test_aurora_mountains.py`, and `tests/test_check_frames.py` to stay compatible with expanded `STATES`; (7) render a species reference sheet (`docs/design-log/drift-species-sheet.png`) showing every kind from the side, from the front, and as a plain shadow at 30 px+, verify silhouette distinguishability across schooling kinds and hunters, verify turtle front-limb rowing and jellyfish rising at pulse, run mandatory one-shot Opus visual design check, update `design/SPEC.md` "Drift" table and `docs/design-log.md` without raising `LIMITS` (hardware WebGL vs SwiftShader re-measurement owned by `D01 T02 §14`), and add `tests/test_drift_life.py`.
 
 **Build order:**
 
