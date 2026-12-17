@@ -380,8 +380,9 @@ def atomic_save_png_set(entries, optimize=False):
                     manifest_entries.append({"name": dest.name, "existed": False, "backup": None})
             _write_manifest(txn_dir, {"state": "in_progress", "entries": manifest_entries})
             for (dest, tmp), meta in zip(staged, manifest_entries):
-                os.replace(tmp, dest)
+                # Register before os.replace so a KeyboardInterrupt right after replacement still rolls back dest.
                 committed.append((dest, meta))
+                os.replace(tmp, dest)
             # Persist committed state BEFORE deleting any backup so crash during cleanup never restores old files.
             _write_manifest(txn_dir, {"state": "committed", "entries": manifest_entries})
         except BaseException:
@@ -394,7 +395,8 @@ def atomic_save_png_set(entries, optimize=False):
                             os.unlink(dest)
                     else:
                         bak_path = txn_dir / meta["backup"]
-                        os.replace(bak_path, dest)
+                        if bak_path.is_file():
+                            os.replace(bak_path, dest)
                 except OSError as rb_exc:
                     rollback_errors.append(f"{dest}: {rb_exc}")
             for _, tmp in staged:

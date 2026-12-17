@@ -598,7 +598,7 @@ class CheckFramesTests(unittest.TestCase):
         self.assertEqual((ref_dir / "aurora-3.png").read_bytes(), good_bytes)
         self.assertEqual((cand_dir / "aurora-3.png").read_bytes(), good_bytes)
 
-    def test_strict_failure_diagnostics_lock_and_recover_interrupted_txn(self):
+    def test_strict_failure_diagnostics_snapshot_isolated_from_concurrent_republish(self):
         silk_states = ["silk-3", "silk-38", "silk-140"]
         ref_dir = self.root / "ref_strict_diag"
         cand_dir = self.root / "cand_strict_diag"
@@ -606,31 +606,32 @@ class CheckFramesTests(unittest.TestCase):
         cand_dir.mkdir()
         _copy_states(CP.FRAMES, ref_dir, silk_states)
         _copy_states(CP.FRAMES, cand_dir, silk_states)
+        good_bytes = (ref_dir / "silk-3.png").read_bytes()
 
-        # Create a mutated silk-3 PNG (pixel mismatch) to serve as the backed-up consistent candidate.
+        # Plant an interrupted in_progress txn whose backup is a mutated silk-3 PNG (pixel mismatch).
         arr = np.asarray(Image.open(cand_dir / "silk-3.png").convert("RGB")).copy()
         arr[:, :, :] = 255 - arr
         mutated_path = self.root / "mutated_silk3.png"
         Image.fromarray(arr).save(mutated_path)
         mutated_bytes = mutated_path.read_bytes()
+        txn = cand_dir / ".check_preview_txn"
+        txn.mkdir()
+        (txn / "silk-3.png.bak").write_bytes(mutated_bytes)
+        (txn / "manifest.json").write_text(json.dumps({
+            "state": "in_progress",
+            "entries": [{"name": "silk-3.png", "existed": True, "backup": "silk-3.png.bak"}],
+        }), encoding="utf-8")
+        (cand_dir / "silk-3.png").write_bytes(b"CORRUPT-PARTIAL-WRITE")
 
-        # Simulate a strict subprocess mismatch followed by an interrupted txn appearing before parent diagnostics run.
+        # Simulate a concurrent publisher replacing cand_dir with a corrected matching set while check_preview runs.
         orig_run = CF.subprocess.run
 
-        def fake_cp_run(cmd, *args, **kwargs):
+        def republish_during_cp(cmd, *args, **kwargs):
             res = orig_run(cmd, *args, **kwargs)
-            # Plant an interrupted in_progress txn in cand_dir right before check_frames constructs diagnostics.
-            txn = cand_dir / ".check_preview_txn"
-            txn.mkdir(exist_ok=True)
-            (txn / "silk-3.png.bak").write_bytes(mutated_bytes)
-            (txn / "manifest.json").write_text(json.dumps({
-                "state": "in_progress",
-                "entries": [{"name": "silk-3.png", "existed": True, "backup": "silk-3.png.bak"}],
-            }), encoding="utf-8")
-            (cand_dir / "silk-3.png").write_bytes(b"CORRUPT-AFTER-SUBPROCESS")
-            return subprocess.CompletedProcess(cmd, 1, stdout="silk-3: mismatch\n", stderr="")
+            (cand_dir / "silk-3.png").write_bytes(good_bytes)
+            return res
 
-        with mock.patch.object(CF.subprocess, "run", side_effect=fake_cp_run):
+        with mock.patch.object(CF.subprocess, "run", side_effect=republish_during_cp):
             rc = CF.main([
                 "--frames", str(ref_dir),
                 "--candidate", str(cand_dir),
@@ -638,12 +639,40 @@ class CheckFramesTests(unittest.TestCase):
                 "silk",
             ])
         self.assertEqual(rc, 1)
-        self.assertFalse((cand_dir / ".check_preview_txn").exists())
-        self.assertEqual((cand_dir / "silk-3.png").read_bytes(), mutated_bytes)
+        self.assertFalse(txn.exists())
+        # Diagnostics must still emit both artifacts for the failing snapshot generation despite the live republish.
         diff_jsons = list(self.scratch.rglob("silk-3-diff.json"))
+        diff_pngs = list(self.scratch.rglob("silk-3-diff.png"))
         self.assertEqual(len(diff_jsons), 1)
+        self.assertEqual(len(diff_pngs), 1)
         data = json.loads(diff_jsons[0].read_text(encoding="utf-8"))
         self.assertEqual(data["reason"], "pixel_limit")
+
+    def test_atomic_save_png_set_rolls_back_on_keyboard_interrupt_after_replace(self):
+        work_dir = self.root / "kbd_interrupt_rollback"
+        work_dir.mkdir()
+        dest = work_dir / "silk-3.png"
+        orig_img = Image.fromarray(np.full((8, 8, 3), 20, dtype=np.uint8))
+        new_img = Image.fromarray(np.full((8, 8, 3), 220, dtype=np.uint8))
+        orig_img.save(dest)
+        orig_bytes = dest.read_bytes()
+
+        real_replace = os.replace
+        triggered = {"done": False}
+
+        def replace_then_interrupt(src, dst):
+            real_replace(src, dst)
+            if not triggered["done"] and Path(dst) == dest:
+                triggered["done"] = True
+                raise KeyboardInterrupt("simulated Ctrl+C immediately after os.replace")
+
+        with mock.patch.object(CP.os, "replace", side_effect=replace_then_interrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                CP.atomic_save_png_set([(dest, new_img)])
+
+        self.assertTrue(triggered["done"])
+        self.assertEqual(dest.read_bytes(), orig_bytes)
+        self.assertFalse((work_dir / ".check_preview_txn").exists())
 
     def test_cleanup_preserves_manifest_on_transient_backup_unlink_error(self):
         work_dir = self.root / "cleanup_order"

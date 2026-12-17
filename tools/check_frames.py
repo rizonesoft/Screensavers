@@ -18,6 +18,7 @@ import os
 import platform
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -562,77 +563,93 @@ def main(argv=None):
         failure_lines = []
 
         if not args.tiles:
-            cp_cmd = [
-                sys.executable, "-B", str(ROOT / "design" / "check_preview.py"),
-                "--candidate", str(cand_dir),
-                "--frames", str(frames_dir),
-                "--size", f"{size[0]}x{size[1]}",
-                "--savers", *args.savers,
-            ]
-            try:
-                cp_res = subprocess.run(cp_cmd, capture_output=True, text=True, timeout=180)
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                print(f"check_frames: failed running design/check_preview.py: {exc}", file=sys.stderr)
-                return 2
-            if cp_res.returncode == 0 and not native_faults:
-                print(cp_res.stdout.strip())
-                return 0
-            # Diagnose each failing state lazily under publication locks on both frames_dir and cand_dir.
+            # Snapshot a single consistent generation of frames_dir and cand_dir under both publication locks
+            # so design/check_preview.py and any subsequent failure diagnostics inspect the exact same files.
             lock_dirs = sorted((frames_dir, cand_dir), key=lambda p: str(p.resolve()))
-            try:
-                with CP.locked_dir_for_read(lock_dirs[0]), CP.locked_dir_for_read(lock_dirs[1]):
-                    for state in wanted:
-                        saver = CP.STATES[state][0]
-                        if state in native_faults:
-                            reason, detail = native_faults[state]
-                            actual_size, want_arr, got = None, None, None
+            with tempfile.TemporaryDirectory(prefix="check_frames_snap_") as snap_root_str:
+                snap_root = Path(snap_root_str)
+                snap_frames = snap_root / "frames"
+                snap_cand = snap_root / "cand"
+                snap_frames.mkdir()
+                snap_cand.mkdir()
+                try:
+                    with CP.locked_dir_for_read(lock_dirs[0]), CP.locked_dir_for_read(lock_dirs[1]):
+                        for state in wanted:
+                            rpath = CP.check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
+                            if rpath.is_file():
+                                shutil.copyfile(rpath, snap_frames / f"{state}.png")
+                            if state not in native_faults:
+                                cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
+                                if cpath.is_file():
+                                    shutil.copyfile(cpath, snap_cand / f"{state}.png")
+                except SystemExit as exc:
+                    print(str(exc), file=sys.stderr)
+                    return 2
+                except OSError as exc:
+                    print(f"check_frames: cannot snapshot frame directories: {exc}", file=sys.stderr)
+                    return 2
+
+                cp_cmd = [
+                    sys.executable, "-B", str(ROOT / "design" / "check_preview.py"),
+                    "--candidate", str(snap_cand),
+                    "--frames", str(snap_frames),
+                    "--size", f"{size[0]}x{size[1]}",
+                    "--savers", *args.savers,
+                ]
+                try:
+                    cp_res = subprocess.run(cp_cmd, capture_output=True, text=True, timeout=180)
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    print(f"check_frames: failed running design/check_preview.py: {exc}", file=sys.stderr)
+                    return 2
+                if cp_res.returncode == 0 and not native_faults:
+                    print(cp_res.stdout.strip())
+                    return 0
+                # Diagnose each failing state from the exact same immutable snapshot used by check_preview.py.
+                for state in wanted:
+                    saver = CP.STATES[state][0]
+                    if state in native_faults:
+                        reason, detail = native_faults[state]
+                        actual_size, want_arr, got = None, None, None
+                    else:
+                        cpath = snap_cand / f"{state}.png"
+                        want_arr = None
+                        if not cpath.is_file():
+                            reason, detail, actual_size, got = "missing", "was not drawn", None, None
                         else:
                             try:
-                                cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
-                            except SystemExit as exc:
-                                print(str(exc), file=sys.stderr)
-                                return 2
-                            want_arr = None
-                            if not cpath.is_file():
-                                reason, detail, actual_size, got = "missing", "was not drawn", None, None
+                                got = CP.verify_and_open_rgb(cpath)
+                            except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
+                                reason, detail, actual_size, got = "corrupt", f"corrupt image: {exc}", None, None
                             else:
-                                try:
-                                    got = CP.verify_and_open_rgb(cpath)
-                                except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
-                                    reason, detail, actual_size, got = "corrupt", f"corrupt image: {exc}", None, None
+                                actual_size = (got.shape[1], got.shape[0])
+                                if actual_size != size:
+                                    reason = "size_mismatch"
+                                    detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
                                 else:
-                                    actual_size = (got.shape[1], got.shape[0])
-                                    if actual_size != size:
-                                        reason = "size_mismatch"
-                                        detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
-                                    else:
-                                        try:
-                                            want_arr = CP.load_rgb_image(ref_paths[state], f"reference {state}")
-                                        except SystemExit as exc:
-                                            print(str(exc), file=sys.stderr)
-                                            return 2
-                                        fault = CP.compare(saver, want_arr, got)
-                                        if fault is None:
-                                            continue
-                                        reason, detail = "pixel_limit", fault
-                        try:
-                            rdir = ensure_run_dir()
-                            jpath, ppath, mdict = write_failure_artifact(
-                                rdir, state, saver, mode, reason, detail, size,
-                                actual_size=actual_size, want=want_arr, got=got,
-                            )
-                        except OSError as exc:
-                            print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
-                            return 2
-                        failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
-            except OSError as exc:
-                print(f"check_frames: cannot lock frame directories for diagnostics: {exc}", file=sys.stderr)
-                return 2
-            if not failure_lines:
-                print((cp_res.stdout + "\n" + cp_res.stderr).strip(), file=sys.stderr)
+                                    try:
+                                        want_arr = CP.load_rgb_image(snap_frames / f"{state}.png", f"reference {state}")
+                                    except SystemExit as exc:
+                                        print(str(exc), file=sys.stderr)
+                                        return 2
+                                    fault = CP.compare(saver, want_arr, got)
+                                    if fault is None:
+                                        continue
+                                    reason, detail = "pixel_limit", fault
+                    try:
+                        rdir = ensure_run_dir()
+                        jpath, ppath, mdict = write_failure_artifact(
+                            rdir, state, saver, mode, reason, detail, size,
+                            actual_size=actual_size, want=want_arr, got=got,
+                        )
+                    except OSError as exc:
+                        print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
+                        return 2
+                    failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
+                if not failure_lines:
+                    print((cp_res.stdout + "\n" + cp_res.stderr).strip(), file=sys.stderr)
+                    return 1
+                print("\n".join(failure_lines))
                 return 1
-            print("\n".join(failure_lines))
-            return 1
 
         # --tiles mode: load references under the publication lock, run per-run negative controls, then compare candidates.
         refs = {}
