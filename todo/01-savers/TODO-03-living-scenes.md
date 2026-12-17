@@ -352,6 +352,8 @@ The approved clock under a light that moves, as on a wall through a day.
 
 ## 12. Star clouds that look like clouds
 
+> **Started:** 2026-12-17T01:55Z
+
 The operator on 2026-12-17: "make it look less like cotton and more like clouds". Cotton is what round noise gives: the same soft lump at every size, one brightness, one edge. The page is changed first, so that the picture is ported once.
 
 **Phase:** 0
@@ -361,7 +363,9 @@ The operator on 2026-12-17: "make it look less like cotton and more like clouds"
 **Job:** rest the eyes, and go away at a touch.
 **Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
 **Chrome:** none while running.
-**Threat model:** the page runs in current Chromium, Edge and Firefox with WebGL 2; other savers' frames must not change.
+**Threat model:** runs in current Chromium, Edge, and Firefox with WebGL 2 plus headless Chromium SwiftShader on Linux/WSL and Windows; concurrent runs write reference frames atomically via `design/check_preview.py --write` (unique temp files + `os.replace`) and refuse symlinks/junctions and path traversal; inputs are deterministic fixed-seed shader uniforms in `design/screensavers.html` with no external network or user input; the other five savers' 17 reference frames must stay byte-exact and unchanged.
+
+**Corrected 2026-12-17:** Tightened Threat model to cover all four parts and specified concrete verification before plan review: (1) preserve old `starfield-{3,38,140}.png` copies into `docs/design-log/` for side-by-side comparison in `docs/design-log.md` (with before/after metrics and the operator's words) and prove `design/check_preview.py --savers starfield` fails against the old frames and passes against the new frames; (2) measure baseline vs new 1920 x 1080 Starfield frame render time in the same Chromium session (`<= 1.33x` baseline); (3) add automated verification (`tests/test_starfield_clouds.py` or measurable checks) proving open sky `>= 50%` across 60 frames taken 60 s apart (`t = 0..3540`), stars brightest in each frame, bank brightest-tenth / darkest-tenth `>= 8x` with dark dust lanes in front of lit gas, rose emission + blue reflection meeting inside a bank, core opacity blocking far stars while outer veils show stars through, and all 17 non-Starfield frames untouched; (4) update `design/SPEC.md` "Starfield" and "Changing the design" in the same commit without raising `LIMITS` in `design/check_preview.py`.
 
 **Build order:**
 
