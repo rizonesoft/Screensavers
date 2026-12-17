@@ -294,21 +294,57 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
             self.assertEqual((gen1 / "a.c").read_bytes(), b"gen1-a")
             self.assertEqual((gen1 / "b.c").read_bytes(), b"gen1-b")
 
+            # Regression for recurring shader-publication-atomicity: KeyboardInterrupt RIGHT AFTER os.replace
+            # succeeds must NEVER delete the newly published generation referenced by CURRENT.json!
+            k1, k2 = base / "k1.c", base / "k2.c"
+            k1.write_bytes(b"gen-ki-a")
+            k2.write_bytes(b"gen-ki-b")
+            real_replace = os.replace
+
+            def interrupt_after_switch(src, dst):
+                real_replace(src, dst)
+                if Path(dst).name == BS.CURRENT_MANIFEST:
+                    raise KeyboardInterrupt("simulated Ctrl+C immediately after CURRENT.json replace")
+
+            BS.os.replace = interrupt_after_switch
+            try:
+                with self.assertRaises(KeyboardInterrupt):
+                    BS.publish_generation(out_dir, [("a.c", k1), ("b.c", k2)])
+            finally:
+                BS.os.replace = real_replace
+
+            gen_ki = BS.resolve_published_dir(out_dir)
+            self.assertEqual((gen_ki / "a.c").read_bytes(), b"gen-ki-a")
+            self.assertEqual((gen_ki / "b.c").read_bytes(), b"gen-ki-b")
+
+            # Reader-lifetime protection: while a consumer holds open_published_generation(out_dir),
+            # a subsequent publish must NOT delete the reader's pinned generation until the reader exits!
+            with BS.open_published_generation(out_dir) as held_gen:
+                self.assertEqual(held_gen, gen_ki)
+                gen2 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+                self.assertNotEqual(gen2, held_gen)
+                self.assertTrue(held_gen.is_dir(), "publisher deleted generation still held by active reader")
+                self.assertEqual((held_gen / "a.c").read_bytes(), b"gen-ki-a")
+            # After reader releases its lock, the next publish prunes held_gen cleanly.
+            gen3 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+            self.assertFalse(held_gen.exists(), "inactive unpinned generation was not pruned after reader exited")
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen3)
+
             # Plant an orphan .gen-dead directory (simulating a hard kill mid-staging); retry succeeds and prunes it.
             orphan = out_dir / ".gen-deadbeef0000"
             orphan.mkdir()
             (orphan / "partial.c").write_bytes(b"partial")
-            gen2 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
-            self.assertEqual(BS.resolve_published_dir(out_dir), gen2)
-            self.assertEqual((gen2 / "a.c").read_bytes(), b"gen2-a")
-            self.assertEqual((gen2 / "b.c").read_bytes(), b"gen2-b")
+            gen4 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen4)
+            self.assertEqual((gen4 / "a.c").read_bytes(), b"gen2-a")
+            self.assertEqual((gen4 / "b.c").read_bytes(), b"gen2-b")
             self.assertFalse(orphan.exists())
-            self.assertFalse(gen1.exists())
+            self.assertFalse(gen3.exists())
 
             # Subset publish under lock refuses to overwrite a larger generation.
             with self.assertRaises(SystemExit):
                 BS.publish_generation(out_dir, [("a.c", n1)], is_subset=True)
-            self.assertEqual(BS.resolve_published_dir(out_dir), gen2)
+            self.assertEqual(BS.resolve_published_dir(out_dir), gen4)
 
             # Missing pinned commit in sdk.json fails nonzero without silent fallback.
             bad_sdk = base / "sdk.json"

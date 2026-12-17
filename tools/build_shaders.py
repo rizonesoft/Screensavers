@@ -93,25 +93,35 @@ def run_tree(cmd, timeout=120, env=None):
     return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
 
 
-class _DirLock:
-    """Cross-process exclusive lock serializing generation switches in out_dir."""
+class _LockFile:
+    """Cross-process shared/exclusive lock backed by a lockfile in tempfile.gettempdir()."""
 
-    def __init__(self, target_dir):
-        key = hashlib.sha256(str(Path(target_dir).resolve()).encode("utf-8")).hexdigest()[:16]
-        self._path = Path(tempfile.gettempdir()) / f"build_shaders_{key}.lock"
+    def __init__(self, prefix, key, exclusive=True, nonblocking=False):
+        self._path = Path(tempfile.gettempdir()) / f"{prefix}_{key}.lock"
+        self._exclusive = exclusive
+        self._nonblocking = nonblocking
         self._fd = None
 
-    def __enter__(self):
+    def try_acquire(self):
         self._fd = os.open(str(self._path), os.O_CREAT | os.O_RDWR, 0o600)
-        if os.name == "nt":
-            import msvcrt
-            msvcrt.locking(self._fd, msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(self._fd, fcntl.LOCK_EX)
-        return self
+        try:
+            if os.name == "nt":
+                import msvcrt
+                mode = msvcrt.LK_NBLCK if self._nonblocking else msvcrt.LK_LOCK
+                msvcrt.locking(self._fd, mode, 1)
+            else:
+                import fcntl
+                flags = fcntl.LOCK_EX if self._exclusive else fcntl.LOCK_SH
+                if self._nonblocking:
+                    flags |= fcntl.LOCK_NB
+                fcntl.flock(self._fd, flags)
+            return True
+        except (BlockingIOError, OSError):
+            os.close(self._fd)
+            self._fd = None
+            return False
 
-    def __exit__(self, exc_type, exc, tb):
+    def release(self):
         if self._fd is not None:
             try:
                 if os.name == "nt":
@@ -124,6 +134,24 @@ class _DirLock:
                 os.close(self._fd)
                 self._fd = None
 
+    def __enter__(self):
+        if not self.try_acquire():
+            raise BlockingIOError(f"could not acquire lock {self._path}")
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.release()
+
+
+def _dir_lock(target_dir):
+    key = hashlib.sha256(str(Path(target_dir).resolve()).encode("utf-8")).hexdigest()[:16]
+    return _LockFile("build_shaders_dir", key, exclusive=True, nonblocking=False)
+
+
+def _gen_lock(gen_dir, exclusive=False, nonblocking=False):
+    key = hashlib.sha256(str(Path(gen_dir).resolve()).encode("utf-8")).hexdigest()[:16]
+    return _LockFile("build_shaders_gen", key, exclusive=exclusive, nonblocking=nonblocking)
+
 
 def _write_json_atomic(path, payload):
     path = Path(path)
@@ -135,11 +163,29 @@ def _write_json_atomic(path, payload):
     os.replace(tmp, path)
 
 
-def _prune_inactive_generations(out_dir, active_gen):
-    """Best-effort cleanup of stale .gen-* directories; never touches active_gen."""
+def _read_active_generation_name(out_dir):
+    manifest_path = Path(out_dir) / CURRENT_MANIFEST
+    if not manifest_path.is_file():
+        return None
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    gen_name = data.get("generation")
+    if isinstance(gen_name, str) and gen_name.startswith(".gen-") and "/" not in gen_name and "\\" not in gen_name:
+        return gen_name
+    return None
+
+
+def _prune_inactive_generations(out_dir):
+    """Under _dir_lock: re-read CURRENT.json and prune only inactive, unpinned .gen-* dirs (never active or reader-held)."""
+    out_dir = Path(out_dir)
+    active_gen = _read_active_generation_name(out_dir)
     for child in out_dir.iterdir():
         if child.is_dir() and child.name.startswith(".gen-") and child.name != active_gen:
-            shutil.rmtree(child, ignore_errors=True)
+            glock = _gen_lock(child, exclusive=True, nonblocking=True)
+            if glock.try_acquire():
+                try:
+                    shutil.rmtree(child, ignore_errors=True)
+                finally:
+                    glock.release()
         elif child.is_file() and child.name.startswith(f".{CURRENT_MANIFEST}.") and child.name.endswith(".tmp"):
             try:
                 child.unlink()
@@ -147,35 +193,67 @@ def _prune_inactive_generations(out_dir, active_gen):
                 pass
 
 
+class open_published_generation:
+    """Context manager holding a shared reader lock on the active immutable generation for the consumer's full lifetime."""
+
+    def __init__(self, out_dir):
+        self._out_dir = Path(out_dir)
+        self._glock = None
+        self.gen_dir = None
+
+    def __enter__(self):
+        with _dir_lock(self._out_dir):
+            manifest_path = self._out_dir / CURRENT_MANIFEST
+            if not manifest_path.is_file():
+                raise FileNotFoundError(f"no published shader generation manifest at {manifest_path}")
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            gen_name = data.get("generation")
+            files = data.get("files", {})
+            if not isinstance(gen_name, str) or not gen_name.startswith(".gen-") or "/" in gen_name or "\\" in gen_name:
+                raise ValueError(f"invalid generation name {gen_name!r} in {manifest_path}")
+            gen_dir = self._out_dir / gen_name
+            if not gen_dir.is_dir():
+                raise FileNotFoundError(f"published generation directory missing: {gen_dir}")
+            glock = _gen_lock(gen_dir, exclusive=False, nonblocking=False)
+            glock.__enter__()
+            self._glock = glock
+        try:
+            for fname, expected_sha in files.items():
+                fpath = gen_dir / fname
+                if not fpath.is_file():
+                    raise FileNotFoundError(f"published generation {gen_name} missing {fname}")
+                actual_sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
+                if actual_sha != expected_sha:
+                    raise ValueError(f"checksum mismatch in published generation {gen_name} for {fname}")
+            self.gen_dir = gen_dir
+            return gen_dir
+        except BaseException:
+            self._glock.release()
+            self._glock = None
+            raise
+
+    def __exit__(self, exc_type, exc, tb):
+        if self._glock is not None:
+            self._glock.release()
+            self._glock = None
+
+
 def resolve_published_dir(out_dir):
-    """Resolve and checksum-verify the active immutable generation directory from out_dir/CURRENT.json."""
-    out_dir = Path(out_dir)
-    manifest_path = out_dir / CURRENT_MANIFEST
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"no published shader generation manifest at {manifest_path}")
-    data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    gen_name = data.get("generation")
-    files = data.get("files", {})
-    if not isinstance(gen_name, str) or not gen_name.startswith(".gen-") or "/" in gen_name or "\\" in gen_name:
-        raise ValueError(f"invalid generation name {gen_name!r} in {manifest_path}")
-    gen_dir = out_dir / gen_name
-    if not gen_dir.is_dir():
-        raise FileNotFoundError(f"published generation directory missing: {gen_dir}")
-    for fname, expected_sha in files.items():
-        fpath = gen_dir / fname
-        if not fpath.is_file():
-            raise FileNotFoundError(f"published generation {gen_name} missing {fname}")
-        actual_sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
-        if actual_sha != expected_sha:
-            raise ValueError(f"checksum mismatch in published generation {gen_name} for {fname}")
-    return gen_dir
+    """Verify and return the active generation path; prefer open_published_generation() for concurrent readers."""
+    with open_published_generation(out_dir) as gen_dir:
+        return gen_dir
 
 
 def publish_generation(out_dir, staged_entries, is_subset=False):
-    """Publish staged .c files into a new immutable generation switched by one atomic CURRENT.json replace."""
+    """Publish staged .c files into a new immutable generation switched by one atomic CURRENT.json replace.
+
+    Never deletes a generation inside an exception handler: failed or interrupted builds leave the prior
+    CURRENT.json untouched, and inactive generations are pruned only on a subsequent locked publish.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    with _DirLock(out_dir):
+    with _dir_lock(out_dir):
+        _prune_inactive_generations(out_dir)
         manifest_path = out_dir / CURRENT_MANIFEST
         if is_subset and manifest_path.is_file():
             prev = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -192,25 +270,17 @@ def publish_generation(out_dir, staged_entries, is_subset=False):
         gen_dir = out_dir / gen_name
         gen_dir.mkdir(parents=True, exist_ok=False)
         file_hashes = {}
-        switched = False
-        try:
-            for dest_name, staged_path in staged_entries:
-                raw = Path(staged_path).read_bytes()
-                file_hashes[dest_name] = hashlib.sha256(raw).hexdigest()
-                target_in_gen = gen_dir / dest_name
-                with open(target_in_gen, "wb") as fh:
-                    fh.write(raw)
-                    fh.flush()
-                    os.fsync(fh.fileno())
-            # Single atomic generation switch: prior generation stays intact until this os.replace succeeds.
-            _write_json_atomic(manifest_path, {"generation": gen_name, "files": file_hashes})
-            switched = True
-        except BaseException:
-            # Only remove the unpublished gen_dir if CURRENT.json has NOT been switched to it.
-            if not switched:
-                shutil.rmtree(gen_dir, ignore_errors=True)
-            raise
-        _prune_inactive_generations(out_dir, gen_name)
+        for dest_name, staged_path in staged_entries:
+            raw = Path(staged_path).read_bytes()
+            file_hashes[dest_name] = hashlib.sha256(raw).hexdigest()
+            target_in_gen = gen_dir / dest_name
+            with open(target_in_gen, "wb") as fh:
+                fh.write(raw)
+                fh.flush()
+                os.fsync(fh.fileno())
+        # Single atomic generation switch: no exception handler ever deletes gen_dir.
+        _write_json_atomic(manifest_path, {"generation": gen_name, "files": file_hashes})
+        _prune_inactive_generations(out_dir)
         return gen_dir
 
 
