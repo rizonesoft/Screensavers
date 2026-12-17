@@ -251,6 +251,10 @@ def main():
         out_dir = check_safe_dir(args.out, "--out", must_exist=False)
         if same_directory(out_dir, FRAMES):
             raise SystemExit(f"check_preview: --out must not target approved reference directory ({FRAMES}); use --write")
+        design_log_dir = (HERE.parent / "docs" / "design-log").resolve()
+        out_resolved = out_dir.resolve(strict=False)
+        if out_resolved == design_log_dir or design_log_dir in out_resolved.parents:
+            raise SystemExit(f"check_preview: --out must not target archived design-log directory ({out_dir})")
         out_dir.mkdir(parents=True, exist_ok=True)
         for state, frame in draw(size, wanted).items():
             dest = check_safe_child_file(out_dir, f"{state}.png", f"--out {state}")

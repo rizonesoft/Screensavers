@@ -18,7 +18,7 @@ This is the contract between the design and the programs. `screensavers.html` dr
 The operator's own words are requirements, and a change that brings back what they refused is a defect:
 
 - Starfield: "The clouds are too much and overwhelming." Stars lead; clouds stay thin, dim, far and near the edges.
-- Starfield: "make it look less like cotton and more like clouds". Still to be done: `todo/01-savers/TODO-03-living-scenes.md` §12.
+- Starfield: "make it look less like cotton and more like clouds". Done 2026-12-17 in `todo/01-savers/TODO-03-living-scenes.md` §12 (downstream sections using the new clouds: `D01 T01 §13`, `D01 T01 §14`, `D01 T02 §1`, `D01 T02 §7`; none were stamped, so none reopened).
 - Aurora: "can the mountains be realistic 3D mountains?" Still to be done: the same file, §13 and §16.
 - Drift: "needs more variety and the schools need to behave like real schools of fish". Still to be done: the same file, §14 and §15.
 - Drift: "The size of the fish is not the problem." Keep the lengths and distances below.
@@ -145,7 +145,7 @@ States: each saver at 3, 38 and 140 seconds, Glyphfall in `#3DDC84`, and Clock i
 - At 1920 x 1080 and 3840 x 2160, draw the reference with `--size` and `--out`, compare with `--frames`, and use the same limits; they were checked at 1920 x 1080 with one state of each saver. Those frames are not committed.
 - The CPU painters of Silk, Glyphfall and Clock are held to `LIMITS`. Those of Aurora, Drift and Starfield are not. Their sections state the measure: the same state, the same composition, and the same average light in each of 16 x 9 tiles within 12 steps of 255.
 
-Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told.
+Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told. Starfield's 2026-12-17 §12 cloud revision kept `LIMITS` unchanged (not raised); hardware-vs-software re-measurement on a GPU host is verified when `D01 T02 §7` runs on a GPU host.
 
 | Saver | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
 | --- | --- | --- | --- | --- |
