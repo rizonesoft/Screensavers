@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_COMMIT = "77f77e1"
+SECTION_COMMIT = "3617504"
 OLD_DIR = ROOT / "docs" / "design-log" / "aurora-old"
 FRAMES_DIR = ROOT / "design" / "frames"
 HTML_PATH = ROOT / "design" / "screensavers.html"
@@ -37,7 +38,11 @@ class AuroraStaticContractTests(unittest.TestCase):
         leftover_temps = list(FRAMES_DIR.glob(".*.tmp.png"))
         self.assertEqual(leftover_temps, [], f"unexpected temp files in design/frames: {leftover_temps}")
 
-        expected_states = sorted(CP.STATES.keys())
+        s13_files = subprocess.check_output(
+            ["git", "ls-tree", "--name-only", SECTION_COMMIT, "design/frames/"],
+            cwd=str(ROOT), text=True, timeout=30,
+        ).splitlines()
+        expected_states = sorted(Path(p).stem for p in s13_files if p.endswith(".png"))
         self.assertEqual(len(expected_states), 20)
         non_aurora = 0
         for state in expected_states:
@@ -54,7 +59,11 @@ class AuroraStaticContractTests(unittest.TestCase):
                 self.assertNotEqual(png.read_bytes(), baseline, f"{png.name} did not change from baseline")
             else:
                 non_aurora += 1
-                self.assertEqual(png.read_bytes(), baseline, f"non-aurora frame {png.name} was modified")
+                at_s13 = subprocess.check_output(
+                    ["git", "show", f"{SECTION_COMMIT}:design/frames/{png.name}"],
+                    cwd=str(ROOT), timeout=30,
+                )
+                self.assertEqual(at_s13, baseline, f"non-aurora frame {png.name} was modified during §13")
         self.assertEqual(non_aurora, 17)
 
     def test_every_old_aurora_state_and_all_six_mixed_sets_fail(self):

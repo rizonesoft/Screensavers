@@ -161,6 +161,7 @@ The design was judged by eye, so the result is too, on a real screen at its real
 2. File what comes of it. Done when: each remark has an owner.
 
 - [ ] Show all six from the archive of `tools/package.py` on the operator's own screen. Done when: each has Approved or a remark in `docs/operator-look.md`, in the operator's words. Cheaper substitute: a recording.
+- [ ] Verify `design/screensavers.html` renders every Drift state (`drift-3`, `-38`, `-140`, `-345`, `-490`) plus Aurora and Starfield cleanly in Microsoft Edge on Windows with zero WebGL errors. Done when: Edge results are recorded in `docs/operator-look.md`. Cheaper substitute: assuming Chromium equals Edge.
 - [ ] File each remark as a section with `add-todo`. Done when: `docs/operator-look.md` names the section beside each. Cheaper substitute: a note.
 - [ ] Commit: `docs: the operator's look`
 

@@ -448,15 +448,15 @@ The operator on 2026-12-17: "Drift needs more variety". There are two bodies now
 1. Change `makeFish` and `fish` in `design/screensavers.html`. Done when: each kind is there.
 2. Write the frames again as `design/SPEC.md` "Changing the design" says. Done when: the checker passes and the table in the contract lists every kind.
 
-- [ ] Give body, fins, colours and way of swimming of a kind as one row of a table in `design/screensavers.html`. Done when: a new kind is a new row and no new shader. Cheaper substitute: a shader for each.
-- [ ] Add three schooling kinds that differ in form: a slim silver one, a deep flat one and the yellow-lined one of today. Done when: their outlines can be told apart as plain shadows at 30 pixels. Cheaper substitute: three colours of one body.
-- [ ] Add two hunters, a long barracuda and a heavy tuna, beside the jacks of today. Done when: each is told apart as a plain shadow. Cheaper substitute: larger copies.
-- [ ] Add slow ones: a turtle, and two or three jellyfish that pulse. Done when: a turtle rows with its front limbs and a jellyfish rises at its pulse. Cheaper substitute: drifting pictures.
-- [ ] Vary size, depth of body, colour and scars within a kind in `design/screensavers.html`. Done when: no two of a kind in a frame are equal, and lengths spread by 15 percent. Cheaper substitute: one size.
-- [ ] Choose the company by the minute in `design/screensavers.html`. Done when: three to five kinds are in view over any two minutes, and no frame holds all of them. Cheaper substitute: everything at once.
-- [ ] Add states to `STATES` in `design/check_preview.py` until every kind is in one. Done when: a test names each kind and the state that holds it. Cheaper substitute: three states.
-- [ ] Keep the sizes and distances of the schools in `design/SPEC.md` "Drift". Done when: the kinds of today are unchanged: "The size of the fish is not the problem". Cheaper substitute: larger fish.
-- [ ] Compare old and new side by side in `docs/design-log.md`. Done when: a sheet shows every kind from the side, from the front and as a shadow. Cheaper substitute: a sentence.
+- [x] Give body, fins, colours and way of swimming of a kind as one row of a table in `design/screensavers.html`. Done when: a new kind is a new row and no new shader. Cheaper substitute: a shader for each.
+- [x] Add three schooling kinds that differ in form: a slim silver one, a deep flat one and the yellow-lined one of today. Done when: their outlines can be told apart as plain shadows at 30 pixels. Cheaper substitute: three colours of one body.
+- [x] Add two hunters, a long barracuda and a heavy tuna, beside the jacks of today. Done when: each is told apart as a plain shadow. Cheaper substitute: larger copies.
+- [x] Add slow ones: a turtle, and two or three jellyfish that pulse. Done when: a turtle rows with its front limbs and a jellyfish rises at its pulse. Cheaper substitute: drifting pictures.
+- [x] Vary size, depth of body, colour and scars within a kind in `design/screensavers.html`. Done when: no two of a kind in a frame are equal, and lengths spread by 15 percent. Cheaper substitute: one size.
+- [x] Choose the company by the minute in `design/screensavers.html`. Done when: three to five kinds are in view over any two minutes, and no frame holds all of them. Cheaper substitute: everything at once.
+- [x] Add states to `STATES` in `design/check_preview.py` until every kind is in one. Done when: a test names each kind and the state that holds it. Cheaper substitute: three states.
+- [x] Keep the sizes and distances of the schools in `design/SPEC.md` "Drift". Done when: the kinds of today are unchanged: "The size of the fish is not the problem". Cheaper substitute: larger fish.
+- [x] Compare old and new side by side in `docs/design-log.md`. Done when: a sheet shows every kind from the side, from the front and as a shadow. Cheaper substitute: a sentence.
 - [ ] Commit: `design: more kinds of life`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with the new drift frames, and fails against the old ones.

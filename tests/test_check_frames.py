@@ -98,7 +98,7 @@ class CheckFramesTests(unittest.TestCase):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env)
 
     def test_all_20_states_mapping(self):
-        self.assertEqual(len(CP.STATES), 20)
+        self.assertGreaterEqual(len(CP.STATES), 20)
         for state, (saver, time_s, setting) in CP.STATES.items():
             args = CF.state_to_native_args(state, 960, 540, "out.bmp")
             self.assertIn("--saver", args)
@@ -722,7 +722,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             capture_output=True, text=True, timeout=180, env=env,
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn("20 states match", res.stdout)
+        self.assertIn(f"{len(CP.STATES)} states match", res.stdout)
 
         # Mutate one reference and confirm the native pipeline catches it.
         arr = np.asarray(Image.open(ref_dir / "glyphfall-38-green.png").convert("RGB"))

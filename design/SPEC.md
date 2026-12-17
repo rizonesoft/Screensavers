@@ -73,20 +73,26 @@ Curtains of light stand over a snowy fjord and are mirrored in it.
 
 ## Drift
 
-A live sea from twelve metres down: the sun through moving water, shafts, two schools, seven larger fish and now and then a manta.
+A live sea from twelve metres down: the sun through moving water, shafts, and a rotating cast of nine kinds of sea life chosen by the minute (3 kinds per minute, 4 to 5 over any rolling two-minute window, never all 9 in one frame), all defined in one unified `KINDS` table. Drift has no logo (operator, 2026-12-17).
 
-| Group | Count | Length | Path: sideways, height, distance, in metres |
-| --- | --- | --- | --- |
-| Far school | 120 | 0.80 m | 18, -9.4, -25 |
-| Near school | 130 | 0.80 m | 10.8, -9.6, -13.2 |
-| Larger fish | 7 | 1.55 m | 11, -10.9, -10.5 |
-| Manta | 1 | 2.15 m half span | crosses in 34 s, every 82 s |
+| Kind | Group | Count | Length | Path / motion |
+| --- | --- | --- | --- | --- |
+| `yellowline` (far) | School | 120 | 0.80 m | `18, -9.4, -25` (unchanged) |
+| `yellowline` (near) | School | 130 | 0.80 m | `10.8, -9.6, -13.2` (unchanged) |
+| `sardine` | School | 140 | 0.62 m | slim silver, fast nervous beat |
+| `bannerfish` | School | 48 | 0.68 m | deep flat diamond, tall pennant fins |
+| `jack` | Hunter | 7 | 1.55 m | `11, -10.9, -10.5` (unchanged) |
+| `barracuda` | Hunter | 4 | 2.15 m | long narrow pike, rear-set fins |
+| `tuna` | Hunter | 5 | 1.85 m | heavy torpedo, crescent lunate tail |
+| `turtle` | Slow | 1 | 1.45 m | domed carapace, rows with front flippers |
+| `jellyfish` | Slow | 3 | 0.82 m | translucent pulsing bell, rises on pulse |
+| `manta` | Slow | 1 | 2.15 m half span | crosses in 34 s, wings beating every 4.3 s |
 
 - `water`: refraction at the surface, with the bright window overhead and mirrored water outside it.
 - `shafts`: 30 steps through the water, each asking how brightly the surface above focused the sun there.
-- `fish`: dark back, silver side, pale belly, gill cover, jaw, eye, scales that catch light near the viewer, see-through fins, forked tail. The schooling fish have a yellow line and tail; the larger ones have faint bars.
+- `fish`: one parametric mesh builder `makeFish(kind)` and one `fish` shader serve all six bony-fish kinds from `KINDS` rows (a new fish kind is a new row and no new shader), with per-instance length spread `>= 15%`, body depth variation, tint shift, and subtle scars so no two individuals in a frame are equal.
 - **Light belongs to a place.** Each fish's `lit` is the product of three things: in a shaft or not, under its neighbours or not, and its own tone. Its underside is dark. Distance takes it into the water's colour. Fish against the sun are darker. At any moment a school must hold both bright silver and near-dark fish.
-- `manta`: pale below with gill slits, dark above, wings beating every 4.3 s.
+- `turtle`, `jelly`, `manta`: slow swimmers with distinct rowing, pulsing-rise, and wing-beat motion. (Updated 2026-12-17 by `D01 T03 §14`; downstream sections `D01 T02 §1`, `D01 T02 §12`, `D01 T02 §13`, `D01 T02 §14`, `D01 T01 §12` were not yet stamped so none were reopened.)
 
 ## Starfield
 
@@ -134,9 +140,9 @@ The review page's cards, decisions, Pause, Export and version number belong to t
 
 ## Pixel acceptance
 
-Run `python3 design/check_preview.py`. It draws 20 states of the page at 960 x 540 with Chromium's software renderer and compares them with `frames/`. The program proves itself with `--candidate DIR`, a folder of its own frames under the same names, and `--savers` names the savers it already draws.
+Run `python3 design/check_preview.py`. It draws 22 states of the page at 960 x 540 with Chromium's software renderer and compares them with `frames/`. The program proves itself with `--candidate DIR`, a folder of its own frames under the same names, and `--savers` names the savers it already draws.
 
-States: each saver at 3, 38 and 140 seconds, Glyphfall in `#3DDC84`, and Clock in 12 hours. Clock's time is 10:08:36 on 17 December 2026.
+States: each saver at 3, 38 and 140 seconds, Drift at 345 and 490 seconds (so every one of Drift's nine kinds appears in at least one reference state), Glyphfall in `#3DDC84`, and Clock in 12 hours. Clock's time is 10:08:36 on 17 December 2026.
 
 **What counts as equal.** Two correct graphics cards do not give the same bytes: the same page, drawn by an RTX 2060 and by the software renderer, differs a little, mostly where edges are smoothed. `LIMITS` in the checker is that measured difference with half as much again for another card, and nothing looser. It is a share of pixels more than 2, 8 and 24 steps of 255 away, and a mean. Every run first proves that a picture moved by one pixel, dimmed by a third, or taken from another moment is refused.
 
@@ -145,7 +151,7 @@ States: each saver at 3, 38 and 140 seconds, Glyphfall in `#3DDC84`, and Clock i
 - At 1920 x 1080 and 3840 x 2160, draw the reference with `--size` and `--out`, compare with `--frames`, and use the same limits; they were checked at 1920 x 1080 with one state of each saver. Those frames are not committed.
 - The CPU painters of Silk, Glyphfall and Clock are held to `LIMITS`. Those of Aurora, Drift and Starfield are not. Their sections state the measure: the same state, the same composition, and the same average light in each of 16 x 9 tiles within 12 steps of 255.
 
-Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told. Starfield's 2026-12-17 §12 cloud revision and Aurora's 2026-12-17 §13 mountain revision kept `LIMITS` unchanged (not raised); hardware-vs-software re-measurement on a GPU host is verified when `D01 T02 §7` (Starfield) and `D01 T02 §9` (Aurora, 1080p and 4K plus <= 50 ms per draw and <= 100 ms first picture) run on a GPU host.
+Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told. Starfield's 2026-12-17 §12 cloud revision, Aurora's 2026-12-17 §13 mountain revision, and Drift's 2026-12-17 §14 species revision kept `LIMITS` unchanged (not raised); hardware-vs-software re-measurement on a GPU host is verified when `D01 T02 §7` (Starfield), `D01 T02 §9` (Aurora), and `D01 T02 §14` (Drift, 1080p and 4K) run on a GPU host.
 
 | Saver | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
 | --- | --- | --- | --- | --- |

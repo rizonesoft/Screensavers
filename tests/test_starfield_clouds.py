@@ -105,8 +105,12 @@ class StarfieldStaticContractTests(unittest.TestCase):
         leftover_temps = list(FRAMES_DIR.glob(".*.tmp.png"))
         self.assertEqual(leftover_temps, [], f"unexpected temp files in design/frames: {leftover_temps}")
 
-        # Verify all 20 required states explicitly (never trusting surviving files alone).
-        expected_states = sorted(CP.STATES.keys())
+        # Verify all 20 required §12 states explicitly at the §12 revision boundary (compatible with later §14 STATES expansion).
+        s12_files = subprocess.check_output(
+            ["git", "ls-tree", "--name-only", SECTION_COMMIT, "design/frames/"],
+            cwd=str(ROOT), text=True, timeout=30,
+        ).splitlines()
+        expected_states = sorted(Path(p).stem for p in s12_files if p.endswith(".png"))
         self.assertEqual(len(expected_states), 20)
         non_sf_count = 0
         for state in expected_states:

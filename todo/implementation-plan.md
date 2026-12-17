@@ -102,12 +102,12 @@ Sections: 4 | Checklist items: 23
 
 ### Phase 99: Manual, operator only
 
-Sections: 1 | Checklist items: 3
+Sections: 1 | Checklist items: 4
 
 | Status | Reference  | Deliverable         | Needs    | Items |
 | ------ | ---------- | ------------------- | -------- | ----- |
-| [ ]    | D01 T04 §5 | The operator's look | operator | 3     |
+| [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
 Progress: 2/53 verified sections, 2 ready to run now.
 
-Checklist: 24/332 items completed (includes Commit items).
+Checklist: 33/333 items completed (includes Commit items).

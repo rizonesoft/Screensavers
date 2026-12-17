@@ -191,7 +191,7 @@ function full(){gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)}
 const pools=new Map()
 // A driver reset drops every GPU object: forget them and the next frame builds them again.
 glc.addEventListener('webglcontextlost',e=>e.preventDefault())
-glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=sea=fishMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
+glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=sea=fishMesh=fishMeshes=turtleMesh=jellyMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
 function pool(w,h){
  const key=w+'x'+h;let q=pools.get(key)
  if(q){pools.delete(key);pools.set(key,q);return q}
@@ -427,11 +427,75 @@ function seaMap(t){
  H*=focal;float det=(1.-H.x)*(1.-H.y)-H.z*H.z;o=vec4(g,min(6.,1./(abs(det)+.13)),h);}`),{k:A,focal:spectrum.focus});full()
  gl.bindTexture(gl.TEXTURE_2D,sea.tex);gl.generateMipmap(gl.TEXTURE_2D)
 }
-function makeFish(){
- const P=[],N=[],K=[],S=[0,.02,.06,.13,.22,.33,.45,.57,.68,.77,.84,.88],Y=[.004,.026,.054,.085,.108,.118,.112,.092,.064,.038,.023,.021]
+let fishMeshes=null,turtleMesh=null,jellyMesh=null
+// Pure per-kind deterministic instance seeds (never mutates global rand(), isolating Drift from all other savers).
+function kindSeeds(n,seed){
+ let s=seed>>>0;const r=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
+ const out=new Float32Array(n*8);for(let i=0;i<out.length;i++)out[i]=r();return out
+}
+// Unified Drift species table: every kind (schooling fish, hunters, and slow swimmers) is one row; adding a fish kind needs no new shader.
+const KINDS=[
+ // 0: yellowline (approved schooling kind, unchanged 0.80 m size & far/near school lanes)
+ {id:'yellowline',mode:'fish',group:'school',seed:4101,
+  Y:[.004,.026,.054,.085,.108,.118,.112,.092,.064,.038,.023,.021],
+  wScale:.50,dorsal:[.30,.50,.088],anal:[.53,.28,.080],pec:[.236,.185,.023],tail:[.115,.150,1.5],
+  schools:[
+   {n:120,lane:[18,-9.4,-25,5],span:[.075,1.3,0,4.2],form:[.80,7,.92,1],crowd:[8,3.0,1.8,1.6]},
+   {n:130,lane:[10.8,-9.6,-13.2,3.4],span:[.107,1.25,0,.35],form:[.80,7.5,.92,1],crowd:[7.5,2.3,1.35,2.2]}],
+  back:[.026,.080,.128],accent:[.92,.68,.12],look:[.92,0,0,0]},
+ // 1: jack (approved hunter, unchanged 1.55 m size & lane)
+ {id:'jack',mode:'fish',group:'hunter',seed:4102,
+  Y:[.005,.030,.060,.092,.116,.126,.118,.096,.068,.040,.024,.022],
+  wScale:.52,dorsal:[.32,.46,.082],anal:[.54,.27,.074],pec:[.240,.210,.024],tail:[.130,.165,1.6],
+  schools:[{n:7,lane:[11,-10.9,-10.5,2.4],span:[-.071,.8,0,2.5],form:[1.55,3.9,1.32,.8],crowd:[8,1.5,.95,1.7]}],
+  back:[.045,.070,.080],accent:[.50,.55,.50],look:[0,.55,.8,0]},
+ // 2: manta (approved slow swimmer, 2.15 m half span)
+ {id:'manta',mode:'manta',group:'slow',seed:4103,size:2.15},
+ // 3: sardine (slim silver schooling kind: needle-slender body, sharp narrow fork, fast nervous beat)
+ {id:'sardine',mode:'fish',group:'school',seed:4104,
+  Y:[.003,.016,.032,.048,.058,.062,.058,.048,.035,.022,.014,.012],
+  wScale:.42,dorsal:[.40,.22,.045],anal:[.64,.16,.036],pec:[.22,.14,.016],tail:[.095,.115,1.7],
+  schools:[{n:140,lane:[11.5,-8.8,-13.5,3.2],span:[.125,1.1,0,1.4],form:[.62,10.5,.95,1.15],crowd:[6.5,2.2,1.25,2.0]}],
+  back:[.055,.125,.195],accent:[.78,.88,.94],look:[.15,0,0,0]},
+ // 4: jellyfish (2-3 translucent pulsing bells rising at each contraction)
+ {id:'jellyfish',mode:'jelly',group:'slow',seed:4105,count:3,size:.82},
+ // 5: barracuda (long razor-slim pike hunter: pointed snout, far-back dorsal & anal fins)
+ {id:'barracuda',mode:'fish',group:'hunter',seed:4106,
+  Y:[.002,.014,.028,.040,.048,.052,.050,.044,.034,.024,.016,.014],
+  wScale:.44,dorsal:[.62,.16,.052],anal:[.64,.15,.048],pec:[.24,.13,.015],tail:[.110,.110,1.6],
+  schools:[{n:4,lane:[9.5,-9.4,-11.0,2.2],span:[-.062,.6,0,1.1],form:[2.15,3.2,.95,.70],crowd:[6.0,1.6,.85,1.6]}],
+  back:[.065,.095,.115],accent:[.64,.72,.76],look:[0,.75,.35,0]},
+ // 6: bannerfish (deep flat disc/diamond schooling fish: tall laterally compressed body & bright swept pennant dorsal/anal fins)
+ {id:'bannerfish',mode:'fish',group:'school',seed:4107,
+  Y:[.005,.048,.112,.178,.228,.238,.210,.160,.104,.058,.030,.024],
+  wScale:.24,dorsal:[.20,.62,.275],anal:[.40,.40,.205],pec:[.24,.16,.024],tail:[.075,.125,1.1],
+  schools:[{n:44,lane:[9.6,-9.8,-12.0,2.8],span:[.068,1.0,0,2.8],form:[.68,4.6,1.12,.90],crowd:[8.8,3.1,1.90,2.5]}],
+  back:[.022,.028,.042],accent:[.94,.90,.72],look:[0,.95,.25,1]},
+ // 7: turtle (slow sea turtle with domed plated carapace, rim, neck, beak, and broad shoulder-joined rowing front flippers)
+ {id:'turtle',mode:'turtle',group:'slow',seed:4108,size:1.55},
+ // 8: tuna (heavy torpedo hunter: thick bulbous front chest, ultra-thin tail stem, tall crescent lunate tail, long sickle pectorals)
+ {id:'tuna',mode:'fish',group:'hunter',seed:4109,
+  Y:[.004,.048,.108,.168,.196,.182,.138,.082,.038,.016,.011,.010],
+  wScale:.78,dorsal:[.28,.46,.085],anal:[.58,.22,.068],pec:[.22,.33,.022],tail:[.230,.295,2.7],
+  schools:[{n:5,lane:[10.5,-9.8,-11.8,2.6],span:[-.084,.9,0,3.6],form:[1.85,5.2,1.02,.65],crowd:[8.2,2.2,1.15,2.2]}],
+  back:[.018,.048,.118],accent:[.70,.80,.88],look:[.18,.15,.45,0]},
+]
+// Smooth sliding 3-kind window over the 9-kind ring: each kind enters/exits off-screen over its 180 s window (zero mid-screen popping!).
+function chooseCompany(t){
+ const m=((Math.floor(t/60)%KINDS.length)+KINDS.length)%KINDS.length
+ const inMin=((t%60)+60)%60
+ // Each kind sits in the window for 3 consecutive minutes (180 s): slot 2 = entering (0..60s), slot 1 = mid (60..120s), slot 0 = exiting (120..180s).
+ return [
+  {kind:KINDS[m],age:120+inMin},
+  {kind:KINDS[(m+1)%KINDS.length],age:60+inMin},
+  {kind:KINDS[(m+2)%KINDS.length],age:inMin},
+ ]
+}
+function makeFish(kind){
+ const P=[],N=[],K=[],S=[0,.02,.06,.13,.22,.33,.45,.57,.68,.77,.84,.88],Y=kind.Y,ws=kind.wScale
  const at=(s)=>{let i=0;while(i<S.length-2&&s>S[i+1])i++;let f=(s-S[i])/(S[i+1]-S[i]),a=Y[max(0,i-1)],b=Y[i],c=Y[i+1],d=Y[min(Y.length-1,i+2)]
   return max(.003,b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a))))}
- const pt=(s,a)=>{const r=at(s);return [s,r*cos(a)*(cos(a)<0?1.06:.96)+.006,r*.5*sin(a)]}
+ const pt=(s,a)=>{const r=at(s);return [s,r*cos(a)*(cos(a)<0?1.06:.96)+.006,r*ws*sin(a)]}
  const put=(p,n,k)=>{P.push(...p);N.push(...n);K.push(k)}
  const nrm=(s,a)=>{const e=.004,p=pt(min(.88,s+e),a),q=pt(max(0,s-e),a),u=p.map((v,i)=>v-q[i]),g1=pt(s,a+.05),g2=pt(s,a-.05),v=g1.map((x,i)=>x-g2[i])
   let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1,sg=n[1]*cos(a)+n[2]*sin(a)<0?-1:1;return n.map(x=>x/l*sg)}
@@ -439,16 +503,70 @@ function makeFish(){
  for(let i=0;i<R;i++)for(let j=0;j<C;j++){const s=[.88*pow(i/R,1.25),.88*pow((i+1)/R,1.25)],a=[j/C*TAU,(j+1)/C*TAU]
   for(const [x,y] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]])put(pt(s[x],a[y]),nrm(s[x],a[y]),0)}
  const sheet=(f,nu,nv,k=1)=>{for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]])put(f((i+x)/nu,(j+y)/nv),[(i+x)/nu,(j+y)/nv,0],k)}
- // Tail: a swept fork. Back and belly fins: a tall leading lobe running down into a low trailing edge.
- sheet((u,v)=>{v=2*v-1;const a=abs(v);return [.868+u*(.040+.115*pow(a,1.5)),v*(.020+.150*pow(u,.82))+.004,0]},9,20,2)
+ const [tf,th,tp]=kind.tail,[ds0,dsl,dsh]=kind.dorsal,[as0,asl,ash]=kind.anal,[ps0,psl,psw]=kind.pec
+ sheet((u,v)=>{v=2*v-1;const a=abs(v);return [.868+u*(.036+tf*pow(a,tp)),v*(.018+th*pow(u,.82))+.004,0]},9,20,2)
  const lobe=(u)=>pow(min(1,u/.16),.7)*(.26+.74*exp(-pow(max(0,u-.16)/.24,1.3)))*(1-pow(u,9))
- sheet((u,v)=>{const s=.30+.50*u;return [s+v*(.055*(1-u)+.012),at(s)*.94+.004+v*.088*lobe(u),0]},26,4,3)
- sheet((u,v)=>{const s=.53+.28*u;return [s+v*(.050*(1-u)+.012),-at(s)*1.02+.006-v*.080*lobe(u),0]},20,4,3)
+ sheet((u,v)=>{const s=ds0+dsl*u;return [s+v*(.055*(1-u)+.012),at(s)*.94+.004+v*dsh*lobe(u),0]},26,4,3)
+ sheet((u,v)=>{const s=as0+asl*u;return [s+v*(.050*(1-u)+.012),-at(s)*1.02+.006-v*ash*lobe(u),0]},20,4,3)
  for(const d of [-1,1]){
-  sheet((u,v)=>{const c=.023*sin(PI*pow(u,.62))*(1-.35*u)+.005*(1-u);return [.236+.185*u,-.022-.060*u*u-.010*u+(v-.5)*2*c,d*(.0585+.055*u-.030*u*u)]},10,4,4)
-  sheet((u,v)=>{const c=.018*sin(PI*pow(u,.6))+.003;return [.300+.085*u,-at(.30)*1.0-.030*u+(v-.5)*2*c,d*(.012+.016*u)]},7,3,4)
+  const bw=at(ps0)*ws
+  sheet((u,v)=>{const c=psw*sin(PI*pow(u,.62))*(1-.35*u)+.005*(1-u);return [ps0+psl*u,-.022-.060*u*u-.010*u+(v-.5)*2*c,d*(bw+.055*u-.030*u*u)]},10,4,4)
+  sheet((u,v)=>{const c=.018*sin(PI*pow(u,.6))+.003;return [ps0+.065+.085*u,-at(ps0+.065)*1.0-.030*u+(v-.5)*2*c,d*(.012+.016*u)]},7,3,4)
  }
- return mesh([[P,3],[N,3],[K,1]],seeds(420))
+ return mesh([[P,3],[N,3],[K,1]],kind.id==='yellowline'?seeds(420):kindSeeds(220,kind.seed))
+}
+function makeTurtle(){
+ // Detailed sea turtle: k=0 domed plated carapace + rim, k=1 neck + sculpted head + beak, k=2/-2 shoulder-joined broad rowing front flippers, k=3/-3 paddle hind flippers.
+ const P=[],N=[],K=[]
+ const put=(p,n,k)=>{P.push(...p);N.push(...n);K.push(k)}
+ const addEll=(cx,cy,cz,rx,ry,rz,nu,nv,k,dome=1,rim=0)=>{
+  const pt=(u,v)=>{const th=u*PI,ph=v*TAU,st=sin(th),ct=cos(th),sp=sin(ph),cp=cos(ph)
+   const flare=rim*pow(st,4.),y=ct*(ct>0?ry*dome:ry*.32)
+   return [cx+(rx+flare*.06)*st*cp,cy+y,cz+(rz+flare*.07)*st*sp]}
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+   const q=[[i/nu,j/nv],[(i+1)/nu,j/nv],[i/nu,(j+1)/nv],[i/nu,(j+1)/nv],[(i+1)/nu,j/nv],[(i+1)/nu,(j+1)/nv]]
+   for(const [u,v] of q){const p=pt(u,v);const n=[p[0]-cx,p[1]-cy,p[2]-cz];const l=Math.hypot(...n)||1;put(p,n.map(x=>x/l),k)}
+  }
+ }
+ addEll(0,0,0,.46,.17,.36,16,24,0,1.2,1) // domed carapace with marginal shell rim
+ addEll(.45,-.01,0,.11,.055,.065,8,10,1,1,0) // neck joining shell to head
+ addEll(.59,.01,0,.13,.085,.085,10,14,1,1,0) // head + beak
+ // Broad shoulder-joined front hydrofoil flippers (sweep cleanly outward & slightly backward from shoulder at x=0.22, z=+-0.26).
+ const addFlip=(x0,z0,zSign,len,wid,k,backSweep)=>{
+  const nu=14,nv=6
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+   for(const [di,dj] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
+    const u=(i+di)/nu,v=(j+dj)/nv,chord=wid*sin(PI*pow(u,.52))*(1-.28*u)+.028*(1-u)
+    const x=x0-backSweep*u*u+(v-.5)*2*chord,y=-.04-.03*u+.012*sin(v*PI),z=zSign*(z0+len*u)
+    put([x,y,z],[0,1,0],k)
+   }
+  }
+ }
+ addFlip(.24,.22,1,.58,.15,2,.32);addFlip(.24,.22,-1,.58,.15,-2,.32)
+ addFlip(-.38,.14,1,.26,.09,3,.18);addFlip(-.38,.14,-1,.26,.09,-3,.18)
+ return mesh([[P,3],[N,3],[K,1]])
+}
+function makeJelly(){
+ // Smooth translucent pulsing jellyfish: k=0 domed bell (20x32), k=1 oral arms & continuous tentacles.
+ const P=[],N=[],K=[]
+ const put=(p,n,k)=>{P.push(...p);N.push(...n);K.push(k)}
+ const nu=20,nv=32
+ for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+  for(const [di,dj] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
+   const u=(i+di)/nu,v=(j+dj)/nv,ph=v*TAU,r=.42*sin(u*PI*.62),y=.34*cos(u*PI*.62)-.05
+   put([r*cos(ph),y,r*sin(ph)],[sin(u*PI*.62)*cos(ph),cos(u*PI*.62),sin(u*PI*.62)*sin(ph)],0)
+  }
+ }
+ for(let a=0;a<8;a++){
+  const ang=a/8*TAU,rad=a%2?.11:.26,len=a%2?1.25:1.50,w=a%2?.048:.026
+  for(let i=0;i<18;i++){
+   for(const [di,dj] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
+    const u=(i+di)/18,v=(dj-.5)*2,x=rad*cos(ang)+v*w*(1-.42*u)*(-sin(ang)),z=rad*sin(ang)+v*w*(1-.42*u)*cos(ang)
+    put([x,-.06-len*u,z],[cos(ang),0,sin(ang)],1+u)
+   }
+  }
+ }
+ return mesh([[P,3],[N,3],[K,1]])
 }
 function makeRay(){
  const P=[],cell=(i,j,nu,nv,k)=>{for(const [x,y] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]])P.push(2*(i+x)/nu-1,(j+y)/nv,k)}
@@ -504,18 +622,20 @@ function drift(t){
  vec3 fog(vec3 c,vec3 p){vec3 v=p-eye;float x=length(v);vec3 d=v/x;return mix(ambient(d),c,exp(-x*ABS*1.15))+texture(shafts,gl_FragCoord.xy/res).rgb*(1.-exp(-x*.06));}
  vec3 sunlight(vec3 p){return vec3(.62,.95,1.)*exp(p.y/sun.y*ABS)*(.25+.85*focus(p,.8));}`
  const VIEW=`uniform vec3 camF,camR,camU;uniform vec2 lens;vec4 view(vec3 p){p-=eye;float z=dot(p,camF);return vec4(dot(p,camR)/lens.x,dot(p,camU)/lens.y,(z*1.004-.4008),z);}`
- fishMesh??=makeFish();rayMesh??=makeRay();snowMesh??=mesh([[[0,0],2]],seeds(700))
+ if(!fishMeshes){fishMeshes={};for(const k of KINDS)if(k.mode==='fish')fishMeshes[k.id]=makeFish(k)}
+ turtleMesh??=makeTurtle();jellyMesh??=makeJelly();rayMesh??=makeRay();snowMesh??=mesh([[[0,0],2]],seeds(700))
  gl.enable(gl.DEPTH_TEST)
  const f=program('fish',HEAD+WATER+PATH+VIEW+`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec4 r;layout(location=4)in vec4 e;
- uniform vec4 form;uniform vec4 crowd;out vec3 W,M;out vec3 L;out float K,id;out vec2 fin;out vec3 Fw,Up;out float lit;
- void main(){float s=t-crowd.x*r.x,size=form.x*(.8+.4*e.x);vec3 c=path(s),fw=normalize(path(s+.25)-path(s-.25));
+ uniform vec4 form;uniform vec4 crowd;out vec3 W,M;out vec3 L;out float K,id,hue,scar;out vec2 fin;out vec3 Fw,Up;out float lit;
+ void main(){float s=t-crowd.x*r.x;
+  // Individual variation within a kind: length spread >= 15% (0.86..1.14), body depth (0.91..1.09), tint, and scars.
+  float size=form.x*(.86+.28*e.x),depthVar=form.z*(.91+.18*e.y);
+  vec3 c=path(s),fw=normalize(path(s+.25)-path(s-.25));
   vec3 sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
   vec2 off=(vec2(r.y+e.z,r.z+e.w)-1.)*crowd.yz*(.8+.3*sin(s*.21));
   off+=.22*form.x*vec2(sin(t*.71+e.x*40.),sin(t*.57+e.y*40.));
-  // Neighbours above and in front take the light: fish low in the school, or deep inside it, sit in shade.
   vec2 in_=off/(crowd.yz+.001);float cover=smoothstep(-.75,.80,in_.y)*.70+.30*smoothstep(.1,.8,abs(in_.x));
   c+=sd*off.x+vec3(0,1,0)*off.y+fw*(r.w-.5)*crowd.w;
-  // Shafts: the same focused sunlight that draws the beams, read broadly so a whole fish is in or out of one.
   float beam=smoothstep(.55,1.10,focus(c,3.2));
   lit=mix(.30,1.15,cover)*mix(.42,2.1,beam)*(.70+.60*e.x);
   fw=normalize(fw+sd*.10*sin(t*.6+e.y*30.)+up*.05*sin(t*.5+e.x*50.));sd=normalize(cross(fw,vec3(0,1,0)));up=cross(sd,fw);
@@ -523,79 +643,150 @@ function drift(t){
   fin=n.xy;vec3 nn=part>.5?vec3(0,0,1):n;
   float beat=t*form.y*(.85+.3*e.y)+e.z*60.,u=a.x,amp=(.010+.095*u*u)*form.w,ph=beat-u*5.4;
   float bend=amp*sin(ph),slope=(.19*u*form.w)*sin(ph)-5.4*amp*cos(ph);
-  vec3 q=vec3(.42-u,a.y*form.z,a.z+bend),m=normalize(vec3(-nn.x,nn.y/form.z,nn.z));m=normalize(vec3(m.x+slope*m.z,m.y,m.z-slope*m.x));
-  W=c+size*(fw*q.x+up*q.y+sd*q.z);M=fw*m.x+up*m.y+sd*m.z;L=a;K=part;id=e.w;Fw=fw;Up=up;gl_Position=view(W);}`,
- HEAD+NOISE+WATER+LIT+`in vec3 W,M,L,Fw,Up;in float K,id;in vec2 fin;in float lit;out vec4 o;uniform vec3 back,accent;uniform vec4 look;
- // Overlapping scales: each one catches light on its rear edge.
- vec2 scale(vec2 p){float row=floor(p.y);p.x+=.5*mod(row,2.);vec2 f=fract(p)-.5;float r=length(vec2(f.x+.28,f.y*1.05));return vec2(smoothstep(.80,.62,r)*smoothstep(.30,.74,r),h1(floor(p)+40.));}
+  vec3 q=vec3(.42-u,a.y*depthVar,a.z+bend),m=normalize(vec3(-nn.x,nn.y/depthVar,nn.z));m=normalize(vec3(m.x+slope*m.z,m.y,m.z-slope*m.x));
+  W=c+size*(fw*q.x+up*q.y+sd*q.z);M=fw*m.x+up*m.y+sd*m.z;L=a;K=part;id=e.w;hue=e.z;scar=e.y;Fw=fw;Up=up;gl_Position=view(W);}`,
+ HEAD+NOISE+WATER+LIT+`in vec3 W,M,L,Fw,Up;in float K,id,hue,scar;in vec2 fin;in float lit;out vec4 o;uniform vec3 back,accent;uniform vec4 look;
+ // Overlapping scales: each one catches light on its rear edge (strict GLSL ES 3.00 ordered smoothstep).
+ vec2 scale(vec2 p){float row=floor(p.y);p.x+=.5*mod(row,2.);vec2 f=fract(p)-.5;float r=length(vec2(f.x+.28,f.y*1.05));return vec2((1.-smoothstep(.62,.80,r))*smoothstep(.30,.74,r),h1(floor(p)+40.));}
  void main(){vec3 V=normalize(W-eye),n=normalize(M);float x=length(W-eye);if(K<.5)n=normalize(n-V*max(0.,dot(n,V)+.02));else if(dot(n,V)>0.)n=-n;
-  float against=pow(max(dot(V,sun),0.),3.);vec3 S=sunlight(W)*lit;float y=L.y/.12,s=L.x,near=smoothstep(19.,7.,x);vec3 c;float alpha=1.;
-  vec3 fill=vec3(.30,.62,.76)*(.035+.30*pow(max(0.,-dot(n,V)),1.5))*(.10+.90*lit)*(1.-.75*against); // light scattered back by the bright water behind the viewer
-  if(K<.5){float head=smoothstep(.225,.19,s+.5*L.y*L.y*9.);vec2 sc=scale(vec2(s*92.,L.y*104.))*(1.-head)*near;
+  float against=pow(max(dot(V,sun),0.),3.);vec3 S=sunlight(W)*lit;float y=L.y/.12,s=L.x,near=1.-smoothstep(7.,19.,x);vec3 c;float alpha=1.;
+  vec3 fill=vec3(.30,.62,.76)*(.035+.30*pow(max(0.,-dot(n,V)),1.5))*(.10+.90*lit)*(1.-.75*against);
+  if(K<.5){float head=1.-smoothstep(.19,.225,s+.5*L.y*L.y*9.);vec2 sc=scale(vec2(s*92.,L.y*104.))*(1.-head)*near;
    n=normalize(n+Fw*(sc.y-.5)*.34*near*(1.-head)+Up*(sc.x-.3)*.16*near);
-   float top=smoothstep(-.02,.52,y+.05*sin(s*31.+id*9.)),belly=smoothstep(-.25,-.80,y);
-   vec3 silver=mix(vec3(.66,.74,.78),vec3(.80,.74,.70),.5+.5*sin(y*5.+s*9.+id*6.));
-   vec3 alb=mix(silver,back,top);alb=mix(alb,vec3(.93,.95,.94),belly);
-   float line=exp(-pow((y-.17-.22*sin(s*3.2))/.085,2.))*smoothstep(.13,.26,s);alb=mix(alb,accent,line*look.x);
-   float side=exp(-pow((y-.10-.35*pow(max(0.,.55-s),1.3))/.030,2.))*smoothstep(.2,.24,s);alb*=1.-.28*side*near;
-   alb*=1.-look.y*.45*smoothstep(.15,.75,sin(s*46.+y*1.2))*smoothstep(-.35,.35,y)*smoothstep(.2,.3,s);
+   float top=smoothstep(-.02,.52,y+.05*sin(s*31.+id*9.)),belly=1.-smoothstep(-.80,-.25,y);
+   vec3 silver=mix(vec3(.66,.74,.78),vec3(.82,.74,.68),.5+.5*sin(y*5.+s*9.+id*6.))*mix(vec3(.92,.96,1.04),vec3(1.06,.98,.92),hue);
+   vec3 backT=back*mix(vec3(.86,.94,1.08),vec3(1.12,.98,.88),hue);
+   vec3 alb=mix(silver,backT,top);alb=mix(alb,vec3(.93,.95,.94),belly);
+   float ly=(y-.17-.22*sin(s*3.2))/.085;float line=exp(-ly*ly)*smoothstep(.13,.26,s);alb=mix(alb,accent,line*look.x);
+   float sy=(y-.10-.35*pow(max(0.,.55-s),1.3))/.030;float side=exp(-sy*sy)*smoothstep(.2,.24,s);alb*=1.-.28*side*near;
+   // Vertical bars / chevron markings (also drives bold dark/ivory bands on deep flat bannerfish when look.w > 0.5).
+   if(look.w>.5){float band=smoothstep(.10,.65,sin(s*24.+.3));alb=mix(backT*.65,accent,band);}
+   else{alb*=1.-look.y*.45*smoothstep(.15,.75,sin(s*46.+y*1.2))*smoothstep(-.35,.35,y)*smoothstep(.2,.3,s);}
+   // Subtle individual flank scars so no two individuals share identical markings.
+   float scx=(s-(.34+.32*scar))/.028,scy=(y-(.10-.35*id))/.055;float scarMark=exp(-(scx*scx+scy*scy))*step(.68,scar);
+   alb=mix(alb,vec3(.78,.76,.72),scarMark*.28);
    alb*=.92+.16*sc.y;alb=mix(alb,alb*.80+vec3(.02),head*.6);
-   float gx=s-.212+.62*(L.y-.004)*(L.y-.004)*9.;float gill=exp(-pow(gx/.0048,2.))*smoothstep(.95,.6,abs(y));alb*=1.-.62*gill;
-   float cheek=exp(-pow((s-.150+.5*L.y*L.y*9.)/.0035,2.))*step(abs(y+.12),.38);alb*=1.-.25*cheek;
-   float jaw=exp(-pow((L.y+.010+.30*s)/.0022,2.))*smoothstep(.066,.050,s);alb*=1.-.80*jaw;
+   float gx=(s-.212+.62*(L.y-.004)*(L.y-.004)*9.)/.0055;float gill=exp(-gx*gx)*(1.-smoothstep(.45,.82,abs(y)));alb*=1.-.42*gill;
+   float cx=(s-.150+.5*L.y*L.y*9.)/.0035;float cheek=exp(-cx*cx)*step(abs(y+.12),.38);alb*=1.-.25*cheek;
+   float jx=(L.y+.010+.30*s)/.0022;float jaw=exp(-jx*jx)*(1.-smoothstep(.050,.066,s));alb*=1.-.80*jaw;
    vec3 rf=reflect(V,n);float fr=.30+.6*pow(1.-max(0.,-dot(n,V)),4.);
    vec3 env=mix(ambient(normalize(vec3(rf.x,abs(rf.y)+.10,rf.z)))*1.9*(.25+.75*lit),S*.42,.35+.35*clamp(rf.y,0.,1.));
    c=alb*(S*(max(dot(n,sun),0.)*1.25+.10)+fill+ambient(vec3(0,1,0))*.35*(.5+.5*n.y));
    c+=env*fr*(1.-.80*top)*(.7+.7*sc.x);c+=S*(pow(max(dot(rf,sun),0.),36.)*1.1+sc.x*pow(max(dot(rf,sun),0.),7.)*.55)*(1.-.5*top);
    c*=mix(.30,1.12,smoothstep(-1.0,.30,y))*(.80+.28*pow(max(0.,-dot(n,V)),1.4));
-   // Eye: dark pupil, bright iris, wet highlight.
    vec2 e=(vec2(s-.077,L.y-.016))/.0128;float er=length(e),flat_=step(.006,abs(L.z));vec3 iris=mix(vec3(.78,.76,.62),vec3(.86,.62,.22),look.x*.6)*(S*.28+fill*.9);
-   c=mix(c,c*.35,smoothstep(1.35,1.05,er)*flat_*.7);c=mix(c,iris,smoothstep(1.05,.94,er)*flat_);c=mix(c,vec3(.002,.005,.009),smoothstep(.66,.56,er)*flat_);c+=vec3(1.2)*smoothstep(.22,.08,length(e-vec2(-.20,.26)))*flat_*near;
+   c=mix(c,c*.35,(1.-smoothstep(1.05,1.35,er))*flat_*.7);c=mix(c,iris,(1.-smoothstep(.94,1.05,er))*flat_);c=mix(c,vec3(.002,.005,.009),(1.-smoothstep(.56,.66,er))*flat_);c+=vec3(1.2)*(1.-smoothstep(.08,.22,length(e-vec2(-.20,.26))))*flat_*near;
   }else{float tail=step(1.5,K)*step(K,2.5),pec=step(3.5,K);
    float ray=tail>.5?fin.y*40.:pec>.5?fin.y*13.:fin.x*34.;float lines=.5+.5*cos(6.2831853*ray);float out_=tail>.5?fin.x:pec>.5?fin.x:fin.y;
    vec3 alb=mix(back*1.4+.05,mix(back*1.2+.06,accent,look.x),tail>.5?.92:.25);alb=mix(alb,alb*.45,look.z*smoothstep(.45,1.,out_));
-   float lead=tail>.5?smoothstep(.80,1.,abs(fin.y*2.-1.)):pec>.5?0.:smoothstep(.14,.0,fin.x);
+   float lead=tail>.5?smoothstep(.80,1.,abs(fin.y*2.-1.)):pec>.5?0.:(1.-smoothstep(.0,.14,fin.x));
    float through=pow(max(dot(V,sun),0.),2.);
    c=alb*(.78+.22*lines)*(S*(.34+.75*through)+fill*1.1+ambient(vec3(0,1,0))*.35);
    alpha=mix(.92,.46+.28*lines,smoothstep(.05,.65,out_));alpha=max(alpha,lead);alpha*=pec>.5?.86:1.;}
   vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c*1.22,exp(-x*vec3(.080,.046,.038))),alpha);}`)
- gl.bindVertexArray(fishMesh.vao)
+ const company=chooseCompany(t)
+ const sm01=(e0,e1,v)=>{const x=max(0,min(1,(v-e0)/(e1-e0)));return x*x*(3-2*x)}
  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
- for(const [n,lane,span,form,crowd,back,accent,look] of [
-  [120,[18,-9.4,-25,5],[.075,1.3,0,4.2],[.8,7,.92,1],[8,3.0,1.8,1.6],[.030,.085,.13],[.80,.66,.16],[.9,0,0,0]],
-  [130,[10.8,-9.6,-13.2,3.4],[.107,1.25,0,.35],[.80,7.5,.92,1],[7.5,2.3,1.35,2.2],[.022,.075,.125],[.95,.70,.10],[.95,0,0,0]],
-  [7,[11,-10.9,-10.5,2.4],[-.071,.8,0,2.5],[1.55,3.9,1.32,.8],[8,1.5,.95,1.7],[.045,.070,.080],[.50,.55,.50],[0,.55,.8,0]]]){
-  use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane,span,form,crowd,back,accent,look})
-  gl.drawArraysInstanced(gl.TRIANGLES,0,fishMesh.count,n)
+ for(const {kind:k,age} of company){
+  if(k.mode!=='fish')continue
+  // Smooth off-screen lateral entry/exit over the 180 s window (zero mid-screen popping at minute boundaries).
+  const vis=sm01(0,12,age)*(1-sm01(168,180,age))
+  const driftOff=(1-vis)*26*(age<90?-1:1)
+  const fm=fishMeshes[k.id];gl.bindVertexArray(fm.vao)
+  for(const sc of k.schools){
+   const lane=[sc.lane[0],sc.lane[1],sc.lane[2]+driftOff*.25,sc.lane[3]]
+   const span=[sc.span[0],sc.span[1],sc.span[2],sc.span[3]+(1-vis)*1.4]
+   use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane,span,form:sc.form,crowd:sc.crowd,back:k.back,accent:k.accent,look:k.look})
+   gl.drawArraysInstanced(gl.TRIANGLES,0,fm.count,sc.n)
+  }
  }
  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
- // A manta crosses the light about once every eighty seconds.
- const pass=((t+52)%82)/34
- if(pass<1){
-  use(program('manta',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;uniform float pass;out vec3 W,M;out vec3 L;
-  vec3 body(float u,float v,float k){float s=abs(u),sg=u<0.?-1.:1.;float le=.40-.60*pow(s,1.55)+.05*exp(-pow((s-.17)/.06,2.)),te=-.42+.11*s+.17*sin(PI*pow(s,.8));te=min(te,le-.015);
-   float x=mix(le,te,v),th=.115*pow(1.-s,1.5)*pow(max(0.,4.*v*(1.-v)),.6)*(1.25-.6*v)+.004*(1.-s);float b=t*1.45-s*1.25;
-   float y=.36*pow(s,1.75)*sin(b)+.05*s;float z=s*(1.-.10*pow(s,2.)*(1.+sin(b)));
-   if(k>2.5){float g=k>3.5?1.:-1.;return vec3(.37+.17*v,-.02-.06*v*v,g*(.16-.02*v)+(.5*u)*.055*(1.-.6*v));}
-   if(k>1.5)return vec3(-.38-.95*v,.02*sin(t*1.1-v*3.),u*.011*(1.-v));return vec3(x,y+k*th,sg*z);}
-  void main(){float k=a.z;vec3 p=body(a.x,a.y,k);float e=.012;vec3 du=body(min(1.,a.x+e),a.y,k)-body(max(-1.,a.x-e),a.y,k),dv=body(a.x,min(1.,a.y+e),k)-body(a.x,max(0.,a.y-e),k);
-   vec3 n=normalize(cross(du,dv)+vec3(0,1e-6,0));if(abs(k)<1.5&&n.y*k<0.)n=-n;
-   float s=pass*2.-1.;vec3 c=vec3(-19.*s,-6.6-1.1*cos(s*2.2),-10.5-2.2*s*s),f=normalize(vec3(-19.,2.42*sin(s*2.2),-4.4*s));
-   vec3 up=normalize(vec3(0,1,0)+vec3(0,0,-1)*(.95+.18*sin(t*.3))),sd=normalize(cross(f,up));up=cross(sd,f);
-   W=c+2.15*(f*p.x+up*p.y+sd*p.z);M=f*n.x+up*n.y+sd*n.z;L=vec3(a.xy,k);gl_Position=view(W);}`,
-  HEAD+NOISE+WATER+LIT+`in vec3 W,M,L;out vec4 o;void main(){vec3 V=normalize(W-eye),n=normalize(M);vec3 S=sunlight(W);bool below=dot(n,vec3(0,1,0))<0.;
-   vec3 alb=below?mix(vec3(.85,.92,.92),vec3(.05,.09,.11),smoothstep(.42,.9,abs(L.x)+.25*L.y)):vec3(.02,.035,.05);
-   if(below){float gill=0.;for(int i=0;i<5;i++)gill+=smoothstep(.016,.004,abs(L.y-.30-.065*float(i)))*smoothstep(.16,.13,abs(abs(L.x)-.125+.008*float(i))/.28*1.0);alb*=1.-.6*min(1.,gill)*step(abs(abs(L.x)-.12),.05);}
-   if(L.z>1.5)alb=vec3(.03,.05,.06);
-   vec3 c=alb*(S*max(dot(n,sun),0.)*1.1+ambient(n)*2.6+vec3(.01,.06,.08))+S*.10*pow(1.-abs(dot(n,V)),3.)+alb*vec3(.34,.66,.78)*(.06+.26*abs(dot(n,V)));vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.085,.044,.036))),1);}`),{...cam,waves:sea.tex,shafts:q.blur.tex,pass})
-  gl.bindVertexArray(rayMesh.vao);gl.drawArrays(gl.TRIANGLES,0,rayMesh.count)
+ // Slow swimmers in the active company: manta (smooth 82 s cycle, never jumps), rowing sea turtle, and pulsing rising jellyfish.
+ for(const {kind:k,age} of company){
+  if(k.mode==='manta'){
+   const pass=((t+52)%82)/34
+   if(pass<1){
+    use(program('manta',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;uniform float pass;out vec3 W,M;out vec3 L;
+    vec3 body(float u,float v,float k){float s=abs(u),sg=u<0.?-1.:1.;float su=(s-.17)/.06;float le=.40-.60*pow(s,1.55)+.05*exp(-su*su),te=-.42+.11*s+.17*sin(PI*pow(s,.8));te=min(te,le-.015);
+     float x=mix(le,te,v),th=.115*pow(1.-s,1.5)*pow(max(0.,4.*v*(1.-v)),.6)*(1.25-.6*v)+.004*(1.-s);float b=t*1.45-s*1.25;
+     float y=.36*pow(s,1.75)*sin(b)+.05*s;float z=s*(1.-.10*s*s*(1.+sin(b)));
+     if(k>2.5){float g=k>3.5?1.:-1.;return vec3(.37+.17*v,-.02-.06*v*v,g*(.16-.02*v)+(.5*u)*.055*(1.-.6*v));}
+     if(k>1.5)return vec3(-.38-.95*v,.02*sin(t*1.1-v*3.),u*.011*(1.-v));return vec3(x,y+k*th,sg*z);}
+    void main(){float k=a.z;vec3 p=body(a.x,a.y,k);float e=.012;vec3 du=body(min(1.,a.x+e),a.y,k)-body(max(-1.,a.x-e),a.y,k),dv=body(a.x,min(1.,a.y+e),k)-body(a.x,max(0.,a.y-e),k);
+     vec3 n=normalize(cross(du,dv)+vec3(0,1e-6,0));if(abs(k)<1.5&&n.y*k<0.)n=-n;
+     float s=pass*2.-1.;vec3 c=vec3(-19.*s,-6.6-1.1*cos(s*2.2),-10.5-2.2*s*s),f=normalize(vec3(-19.,2.42*sin(s*2.2),-4.4*s));
+     vec3 up=normalize(vec3(0,1,0)+vec3(0,0,-1)*(.95+.18*sin(t*.3))),sd=normalize(cross(f,up));up=cross(sd,f);
+     W=c+2.15*(f*p.x+up*p.y+sd*p.z);M=f*n.x+up*n.y+sd*n.z;L=vec3(a.xy,k);gl_Position=view(W);}`,
+    HEAD+NOISE+WATER+LIT+`in vec3 W,M,L;out vec4 o;void main(){vec3 V=normalize(W-eye),n=normalize(M);vec3 S=sunlight(W);bool below=dot(n,vec3(0,1,0))<0.;
+     vec3 alb=below?mix(vec3(.85,.92,.92),vec3(.05,.09,.11),smoothstep(.42,.9,abs(L.x)+.25*L.y)):vec3(.02,.035,.05);
+     if(below){float gill=0.;for(int i=0;i<5;i++)gill+=(1.-smoothstep(.004,.016,abs(L.y-.30-.065*float(i))))*(1.-smoothstep(.13,.16,abs(abs(L.x)-.125+.008*float(i))/.28));alb*=1.-.38*min(1.,gill)*step(abs(abs(L.x)-.12),.05);}
+     if(L.z>1.5)alb=vec3(.03,.05,.06);
+     vec3 c=alb*(S*max(dot(n,sun),0.)*1.1+ambient(n)*2.6+vec3(.01,.06,.08))+S*.10*pow(1.-abs(dot(n,V)),3.)+alb*vec3(.34,.66,.78)*(.06+.26*abs(dot(n,V)));vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.085,.044,.036))),1);}`),{...cam,waves:sea.tex,shafts:q.blur.tex,pass})
+    gl.bindVertexArray(rayMesh.vao);gl.drawArrays(gl.TRIANGLES,0,rayMesh.count)
+   }
+  }else if(k.mode==='turtle'){
+   // Sea turtle crossing smoothly once across its 180 s window (off-screen to off-screen, zero jumping) while rowing front flippers below/beside the shell.
+   const turtProg=program('turtle',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;
+   uniform float size,age;out vec3 W,M,L;out float K;
+   void main(){vec3 p=a,nn=n;
+    if(abs(part)>1.5&&abs(part)<2.5){
+     float span=max(0.,abs(p.z)-.22)/.58;
+     float ph=t*1.15,rowY=(sin(ph-span*.55)-.35)*.26*span,rowX=-cos(ph-span*.45)*.24*span;
+     p.y+=rowY;p.x+=rowX;
+    }else if(abs(part)>2.5){p.y+=.03*sin(t*1.15+1.4);}
+    float s=(age/180.)*2.-1.;
+    vec3 c=vec3(14.5*s,-8.6+.45*sin(t*.35),-9.6-2.2*s*s);
+    vec3 fw=normalize(vec3(14.5,.20*cos(t*.35),-4.4*s)),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
+    // Gentle bank toward the viewer so the domed plated carapace and rowing flippers read clearly.
+    float bank=.22;up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
+    W=c+size*(fw*p.x+up*p.y+sd*p.z);M=fw*nn.x+up*nn.y+sd*nn.z;L=a;K=part;gl_Position=view(W);}`,
+   HEAD+NOISE+WATER+LIT+`in vec3 W,M,L;in float K;out vec4 o;void main(){vec3 V=normalize(W-eye),n=normalize(M);if(dot(n,V)>0.)n=-n;
+    vec3 S=sunlight(W);float scute=smoothstep(.22,.72,sin(L.x*22.)*cos(L.z*22.)*.5+.5);
+    vec3 alb=K<.5?mix(vec3(.06,.09,.05),vec3(.28,.22,.11),scute):vec3(.12,.16,.11);
+    if(L.y<-.02&&K<.5)alb=vec3(.56,.54,.42);
+    // Dark eye on sculpted head.
+    if(K>.5&&K<1.5){float ed=length(L.xy-vec2(.63,.035));alb=mix(alb,vec3(.01,.02,.03),1.-smoothstep(.018,.028,ed));}
+    vec3 c=alb*(S*(max(dot(n,sun),0.)*1.25+.18)+ambient(n)*1.8);
+    vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;
+    o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.082,.045,.036))),1);}`)
+   gl.bindVertexArray(turtleMesh.vao)
+   use(turtProg,{...cam,waves:sea.tex,shafts:q.blur.tex,size:k.size,age})
+   gl.drawArrays(gl.TRIANGLES,0,turtleMesh.count)
+  }else if(k.mode==='jelly'){
+   // 3 translucent pulsing jellyfish rising gently from below on entry and drifting out above on exit (never popping).
+   const jVis=sm01(0,18,age)*(1-sm01(162,180,age))
+   const jDrift=(age<90?-1:1)*(1-jVis)*9.5
+   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+   const jProg=program('jelly',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;
+   uniform vec3 basePos;uniform float phase,size;out vec3 W,M;out float K,pulse;
+   void main(){vec3 p=a,nn=n;
+    float cyc=t*1.65+phase,con=sin(cyc);pulse=.5+.5*con;
+    float rise=.22*sin(cyc-.7)+.08*sin(cyc*2.-1.2);
+    if(part<.5){float rim=1.-smoothstep(-.06,.25,p.y);float rad=1.-.22*con*rim;p.xz*=rad;p.y*=1.+.14*con;}
+    else{float u=part-1.;p.x+=.12*u*sin(t*1.4+phase-u*3.2);p.z+=.10*u*cos(t*1.1+phase-u*2.8);}
+    vec3 c=basePos+vec3(.35*sin(t*.22+phase),rise,.25*cos(t*.19+phase));
+    W=c+size*p;M=nn;K=part;gl_Position=view(W);}`,
+   HEAD+NOISE+WATER+LIT+`in vec3 W,M;in float K,pulse;out vec4 o;void main(){vec3 V=normalize(W-eye),n=normalize(M);
+    float fres=pow(1.-abs(dot(n,V)),2.2);vec3 S=sunlight(W);
+    vec3 glow=mix(vec3(.32,.78,.94),vec3(.78,.62,.95),fres*.6+.2*pulse);
+    vec3 c=glow*(.38+.75*fres+.45*S);
+    float alpha=K<.5?(.22+.55*fres):(.36*(1.-.58*(K-1.)));
+    vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;
+    o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.070,.040,.032))),alpha);}`)
+   gl.bindVertexArray(jellyMesh.vao)
+   for(const [bx,by,bz,ph,sz] of [[-2.4,-8.4+jDrift,-9.6,0.,.88],[2.1,-9.5+jDrift,-11.2,2.1,.76],[.2,-7.6+jDrift,-12.8,4.2,.96]]){
+    use(jProg,{...cam,waves:sea.tex,shafts:q.blur.tex,basePos:[bx,by,bz],phase:ph,size:sz})
+    gl.drawArrays(gl.TRIANGLES,0,jellyMesh.count)
+   }
+   gl.disable(gl.BLEND);gl.depthMask(true)
+  }
  }
  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
  use(program('snow',HEAD+WATER+VIEW+`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 res;out float a;out vec3 c;
  void main(){vec3 B=vec3(22,12,15),p=r.xyz*B+vec3(.09*t+.5*sin(t*.11+e.x*9.),-.05*t*(.4+e.y),.04*t);p=mod(p,B)-vec3(11,17.5,15.6);
   vec4 v=view(p);gl_Position=v;float x=length(p-eye),s=res.y*(.0028+.006*pow(e.z,5.))/x*2.2;gl_PointSize=clamp(s,1.6,res.y*.012);
   a=min(1.,s*s/2.56)*smoothstep(1.,2.4,x)*exp(-x*.16)*(.4+.6*e.w);c=vec3(.28,.62,.68)*(.10+.5*focus(p,1.)*exp(p.y*.09));}`,
- HEAD+`in float a;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*a*smoothstep(1.,.15,d)*.55,1);}`),{...cam,waves:sea.tex})
+ HEAD+`in float a;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*a*(1.-smoothstep(.15,1.,d))*.55,1);}`),{...cam,waves:sea.tex})
  gl.bindVertexArray(snowMesh.vao);gl.drawArraysInstanced(gl.POINTS,0,1,700)
  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
  resolve(q);finish(q,w,h,.22,1.25)

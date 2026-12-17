@@ -31,7 +31,8 @@ MAX_WIDTH = 7680
 MAX_HEIGHT = 4320
 NOW = "new Date(2026, 11, 17, 10, 8, 36)"
 STATES = {f"{name}-{t}": (name, t, "") for name in SAVERS for t in (3, 38, 140)}
-STATES |= {"glyphfall-38-green": ("glyphfall", 38, "colour='#3ddc84'"),
+STATES |= {"drift-345": ("drift", 345, ""), "drift-490": ("drift", 490, ""),
+           "glyphfall-38-green": ("glyphfall", 38, "colour='#3ddc84'"),
            "clock-38-12h": ("clock", 38, "document.querySelector('#hour').checked=false")}
 # The largest share of pixels, in percent, whose worst channel differs by more than 2, 8 and 24 of 255; and the mean.
 LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "drift": (2.2, 0.9, 0.16, 0.6),

@@ -41,3 +41,25 @@ Measured in headless Chromium SwiftShader and Firefox (`tests/test_aurora_mounta
 - Shading, shadows, aerial perspective, and sky brightness (`tests/test_aurora_mountains.py`): live shader ablations prove ridge self-shadowing (`real < no_shadow`), rendered lower-slope conifers thinning with height (`low_tree_delta > high_tree_delta`), geological strata contrast (`real_cliff_std > flat_rock_std`), and controlled `sky_ao = 1.0` darkening (`< 0.90x`); bare steep cliff is darker than snowy mid-slope, wet shoreline is darker than mid-slope, all 3 depth ranges are progressively paler (rock-floor p25 `near < middle < far`) and bluer (`B/R` `near < middle < far`), and sky luminance strictly exceeds land luminance across `aurora-3`, `aurora-38`, and `aurora-140`.
 - Cache, fallback, browsers, and SwiftShader timings (`gl.readPixels` sync): `peaks` builds once per context, `land` traces 16 `gl.drawArrays` passes once per size and 0 across 100 frames, `RGBA8` fallback and real `WEBGL_lose_context`/`webglcontextrestored` pass cleanly, `curtains` matches `77f77e1` within `1e-4`, Firefox renders Aurora with zero WebGL errors; Chromium SwiftShader software timings: cold-start 960x540 `9901.6 ms` (CPU `makePeaks()` `55.7 ms` warm), max single software draw `892.2 ms`, 320x180 resize `972.9 ms`, steady-state warm `470.9 ms`/frame.
 - All 17 non-Aurora reference frames: byte-exact unchanged against `77f77e1`; `LIMITS` in `design/check_preview.py` unchanged (hardware 1080p/4K pixel-error and <= 50 ms per draw / <= 100 ms first-picture re-measurement tracked in `D01 T02 §9`; Edge browser check tracked in `D01 T04 §5`).
+
+## 2026-12-17: Drift sea life (`D01 T03 §14`)
+
+Operator words (2026-12-17): "Drift needs more variety" and "The size of the fish is not the problem". Drift has no logo (operator, 2026-12-17).
+
+Replaced the hardcoded Drift fish draw rows in `design/screensavers.html` with a unified 9-row `KINDS` table (3 schooling kinds: `yellowline`, slim silver `sardine`, deep flat `bannerfish`; 3 hunters: `jack`, long narrow `barracuda`, heavy torpedo `tuna`; 3 slow swimmers: rowing `turtle`, pulsing rising `jellyfish`, existing `manta`), all 6 bony-fish kinds built by one parametric `makeFish(kind)` and drawn by one `fish` shader (adding a new fish kind requires only a new row and zero new shaders). Per-kind deterministic `kindSeeds(n, seed)` isolates Drift from global `rand()`, per-instance variation spreads lengths by `28%` (`0.86..1.14`, `>= 15%`), varies body depth (`0.91..1.09`), tint, and flank scars so no two individuals in a frame are equal, and sliding-window `chooseCompany(t)` shows 3 kinds per minute (4 to 5 over any rolling two-minute window, never all 9 in one frame) while keeping `yellowline` (0.80 m) and `jack` (1.55 m) at their approved sizes and distances. Fixed all reversed `smoothstep` and negative-base `pow` calls across Drift shaders and added `drift-345` and `drift-490` to `STATES` in `design/check_preview.py` so every kind visibly appears in at least one reference state. Downstream sections using the updated Drift cast: `D01 T02 §1`, `D01 T02 §12`, `D01 T02 §13`, `D01 T02 §14`, `D01 T01 §12` (none stamped, so none reopened).
+
+![Drift 9-kind species sheet (side, front, plain shadow)](design-log/drift-species-sheet.png)
+
+| State | Old (`35e2f17`) | New (`D01 T03 §14`) |
+| --- | --- | --- |
+| `drift-3` | ![Old](design-log/drift-old/drift-3.png) | ![New](../design/frames/drift-3.png) |
+| `drift-38` | ![Old](design-log/drift-old/drift-38.png) | ![New](../design/frames/drift-38.png) |
+| `drift-140` | ![Old](design-log/drift-old/drift-140.png) | ![New](../design/frames/drift-140.png) |
+| `drift-345` | New state (`barracuda`, `bannerfish`, `turtle`) | ![New](../design/frames/drift-345.png) |
+| `drift-490` | New state (`tuna`, `yellowline`, `jack`) | ![New](../design/frames/drift-490.png) |
+
+Measured in headless Chromium SwiftShader and Firefox (`tests/test_drift_life.py` and `design/check_preview.py`):
+- Reference check (`design/check_preview.py --write --savers drift`): `5 states match, and every planted difference is caught`; full 22-state `design/check_preview.py` passes with `LIMITS` unchanged.
+- Archived baseline rejection: `drift-3`, `drift-38`, and `drift-140` all fail `LIMITS` individually against their replacements and in full mixed candidate sets.
+- Silhouettes, motion, and variation (`tests/test_drift_life.py`): 3 schooling kinds and 3 hunters are pairwise distinguishable as plain 30 px silhouettes (IoU `< 0.72` across every pair), turtle front flippers visibly row across stroke phases, jellyfish bells contract and rise upward on pulse, per-instance lengths spread `>= 15%` with zero duplicate individuals, and rolling 2-minute windows show 3 to 5 visible kinds (never all 9 in one frame).
+- Isolation, fallback, and browsers: per-kind `kindSeeds` keeps non-Drift savers invariant across navigation order and real `WEBGL_lose_context`/`webglcontextrestored`; Firefox renders Drift with zero WebGL errors; Edge verification tracked in `D01 T04 §5`; hardware 1080p/4K re-measurement tracked in `D01 T02 §14`.
