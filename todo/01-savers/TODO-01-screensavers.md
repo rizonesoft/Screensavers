@@ -245,7 +245,9 @@ Clock is approved. It is flat drawing, so this painter is the only one and gives
 
 ## 8. Reference frames and their comparison
 
-> **Started:** 2026-12-17T00:21Z
+> **Started:** 2026-12-17T00:45Z
+
+**Corrected 2026-12-17:** re-planned with `todo-graph.py replan`; the build first began at 2026-12-17T00:21Z; its review chain is kept as `docs/reviews/01-savers/D01-T01-s8-chain2.md`.
 
 **Corrected 2026-12-17:** re-planned with `todo-graph.py replan`; the build first began at 2026-12-17T00:22Z; its review chain is kept as `docs/reviews/01-savers/D01-T01-s8-chain1.md`.
 
