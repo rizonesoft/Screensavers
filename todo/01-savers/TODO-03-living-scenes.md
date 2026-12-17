@@ -45,7 +45,7 @@ title: "TODO-03 -- Living scenes"
 | 10 | §10 | Rain that comes in showers | T01 §3, T02 §5 | [ ] |
 | 11 | §11 | A clock in living light | T01 §7 | [ ] |
 | 12 | §12 | Star clouds that look like clouds | -- | [x] |
-| 13 | §13 | Real mountains for Aurora | -- | [ ] |
+| 13 | §13 | Real mountains for Aurora | -- | [x] |
 | 14 | §14 | More kinds of life in Drift | -- | [ ] |
 | 15 | §15 | Schools that behave like real schools | §4, §14 | [ ] |
 | 16 | §16 | A slow glide through the fjord | T02 §11 | [ ] |
@@ -422,6 +422,9 @@ The operator on 2026-12-17: "can the mountains be realistic 3D mountains?" They 
 - [x] Commit: `design: real mountains`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with the new aurora frames, and fails against the old ones.
+
+> **Verified:** 2026-12-17 | §13 | 36175045f7a5466977285503eb1bb20ed045688b
+> **Review:** `docs/reviews/d01-t03-s13.json`
 
 ## 14. More kinds of life in Drift
 

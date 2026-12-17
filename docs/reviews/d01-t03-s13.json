@@ -1,0 +1,117 @@
+{
+  "ref": "D01 T03 \u00a713",
+  "title": "Real mountains for Aurora",
+  "implementation_sha": "36175045f7a5466977285503eb1bb20ed045688b",
+  "date": "2026-12-17",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-savers/D01-T03-s13.md",
+      "verdict": "fixed",
+      "writer_model": "gemini-4-neon-medium"
+    }
+  ],
+  "checks": [
+    "python3 design/check_preview.py -> 20 states match; python3 -m unittest tests.test_aurora_mountains -> 5/5 OK"
+  ],
+  "completion": {
+    "report": "docs/reviews/01-savers/D01-T03-s13.md",
+    "verdict": "reconciled",
+    "candidate": "36175045f7a5466977285503eb1bb20ed045688b",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [],
+    "writer_model": "gemini-4-neon-medium"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-savers/D01-T03-s13.md",
+    "candidate": "f9012840718916bf29ce9903de142c928763b739",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "gemini-4-neon-medium"
+  },
+  "schedule_sha": "f9012840718916bf29ce9903de142c928763b739",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 7,
+  "pass_cap": 33,
+  "writer_model": "gemini-4-neon-medium",
+  "reconciliations": [
+    {
+      "run": "2026-12-17T04:04:03Z",
+      "candidate": "cb4d7b5504486cda06dfee5ea27c8f4c35026575",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T04:19:35Z",
+      "candidate": "966107f52e7d9a8804e8ac07c3629a98b4b752f5",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T04:21:21Z",
+      "candidate": "ce090aa984021c3c0522c02c66a4730033ec9f3f",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T04:22:45Z",
+      "candidate": "36175045f7a5466977285503eb1bb20ed045688b",
+      "writer_model": "gemini-4-neon-medium"
+    }
+  ]
+}
