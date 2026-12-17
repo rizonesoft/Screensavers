@@ -693,7 +693,9 @@ class CheckFramesTests(unittest.TestCase):
             return orig_unlink(path_self, *args, **kwargs)
 
         with mock.patch.object(Path, "unlink", fail_bak_unlink):
-            CP._cleanup_txn_dir(txn)
+            with self.assertRaises(OSError) as ctx:
+                CP._cleanup_txn_dir(txn)
+        self.assertIn("manifest preserved for recovery", str(ctx.exception))
 
         # Both the locked backup and manifest.json must remain so a later reader can recover cleanly.
         self.assertTrue(bak.is_file())
@@ -703,6 +705,20 @@ class CheckFramesTests(unittest.TestCase):
         with CP.locked_dir_for_read(work_dir):
             pass
         self.assertFalse(txn.exists())
+
+        # Also verify atomic_save_png_set surfaces cleanup OSError (so --out/--write exits non-zero) while preserving manifest.
+        pub_dir = self.root / "cleanup_pub_exit"
+        pub_dir.mkdir()
+        dest = pub_dir / "silk-3.png"
+        Image.fromarray(np.full((8, 8, 3), 10, dtype=np.uint8)).save(dest)
+        new_img = Image.fromarray(np.full((8, 8, 3), 90, dtype=np.uint8))
+        with mock.patch.object(Path, "unlink", fail_bak_unlink):
+            with self.assertRaises(OSError):
+                CP.atomic_save_png_set([(dest, new_img)])
+        self.assertTrue((pub_dir / ".check_preview_txn" / "manifest.json").is_file())
+        with CP.locked_dir_for_read(pub_dir):
+            pass
+        self.assertFalse((pub_dir / ".check_preview_txn").exists())
 
     def test_reference_republish_after_validation_isolated_in_strict_and_tiles(self):
         aurora_states = ["aurora-3", "aurora-38", "aurora-140"]
@@ -726,7 +742,9 @@ class CheckFramesTests(unittest.TestCase):
                         wrong_size_img.save(ref_dir / f"{st}.png")
                 yield
 
-        # Strict mode must still pass against the validated reference snapshot without shape mismatch.
+        # Strict mode must still pass against the validated reference snapshot without shape mismatch
+        # and must not leak snapshot lock files in the system temp directory.
+        before_locks = set(Path(tempfile.gettempdir()).glob("screensavers-check-preview-*.lock"))
         with mock.patch.object(CP, "locked_dir_for_read", side_effect=mutate_ref_when_cand_locked):
             rc_strict = CF.main([
                 "--frames", str(ref_dir),
@@ -735,6 +753,9 @@ class CheckFramesTests(unittest.TestCase):
                 "aurora",
             ])
         self.assertEqual(rc_strict, 0)
+        after_locks = set(Path(tempfile.gettempdir()).glob("screensavers-check-preview-*.lock"))
+        expected_persistent = {CP._DirLock(ref_dir).lock_path, CP._DirLock(cand_dir).lock_path}
+        self.assertEqual(after_locks - before_locks - expected_persistent, set())
 
         # Restore ref_dir and verify --tiles mode is equally isolated from concurrent reference republishing.
         _copy_states(CP.FRAMES, ref_dir, aurora_states)

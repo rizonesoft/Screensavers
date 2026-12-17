@@ -595,6 +595,13 @@ def main(argv=None):
             except (OSError, subprocess.TimeoutExpired) as exc:
                 print(f"check_frames: failed running design/check_preview.py: {exc}", file=sys.stderr)
                 return 2
+            finally:
+                for snap_dir in (snap_frames, snap_cand):
+                    lock_file = CP._DirLock(snap_dir).lock_path
+                    try:
+                        lock_file.unlink(missing_ok=True)
+                    except OSError as lock_exc:
+                        print(f"check_frames: warning: could not remove snapshot lock {lock_file}: {lock_exc}", file=sys.stderr)
             if cp_res.returncode == 0 and not native_faults:
                 print(cp_res.stdout.strip())
                 return 0

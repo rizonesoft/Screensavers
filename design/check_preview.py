@@ -213,6 +213,10 @@ class _DirLock:
         self._path = Path(tempfile.gettempdir()) / f"screensavers-check-preview-{key}.lock"
         self._handle = None
 
+    @property
+    def lock_path(self):
+        return self._path
+
     def __enter__(self):
         self._handle = open(self._path, "a+b")
         if os.name == "nt":
@@ -249,7 +253,7 @@ def _validate_safe_single_name(name, label):
 def _cleanup_txn_dir(txn_dir):
     """Remove non-manifest files first; unlink manifest.json and rmdir only once no backup files remain."""
     manifest_child = None
-    leftover = False
+    errors = []
     for child in list(txn_dir.iterdir()):
         if is_link_or_junction(child):
             raise OSError(f"refusing to unlink symlink or junction inside transaction directory: {child}")
@@ -259,20 +263,18 @@ def _cleanup_txn_dir(txn_dir):
         try:
             child.unlink()
         except OSError as cleanup_exc:
-            leftover = True
-            print(f"check_preview: failed to remove txn file {child}: {cleanup_exc}", file=sys.stderr)
-    if leftover:
-        return
+            errors.append(f"{child}: {cleanup_exc}")
+    if errors:
+        raise OSError(f"failed to remove transaction backup(s) (manifest preserved for recovery): {'; '.join(errors)}")
     if manifest_child is not None and os.path.lexists(manifest_child):
         try:
             manifest_child.unlink()
         except OSError as cleanup_exc:
-            print(f"check_preview: failed to remove txn file {manifest_child}: {cleanup_exc}", file=sys.stderr)
-            return
+            raise OSError(f"failed to remove transaction manifest {manifest_child}: {cleanup_exc}") from cleanup_exc
     try:
         txn_dir.rmdir()
     except OSError as cleanup_exc:
-        print(f"check_preview: failed to remove txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+        raise OSError(f"failed to remove transaction directory {txn_dir}: {cleanup_exc}") from cleanup_exc
 
 
 def _recover_interrupted_txn(txn_dir, parent_dir):
@@ -408,9 +410,9 @@ def atomic_save_png_set(entries, optimize=False):
             if not rollback_errors and txn_dir.is_dir():
                 try:
                     _write_manifest(txn_dir, {"state": "committed", "entries": []})
+                    _cleanup_txn_dir(txn_dir)
                 except OSError as cleanup_exc:
-                    print(f"check_preview: failed to mark rolled-back txn manifest: {cleanup_exc}", file=sys.stderr)
-                _cleanup_txn_dir(txn_dir)
+                    print(f"check_preview: failed to clean up rolled-back txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
             if rollback_errors:
                 raise OSError(f"rollback failed (persisted backups kept in {txn_dir}): {'; '.join(rollback_errors)}")
             raise
