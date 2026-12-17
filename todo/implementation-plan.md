@@ -12,7 +12,7 @@ Sections: 5 | Checklist items: 43
 
 | Status | Reference   | Deliverable                              | Needs | Items |
 | ------ | ----------- | ---------------------------------------- | ----- | ----- |
-| [ ]    | D01 T01 §8  | Reference frames and their comparison    | none  | 7     |
+| [x]    | D01 T01 §8  | Reference frames and their comparison    | none  | 7     |
 | [x]    | D01 T03 §12 | Star clouds that look like clouds        | none  | 8     |
 | [x]    | D01 T03 §13 | Real mountains for Aurora                | none  | 10    |
 | [x]    | D01 T03 §14 | More kinds of life in Drift              | none  | 10    |
@@ -20,7 +20,7 @@ Sections: 5 | Checklist items: 43
 
 ### Phase 1: Engine and CPU painters
 
-Sections: 10 | Checklist items: 67
+Sections: 11 | Checklist items: 69
 
 | Status | Reference   | Deliverable                                         | Needs       | Items |
 | ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
@@ -34,6 +34,7 @@ Sections: 10 | Checklist items: 67
 | [ ]    | D01 T01 §15 | Aurora on the CPU                                   | none        | 7     |
 | [ ]    | D01 T01 §16 | Drift on the CPU                                    | none        | 8     |
 | [ ]    | D01 T01 §17 | Native symlink and junction refusal in saver-frames | third-party | 4     |
+| [ ]    | D01 T01 §18 | Align 22-state wording in frame checker tests       | none        | 2     |
 
 ### Phase 2: Windows programs
 
@@ -108,6 +109,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 4/53 verified sections, 1 ready to run now.
+Progress: 5/54 verified sections, 2 ready to run now.
 
-Checklist: 42/333 items completed (includes Commit items).
+Checklist: 43/335 items completed (includes Commit items).

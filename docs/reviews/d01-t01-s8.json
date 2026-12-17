@@ -1,0 +1,147 @@
+{
+  "ref": "D01 T01 \u00a78",
+  "title": "Reference frames and their comparison",
+  "implementation_sha": "afa8f0ba824d9d7320867d34a4383d0b7afdd734",
+  "date": "2026-12-17",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-savers/D01-T01-s8.md",
+      "verdict": "fixed",
+      "writer_model": "gemini-4-neon-medium"
+    }
+  ],
+  "checks": [
+    "python3 ../SDK/tools/app_build.py . -> Ran 46 tests in 512.445s OK (header_check: 68 exported headers ok, SDK 7a53b2dec67ef3a33f4f447d4c536ba0adb8e6fb)",
+    "python3 -m unittest -v tests.test_check_frames tests.test_check_preview -> Ran 25 tests in 32.871s OK (including native saver-frames.exe NTFS junction refusal)",
+    "python3 design/check_preview.py -> 22 states match, and every planted difference is caught",
+    "CI pre-commit-commits.yml -> green at afa8f0ba824d https://github.com/rizonesoft/Screensavers/actions/runs/50076028435"
+  ],
+  "completion": {
+    "report": "docs/reviews/01-savers/D01-T01-s8.md",
+    "verdict": "filed",
+    "candidate": "afa8f0ba824d9d7320867d34a4383d0b7afdd734",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [
+      "D01 T01 \u00a718"
+    ],
+    "writer_model": "gemini-4-neon-medium"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-savers/D01-T01-s8.md",
+    "candidate": "c599560ad31d9879fd3997e463c0366368ac6cf4",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "gemini-4-neon-medium"
+  },
+  "schedule_sha": "c599560ad31d9879fd3997e463c0366368ac6cf4",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 12,
+  "pass_cap": 33,
+  "writer_model": "gemini-4-neon-medium",
+  "reconciliations": [
+    {
+      "run": "2026-12-17T01:50:13Z",
+      "candidate": "9e5f9df7fcff7100d9351b670bdc5825e8ea996f",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:06:05Z",
+      "candidate": "515578f36c4de20f6031463aa4b234c06437aeb6",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:10:36Z",
+      "candidate": "7f21fbc6f6105b76884020e7719a83d4ef2b6dcc",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:13:44Z",
+      "candidate": "0806f2261f98a306dd6797710d157103864dbcb7",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:17:02Z",
+      "candidate": "cead08b291fe7ee6a078136e3433ad767bf0cb3f",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:20:18Z",
+      "candidate": "d383d68bb2d634cb81222c4e8859495d403d1bd2",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:23:07Z",
+      "candidate": "7883a30012243410b9b34277a4239efbc5a47ecb",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:25:40Z",
+      "candidate": "68d4ed82324e02b8bf95a13befa26ec776b75a45",
+      "writer_model": "gemini-4-neon-medium"
+    },
+    {
+      "run": "2026-12-17T14:28:08Z",
+      "candidate": "afa8f0ba824d9d7320867d34a4383d0b7afdd734",
+      "writer_model": "gemini-4-neon-medium"
+    }
+  ]
+}

@@ -43,7 +43,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 5 | §5 | Settings windows | §4, §11, §14, §15, §16 | [ ] |
 | 6 | §6 | Frame loop, paint and pace | §1 | [ ] |
 | 7 | §7 | Clock on the CPU | §6, §8 | [ ] |
-| 8 | §8 | Reference frames and their comparison | -- | [ ] |
+| 8 | §8 | Reference frames and their comparison | -- | [x] |
 | 9 | §9 | Six screensaver programs from one source | §4, §5 | [ ] |
 | 10 | §10 | Every monitor at its own size | §4 | [ ] |
 | 11 | §11 | Choices kept between runs | §4 | [ ] |
@@ -53,6 +53,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
 | 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
 | 17 | §17 | Native symlink and junction refusal in saver-frames | §8 | [ ] |
+| 18 | §18 | Align 22-state wording in frame checker tests | §8 | [ ] |
 
 ## 1. Fixed-point maths, random numbers and noise
 
@@ -273,9 +274,12 @@ The design is in `design/`. This section makes a built program answer to it, bef
 - [x] Write failure diagnostics (`<state>-diff.json` and `<state>-diff.png`) to a per-run unique scratch directory in `tools/check_frames.py` for every failure class (`missing`, `corrupt`, `size_mismatch`, `pixel_limit`, `tile_limit`). Done when: stdout/stderr names the scratch path and all four metrics (`% > 2`, `% > 8`, `% > 24`, `mean`) or failing tiles, and tests reopen the PNG and JSON and verify exact values against a known difference. Cheaper substitute: a plain no or unverified numbers.
 - [x] Implement `--tiles` in `tools/check_frames.py` for `aurora`, `drift`, and `starfield` (16 x 9 = 144 tiles, mean RGB brightness within 12.0 steps of 255) while refusing `--tiles` for `silk`, `glyphfall`, and `clock`. Done when: tests prove a pixel-noisy approximation passes `--tiles` while failing strict mode, exact 12.0 passes, isolated single-tile >12.0 fails naming the tile, wrong moment and two-thirds-bright frames fail, and `--tiles` on `silk`/`glyphfall`/`clock` exits non-zero. Cheaper substitute: a mean over the whole frame or allowing `--tiles` on all savers.
 - [x] Document `tools/check_frames.py`, both strict and `--tiles` modes, how to invoke them, and the rule never to raise a limit to pass in `AGENTS.md`. Done when: `AGENTS.md` names `tools/check_frames.py`, explains both modes and invocation, and states never to raise a limit to pass. Cheaper substitute: keeping only the existing `design/check_preview.py` line.
-- [ ] Commit: `tools: native frames against the design`
+- [x] Commit: `tools: native frames against the design`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds, `python3 design/check_preview.py` prints `20 states match, and every planted difference is caught`, and `python3 -m unittest tests.test_check_frames` passes (including native `saver-frames.exe` BMP verification on Windows/WSL). **Corrected 2026-12-17:** `D01 T03 §14` (`22ca9cb`) subsequently expanded `design/SPEC.md` and `design/check_preview.py` from 20 to 22 states (adding `drift-345` and `drift-490`), so `design/check_preview.py` now prints `22 states match, and every planted difference is caught` (a strict superset of the original 20 states).
+
+> **Verified:** 2026-12-17 | §8 | afa8f0ba824d9d7320867d34a4383d0b7afdd734
+> **Review:** `docs/reviews/d01-t01-s8.json`
 
 ## 9. Six screensaver programs from one source
 
@@ -511,6 +515,24 @@ Once Impossible SDK exposes `bool im_is_link(const char *path)` in Tier 0 `<impo
 - [ ] Commit: `tools: native junction refusal in saver-frames`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds and `python3 -m unittest tests.test_check_frames` passes including native `saver-frames.exe` Windows junction refusal.
+
+## 18. Align 22-state wording in frame checker tests
+
+`D01 T03 §14` (`22ca9cb`) expanded `design/SPEC.md` and `design/check_preview.py` from 20 to 22 states (adding `drift-345` and `drift-490`). Align remaining "20 states" labels in `tests/test_check_frames.py` (such as `test_all_20_states_mapping`) and verify the 22-state checkpoint wording.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** no
+**Threat model:** local Python test suite and documentation; no runtime or security boundary changes.
+
+**Build order:**
+
+1. Rename remaining "20 states" test labels/comments in `tests/test_check_frames.py` to match the 22-state contract in `design/SPEC.md` and `design/check_preview.py`. Done when: `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
+
+- [ ] Rename `test_all_20_states_mapping` and remaining "20 states" comments in `tests/test_check_frames.py` to 22 states matching `design/SPEC.md:145`. Done when: `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`. Cheaper substitute: leaving stale 20-state labels in tests.
+- [ ] Commit: `tests: align 22-state wording in test_check_frames`
+
+**Test checkpoint:** `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
 
 ## Verification
 
