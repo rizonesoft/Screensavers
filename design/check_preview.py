@@ -237,7 +237,7 @@ class _DirLock:
 
 
 def _recover_interrupted_txn(txn_dir, parent_dir):
-    """If an earlier writer crashed mid-replace, restore all persisted backups so no mixed set survives."""
+    """Recover an interrupted transaction: restore backups if in_progress, or finish cleanup if committed."""
     import json
     manifest_path = txn_dir / "manifest.json"
     if not manifest_path.is_file():
@@ -246,15 +246,16 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
-    for entry in manifest.get("entries", []):
-        dest = parent_dir / entry["name"]
-        bak_name = entry.get("backup")
-        if bak_name:
-            bak_path = txn_dir / bak_name
-            if bak_path.is_file():
-                os.replace(bak_path, dest)
-        elif entry.get("existed") is False and os.path.lexists(dest):
-            os.unlink(dest)
+    if manifest.get("state") != "committed":
+        for entry in manifest.get("entries", []):
+            dest = parent_dir / entry["name"]
+            bak_name = entry.get("backup")
+            if bak_name:
+                bak_path = txn_dir / bak_name
+                if bak_path.is_file():
+                    os.replace(bak_path, dest)
+            elif entry.get("existed") is False and os.path.lexists(dest):
+                os.unlink(dest)
     for child in list(txn_dir.iterdir()):
         try:
             child.unlink()
@@ -264,6 +265,16 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
         txn_dir.rmdir()
     except OSError as cleanup_exc:
         print(f"check_preview: failed to remove recovered txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+
+
+def _write_manifest(txn_dir, payload):
+    import json
+    tmp_m = txn_dir / ".manifest.tmp"
+    with open(tmp_m, "w", encoding="utf-8") as mh:
+        json.dump(payload, mh)
+        mh.flush()
+        os.fsync(mh.fileno())
+    os.replace(tmp_m, txn_dir / "manifest.json")
 
 
 def atomic_save_png_set(entries, optimize=False):
@@ -297,14 +308,12 @@ def atomic_save_png_set(entries, optimize=False):
                     manifest_entries.append({"name": dest.name, "existed": True, "backup": bak_name})
                 else:
                     manifest_entries.append({"name": dest.name, "existed": False, "backup": None})
-            manifest_path = txn_dir / "manifest.json"
-            with open(manifest_path, "w", encoding="utf-8") as mh:
-                json.dump({"entries": manifest_entries}, mh)
-                mh.flush()
-                os.fsync(mh.fileno())
+            _write_manifest(txn_dir, {"state": "in_progress", "entries": manifest_entries})
             for (dest, tmp), meta in zip(staged, manifest_entries):
                 os.replace(tmp, dest)
                 committed.append((dest, meta))
+            # Persist committed state BEFORE deleting any backup so crash during cleanup never restores old files.
+            _write_manifest(txn_dir, {"state": "committed", "entries": manifest_entries})
         except BaseException:
             # Roll back already-committed destinations from persisted on-disk backups (zero extra disk space needed).
             rollback_errors = []

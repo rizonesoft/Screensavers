@@ -419,7 +419,7 @@ The operator on 2026-12-17: "can the mountains be realistic 3D mountains?" They 
 - [x] Set near, middle and far ranges apart by air in `design/screensavers.html`. Done when: each farther range is paler and bluer, and at least three can be told apart. Cheaper substitute: one range.
 - [x] Keep the land dark under the curtains in `design/screensavers.html`. Done when: the sky stays the brightest half of each frame and the first picture still comes within 100 ms. Cheaper substitute: a lit postcard.
 - [x] Compare old and new side by side in `docs/design-log.md`. Done when: both pictures and the numbers stand together. Cheaper substitute: a sentence.
-- [ ] Commit: `design: real mountains`
+- [x] Commit: `design: real mountains`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with the new aurora frames, and fails against the old ones.
 

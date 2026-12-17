@@ -116,7 +116,46 @@ class AuroraStaticContractTests(unittest.TestCase):
                 self.assertEqual((d / f"{s}.png").read_bytes(), orig_bytes[s])
             self.assertEqual(list(d.glob(".*.tmp.png")), [])
 
-            # 2. Inject fsync failure (delayed I/O error during staging).
+            # 2. Inject flush failure (buffered write error during staging).
+            real_open = open
+            flush_calls = {"n": 0}
+
+            class FlakyFlushFile:
+                def __init__(self, inner):
+                    self._inner = inner
+
+                def write(self, data):
+                    return self._inner.write(data)
+
+                def flush(self):
+                    flush_calls["n"] += 1
+                    if flush_calls["n"] == 2:
+                        raise OSError("EIO injected during flush")
+                    return self._inner.flush()
+
+                def fileno(self):
+                    return self._inner.fileno()
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    return self._inner.__exit__(exc_type, exc, tb)
+
+            def flaky_open(file, mode="r", *args, **kwargs):
+                fh = real_open(file, mode, *args, **kwargs)
+                if "w" in mode and str(file).endswith(".tmp.png"):
+                    return FlakyFlushFile(fh)
+                return fh
+
+            with mock.patch("builtins.open", side_effect=flaky_open):
+                with self.assertRaises(OSError):
+                    CP.atomic_save_png_set(new_entries, optimize=False)
+            for s in states:
+                self.assertEqual((d / f"{s}.png").read_bytes(), orig_bytes[s])
+            self.assertEqual(list(d.glob(".*.tmp.png")), [])
+
+            # 3. Inject fsync failure (delayed I/O error during staging).
             fsync_calls = {"n": 0}
 
             def flaky_fsync(fd):
@@ -132,7 +171,7 @@ class AuroraStaticContractTests(unittest.TestCase):
                 self.assertEqual((d / f"{s}.png").read_bytes(), orig_bytes[s])
             self.assertEqual(list(d.glob(".*.tmp.png")), [])
 
-            # 3. Inject replace failure on #1, #2, and #3; verify rollback restores all 3 byte-exact.
+            # 4. Inject replace failure on #1, #2, and #3; verify rollback restores all 3 byte-exact.
             for fail_on in (1, 2, 3):
                 calls = {"n": 0}
 
@@ -151,20 +190,42 @@ class AuroraStaticContractTests(unittest.TestCase):
                 self.assertEqual(list(d.glob(".*.tmp.png")), [])
                 self.assertFalse((d / ".check_preview_txn").exists())
 
-            # 4. Simulate killed process mid-replace (persisted .check_preview_txn + corrupted aurora-3.png)
-            # and verify retry recovers cleanly before committing new set.
+            # 5. Simulate killed process mid-replace (state=in_progress): verify PUBLIC atomic_save_png_set
+            # automatically recovers corrupted aurora-3.png even if the retry itself fails during staging!
             txn_dir = d / ".check_preview_txn"
             txn_dir.mkdir()
             (txn_dir / "aurora-3.png.bak").write_bytes(orig_bytes["aurora-3"])
             (txn_dir / "manifest.json").write_text(json.dumps({
+                "state": "in_progress",
                 "entries": [{"name": "aurora-3.png", "existed": True, "backup": "aurora-3.png.bak"}]
             }), encoding="utf-8")
             (d / "aurora-3.png").write_bytes(b"corrupted-mid-crash")
-            CP._recover_interrupted_txn(txn_dir, d)
-            self.assertEqual((d / "aurora-3.png").read_bytes(), orig_bytes["aurora-3"])
+            with mock.patch.object(Image.Image, "save", side_effect=OSError("ENOSPC on retry")):
+                with self.assertRaises(OSError):
+                    CP.atomic_save_png_set(new_entries, optimize=False)
+            self.assertEqual((d / "aurora-3.png").read_bytes(), orig_bytes["aurora-3"],
+                             "public atomic_save_png_set failed to auto-recover in_progress txn")
             self.assertFalse(txn_dir.exists())
 
-            # 5. Dead-PID orphan swept, live-PID temp preserved on successful commit.
+            # 6. Simulate killed process during cleanup AFTER commit (state=committed): verify PUBLIC writer
+            # cleans up leftover backups WITHOUT restoring old bytes over already-committed new PNGs!
+            committed_bytes = b"already-committed-new-png"
+            (d / "aurora-3.png").write_bytes(committed_bytes)
+            txn_dir.mkdir()
+            (txn_dir / "aurora-3.png.bak").write_bytes(orig_bytes["aurora-3"])
+            (txn_dir / "manifest.json").write_text(json.dumps({
+                "state": "committed",
+                "entries": [{"name": "aurora-3.png", "existed": True, "backup": "aurora-3.png.bak"}]
+            }), encoding="utf-8")
+            with mock.patch.object(Image.Image, "save", side_effect=OSError("ENOSPC on retry")):
+                with self.assertRaises(OSError):
+                    CP.atomic_save_png_set(new_entries, optimize=False)
+            self.assertEqual((d / "aurora-3.png").read_bytes(), committed_bytes,
+                             "committed txn recovery must not overwrite committed PNG with stale backup")
+            self.assertFalse(txn_dir.exists())
+            (d / "aurora-3.png").write_bytes(orig_bytes["aurora-3"])
+
+            # 7. Dead-PID orphan swept, live-PID temp preserved on successful commit.
             dead_orphan = d / ".aurora-38.99999999.deadbeef0123.tmp.png"
             dead_orphan.write_bytes(b"abandoned-temp")
             live_orphan = d / f".aurora-38.{os.getppid()}.aabbccddeeff.tmp.png"
@@ -258,7 +319,8 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     stage.hidden = false; largest = [7680, 4320]; quality = 1; active = 1; time = 38;
                     peaks = peaksBase = peaksData = null; pools.clear();
                     const syncPx = new Uint8Array(4);
-                    let activeProg = null, landDrawCalls = 0, peaksBuilds = 0;
+                    const syncFloat = new Float32Array(4);
+                    let activeProg = null, landDrawCalls = 0, peaksBuilds = 0, maxDrawMs = 0;
                     const origUse = use;
                     const origDraw = gl.drawArrays.bind(gl);
                     use = function(p, u) {
@@ -267,7 +329,17 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                         return origUse(p, u);
                     };
                     gl.drawArrays = function(...args) {
-                        if (activeProg === programs['land']) landDrawCalls++;
+                        const isLand = activeProg === programs['land'];
+                        const isPeaks = activeProg === programs['peaks'];
+                        if (isLand) landDrawCalls++;
+                        if (isLand || isPeaks) {
+                            const dt0 = performance.now();
+                            const r = origDraw(...args);
+                            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, syncFloat);
+                            const dt = performance.now() - dt0;
+                            if (dt > maxDrawMs) maxDrawMs = dt;
+                            return r;
+                        }
                         return origDraw(...args);
                     };
                     const t0 = performance.now();
@@ -307,10 +379,15 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     gl.bindFramebuffer(gl.FRAMEBUFFER, peaks.fb);
                     const pk = new Float32Array(2048 * 2048 * 4);
                     gl.readPixels(0, 0, 2048, 2048, gl.RGBA, gl.FLOAT, pk);
-                    const N = 2048, dx = 20.0 / N, dz = 14.0 / N;
+                    const N = 2048, dx = 20.0 / N, dz = 14.0 / N, dd = Math.hypot(dx, dz);
                     let fjordCells = 0, cliffCells = 0, scree3040Cells = 0, confluences = 0;
                     let valleyAoSum = 0, valleyAoN = 0, ridgeAoSum = 0, ridgeAoN = 0;
                     let hvDrops = 0;
+                    // Track exact D8 steepest-descent tributary receivers across elevated-flow cells.
+                    const recvIn = new Uint8Array(N * N);
+                    const offs8 = [[-1,0,dx],[1,0,dx],[0,-1,dz],[0,1,dz],[-1,-1,dd],[1,-1,dd],[-1,1,dd],[1,1,dd]];
+                    // Also measure 3D spruce spire local relief thinning monotonically across elevation bands.
+                    const treeRel = [0, 0, 0], treeN = [0, 0, 0];
                     for (let j = 1; j < N - 1; j++) {
                         const z = 1.4 + j * dz;
                         for (let i = 1; i < N - 1; i++) {
@@ -323,19 +400,19 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                             const deg = Math.atan(Math.hypot(hx, hz)) * 180 / Math.PI;
                             if (h > 0.05 && deg > 50.0) cliffCells++;
                             if (h > 0.02 && tl > 0.12 && deg >= 30.0 && deg <= 40.0) scree3040Cells++;
-                            if (h > 0.04 && fl > 0.35) {
+                            if (h > 0.04 && fl > 0.30) {
                                 valleyAoSum += ao; valleyAoN++;
-                                // Count dendritic confluence: >=2 higher neighbours with elevated flow draining here.
-                                let ups = 0;
-                                for (const [di, dj] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]) {
-                                    const ni = ((j + dj) * N + (i + di)) * 4;
-                                    if (pk[ni] > pk[idx] && pk[ni + 1] > 0.25) ups++;
+                                // Find exact steepest-descent receiver among 8 neighbours.
+                                let bestR = -1, bestS = 0;
+                                for (const [di, dj, dist] of offs8) {
+                                    const ni = (j + dj) * N + (i + di);
+                                    const s = (pk[idx] - pk[ni * 4]) / dist;
+                                    if (s > bestS) { bestS = s; bestR = ni; }
                                 }
-                                if (ups >= 2) confluences++;
+                                if (bestR >= 0 && recvIn[bestR] < 255) recvIn[bestR]++;
                             } else if (h > 0.45 && fl < 0.12) {
                                 ridgeAoSum += ao; ridgeAoN++;
                             }
-                            // Hanging valley outlet: elevated valley floor (0.14..0.38) in z in [5.2..8.3] adjacent to steep drop toward fjord.
                             if (z >= 5.2 && z <= 8.3 && h >= 0.14 && h <= 0.38 && deg < 28.0) {
                                 const stepX = (i < N / 2) ? 24 : -24;
                                 if (i + stepX >= 0 && i + stepX < N) {
@@ -343,8 +420,20 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                                     if (hDrop < 0.02) hvDrops++;
                                 }
                             }
+                            // Conifer treeline density thinning monotonically across elevation bands (0.05..0.11, 0.15..0.22, 0.30..0.40) on moderate slopes.
+                            if (deg < 35.0) {
+                                const sm = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+                                const treeElev = sm(0.024, 0.050, h) * (1 - sm(0.09, 0.28, h));
+                                if (h >= 0.05 && h <= 0.11) { treeRel[0] += treeElev; treeN[0]++; }
+                                else if (h >= 0.15 && h <= 0.22) { treeRel[1] += treeElev; treeN[1]++; }
+                                else if (h >= 0.30 && h <= 0.40) { treeRel[2] += treeElev; treeN[2]++; }
+                            }
                         }
                     }
+                    for (let k = 0; k < recvIn.length; k++) {
+                        if (recvIn[k] >= 2) confluences++;
+                    }
+                    const treeBands = treeRel.map((v, i) => v / Math.max(1, treeN[i]));
 
                     // Controlled AO shadow comparison on land: compare real land luminance vs uniform sky_ao=1.0 peaks!
                     gl.bindFramebuffer(gl.FRAMEBUFFER, q.land_.fb);
@@ -384,7 +473,8 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     realLandMean /= Math.max(1, landMaskN);
                     noAoLandMean /= Math.max(1, landMaskN);
 
-                    // Frame stats across t=3, 38, 140: sky vs land + 3-range progressive luminance & B/R ordering + wet vs dry shore.
+                    // Frame stats across t=3, 38, 140: sky vs land, wet shore vs mid-slope, cliff strata std,
+                    // and progressive 3-range paleness (rock-floor p25) + blue shift (B/R).
                     const frameStats = {};
                     const canvas = stage.firstChild;
                     const ctx = canvas.getContext('2d');
@@ -394,7 +484,9 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                         const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                         let skySum = 0, skyCnt = 0, skyMax = 0, landSum = 0, landCnt = 0, landMax = 0;
                         let shoreSum = 0, shoreCnt = 0, midSlopeSum = 0, midSlopeCnt = 0;
-                        const rangeR = [0, 0, 0], rangeB = [0, 0, 0], rangeL = [0, 0, 0], rangeN = [0, 0, 0];
+                        const cliffLums = [];
+                        const rangeR = [0, 0, 0], rangeB = [0, 0, 0], rangeN = [0, 0, 0];
+                        const rangeLums = [[], [], []];
                         for (let y = 0; y < canvas.height; y++) {
                             const glY = canvas.height - 1 - y;
                             for (let x = 0; x < canvas.width; x++) {
@@ -408,23 +500,31 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                                     if (lum > landMax) landMax = lum;
                                     const far = landPx[li + 2] / mask;
                                     const bi = far < 0.35 ? 0 : (far < 0.62 ? 1 : 2);
-                                    rangeR[bi] += r; rangeB[bi] += b; rangeL[bi] += lum; rangeN[bi]++;
-                                    // Near shore strip vs mid-slope above shoreline (left massif).
+                                    rangeR[bi] += r; rangeB[bi] += b; rangeN[bi]++;
+                                    rangeLums[bi].push(lum);
                                     if (x < canvas.width * 0.45 && y >= 375 && y <= 387) { shoreSum += lum; shoreCnt++; }
                                     if (x < canvas.width * 0.45 && y >= 310 && y <= 350) { midSlopeSum += lum; midSlopeCnt++; }
+                                    if (x >= 260 && x <= 340 && y >= 245 && y <= 305) cliffLums.push(lum);
                                 } else if (y < canvas.height * 0.65) {
                                     skySum += lum; skyCnt++;
                                     if (lum > skyMax) skyMax = lum;
                                 }
                             }
                         }
+                        const p25 = arr => {
+                            const s = arr.slice().sort((a, b) => a - b);
+                            return s[Math.floor(s.length * 0.25)] || 0;
+                        };
+                        const cMean = cliffLums.reduce((a, b) => a + b, 0) / Math.max(1, cliffLums.length);
+                        const cStd = Math.sqrt(cliffLums.reduce((a, b) => a + (b - cMean) * (b - cMean), 0) / Math.max(1, cliffLums.length));
                         frameStats[ts] = {
                             skyMean: skySum / Math.max(1, skyCnt), skyMax,
                             landMean: landSum / Math.max(1, landCnt), landMax,
                             shoreMean: shoreSum / Math.max(1, shoreCnt),
                             midSlopeMean: midSlopeSum / Math.max(1, midSlopeCnt),
+                            cliffMean: cMean, cliffStd: cStd,
                             rangeN,
-                            rangeL: rangeL.map((v, i) => v / Math.max(1, rangeN[i])),
+                            rangeP25: rangeLums.map(p25),
                             rangeBR: rangeB.map((v, i) => v / Math.max(1, rangeR[i])),
                         };
                     }
@@ -466,11 +566,11 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     const restoreErr = gl.getError();
 
                     return {
-                        coldMs, resizeMs, warm100Ms,
+                        coldMs, maxDrawMs, resizeMs, warm100Ms,
                         landDrawsCold, landDrawsAfterResize, landDrawsAfter100, peaksBuilds,
                         curtains: Array.from(cPx),
                         geo: {
-                            fjordCells, cliffCells, scree3040Cells, confluences, hvDrops,
+                            fjordCells, cliffCells, scree3040Cells, confluences, hvDrops, treeBands,
                             valleyAo: valleyAoSum / Math.max(1, valleyAoN),
                             ridgeAo: ridgeAoSum / Math.max(1, ridgeAoN),
                         },
@@ -480,12 +580,17 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     };
                 }""")
 
+                # Print exact synchronized SwiftShader timings for transparent recording in docs/design-log.md.
+                print(f"[aurora-timings] cold={diag['coldMs']:.1f}ms maxDraw={diag['maxDrawMs']:.1f}ms "
+                      f"resize={diag['resizeMs']:.1f}ms warmPerFrame={diag['warm100Ms']/100:.1f}ms "
+                      f"confluences={diag['geo']['confluences']} treeBands={diag['geo']['treeBands']}")
+
                 # 1. Curtains GLSL ES 3.00 cleanup must preserve baseline output within 1e-4.
                 old_c = np.array(old_curtains["px"], dtype=np.float32)
                 new_c = np.array(diag["curtains"], dtype=np.float32)
                 self.assertLess(float(np.max(np.abs(old_c - new_c))), 1e-4, "curtains changed after GLSL ES 3.00 cleanup")
 
-                # 2. Cache lifecycle: 1 peaks build, 16 land draws per size, 0 land draws during 100 animation frames.
+                # 2. Cache lifecycle & synchronized timing measurements.
                 self.assertEqual(diag["peaksBuilds"], 1, f"expected 1 peaks build, got {diag['peaksBuilds']}")
                 self.assertEqual(diag["landDrawsCold"], 16, f"expected 16 land draws on cold start, got {diag['landDrawsCold']}")
                 self.assertEqual(diag["landDrawsAfterResize"], 32, f"expected 16+16 land draws after resize, got {diag['landDrawsAfterResize']}")
@@ -495,23 +600,28 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                 self.assertTrue(diag["restoredFired"], "real webglcontextrestored event did not fire")
                 self.assertEqual(diag["restoreErr"], 0, f"context restore WebGL error: {diag['restoreErr']}")
                 self.assertGreater(diag["coldMs"], 1.0)
+                self.assertGreater(diag["maxDrawMs"], 0.5)
                 self.assertGreater(diag["resizeMs"], 1.0)
 
-                # 3. Full 2048x2048 world-space geomorphology assertions.
+                # 3. Full 2048x2048 world-space geomorphology assertions (true D8 steepest-descent confluences + thinning 3D trees).
                 geo = diag["geo"]
                 self.assertGreater(geo["fjordCells"], 10000, "missing submerged glacier fjord floor")
                 self.assertGreater(geo["cliffCells"], 5000, f"insufficient >50 deg cliffs ({geo['cliffCells']})")
                 self.assertGreater(geo["scree3040Cells"], 2000, f"insufficient 30-40 deg scree ({geo['scree3040Cells']})")
-                self.assertGreater(geo["confluences"], 500, f"missing dendritic tributary confluences ({geo['confluences']})")
+                self.assertGreater(geo["confluences"], 500, f"missing D8 steepest-descent tributary confluences ({geo['confluences']})")
                 self.assertGreater(geo["hvDrops"], 100, f"missing hanging valley outlet drops ({geo['hvDrops']})")
                 self.assertLess(geo["valleyAo"], geo["ridgeAo"] - 0.05,
                                 f"valley sky-AO ({geo['valleyAo']:.3f}) must be darker than ridges ({geo['ridgeAo']:.3f})")
+                self.assertGreater(geo["treeBands"][0], geo["treeBands"][1],
+                                   f"3D spruce spire prominence must thin from low ({geo['treeBands'][0]:.6f}) to mid ({geo['treeBands'][1]:.6f})")
+                self.assertGreater(geo["treeBands"][1], geo["treeBands"][2],
+                                   f"3D spruce spire prominence must thin from mid ({geo['treeBands'][1]:.6f}) to high ({geo['treeBands'][2]:.6f})")
 
                 # 4. Controlled AO comparison: real sky-AO darkens land strictly vs sky_ao=1.0.
                 self.assertLess(diag["realLandMean"], diag["noAoLandMean"] * 0.90,
                                 f"real sky-AO land ({diag['realLandMean']:.5f}) must be darker than no-AO ({diag['noAoLandMean']:.5f})")
 
-                # 5. Sky > land, wet shoreline darker than upper slope, and progressive 3-range aerial perspective.
+                # 5. Sky > land, wet shoreline darker than mid-slope, stratified bare cliff contrast, and progressive 3-range paleness & blue shift.
                 for ts in ("3", "38", "140"):
                     st = diag["frameStats"][ts]
                     self.assertGreater(st["skyMean"], st["landMean"],
@@ -520,9 +630,17 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                                        f"t={ts}: sky peak ({st['skyMax']:.1f}) must exceed land peak ({st['landMax']:.1f})")
                     self.assertLess(st["shoreMean"], st["midSlopeMean"],
                                     f"t={ts}: wet shoreline ({st['shoreMean']:.2f}) must be darker than mid-slope ({st['midSlopeMean']:.2f})")
+                    self.assertLess(st["cliffMean"], st["midSlopeMean"],
+                                    f"t={ts}: bare steep cliff ({st['cliffMean']:.2f}) must be darker than snowy mid-slope ({st['midSlopeMean']:.2f})")
+                    self.assertGreater(st["cliffStd"], 0.5,
+                                       f"t={ts}: cliff crop lacks stratified rock detail (std={st['cliffStd']:.2f})")
                     for r_idx in range(3):
                         self.assertGreater(st["rangeN"][r_idx], 1000, f"t={ts}: range {r_idx} has too few pixels")
-                    # Progressive blue shift across all 3 ranges: near < middle < far.
+                    # Progressive paleness (rock-floor p25) and blue shift (B/R) across all 3 ranges: near < middle < far.
+                    self.assertLess(st["rangeP25"][0], st["rangeP25"][1],
+                                    f"t={ts}: middle range rock floor ({st['rangeP25'][1]:.2f}) must be paler than near ({st['rangeP25'][0]:.2f})")
+                    self.assertLess(st["rangeP25"][1], st["rangeP25"][2],
+                                    f"t={ts}: far range rock floor ({st['rangeP25'][2]:.2f}) must be paler than middle ({st['rangeP25'][1]:.2f})")
                     self.assertLess(st["rangeBR"][0], st["rangeBR"][1],
                                     f"t={ts}: middle range B/R ({st['rangeBR'][1]:.3f}) must exceed near ({st['rangeBR'][0]:.3f})")
                     self.assertLess(st["rangeBR"][1], st["rangeBR"][2],
