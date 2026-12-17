@@ -371,8 +371,23 @@ class ShaderBuildAndVerificationTests(unittest.TestCase):
                 self.assertNotEqual(gen_after_xproc, child_held)
                 self.assertTrue(child_held.is_dir(), "publisher with different TMPDIR deleted child-held generation")
             finally:
-                release_flag.write_text("go", encoding="utf-8")
-                child_proc.wait(timeout=10)
+                try:
+                    release_flag.write_text("go", encoding="utf-8")
+                except OSError:
+                    pass
+                try:
+                    child_proc.wait(timeout=10)
+                except _sp.TimeoutExpired:
+                    if os.name == "nt":
+                        _sp.run(["taskkill", "/T", "/F", "/PID", str(child_proc.pid)],
+                                stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                    else:
+                        import signal as _sig
+                        try:
+                            os.killpg(child_proc.pid, _sig.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                    child_proc.wait(timeout=5)
             self.assertEqual(child_proc.returncode, 0)
             # Next publish after child exits prunes child_held cleanly.
             gen4 = BS.publish_generation(out_dir, [("a.c", n1), ("b.c", n2)])
