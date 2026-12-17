@@ -16,6 +16,7 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import secrets
 import subprocess
 import sys
@@ -57,7 +58,10 @@ def to_exe_path_arg(path):
     """Convert a POSIX path to a Windows path when invoking a Windows .exe from WSL."""
     p = str(Path(path).resolve())
     if is_wsl():
-        res = subprocess.run(["wslpath", "-w", p], capture_output=True, text=True, timeout=10)
+        try:
+            res = subprocess.run(["wslpath", "-w", p], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(f"wslpath -w failed for {p}: {exc}") from exc
         if res.returncode != 0:
             raise RuntimeError(f"wslpath -w failed for {p}: {res.stderr.strip()}")
         return res.stdout.strip()
@@ -68,8 +72,10 @@ def discover_exe(explicit=None):
     """Locate saver-frames.exe from --exe, IMPOSSIBLE_BUILD, or host-specific SDK build directories."""
     if explicit is not None:
         p = Path(explicit)
-        if CP.is_link_or_junction(p):
-            raise RuntimeError(f"--exe must not be a symlink or junction: {p}")
+        if CP.has_traversal(p):
+            raise RuntimeError(f"--exe must not contain '..' traversal: {p}")
+        if CP.has_link_or_junction_ancestor(p):
+            raise RuntimeError(f"--exe (or an ancestor) must not be a symlink or junction: {p}")
         if not p.is_file():
             raise RuntimeError(f"--exe not found: {p}")
         return p
@@ -83,7 +89,7 @@ def discover_exe(explicit=None):
         candidates.append(ROOT / "build" / "linux" / "saver-frames.exe")
     candidates.append(ROOT / "build" / "saver-frames.exe")
     for cand in candidates:
-        if cand.is_file() and not CP.is_link_or_junction(cand):
+        if cand.is_file() and not CP.has_link_or_junction_ancestor(cand):
             return cand
     searched = ", ".join(str(c) for c in candidates)
     raise RuntimeError(
@@ -116,6 +122,28 @@ def state_to_native_args(state, width, height, out_path):
     return args
 
 
+def _parse_scratch_from_toml(text):
+    """Read paths.scratch from TOML on Python 3.11+ (tomllib) or Python 3.10 (fallback parser)."""
+    try:
+        import tomllib
+        data = tomllib.loads(text)
+        return data.get("paths", {}).get("scratch")
+    except ImportError:
+        in_paths = False
+        for raw_line in text.splitlines():
+            line = raw_line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if line.startswith("[") and line.endswith("]"):
+                in_paths = line.strip("[]").strip() == "paths"
+                continue
+            if in_paths:
+                m = re.match(r'^scratch\s*=\s*["\']([^"\']+)["\']\s*$', line)
+                if m:
+                    return m.group(1)
+        return None
+
+
 def resolve_scratch_root(explicit=None):
     """Resolve scratch root per AGENTS.md: --scratch, .conclave/local.toml, .private/local.toml, or OS temp."""
     if explicit is not None:
@@ -124,23 +152,21 @@ def resolve_scratch_root(explicit=None):
         cfg = ROOT / rel
         if cfg.is_file():
             try:
-                import tomllib
-                data = tomllib.loads(cfg.read_text(encoding="utf-8"))
-                scratch = data.get("paths", {}).get("scratch")
+                scratch = _parse_scratch_from_toml(cfg.read_text(encoding="utf-8"))
                 if scratch:
                     return Path(scratch)
             except (OSError, ValueError) as exc:
                 print(f"check_frames: ignoring unreadable scratch config {cfg}: {exc}", file=sys.stderr)
-    if is_wsl() and Path("/mnt/r/scratch").is_dir():
-        return Path("/mnt/r/scratch")
     return Path(tempfile.gettempdir())
 
 
 def make_scratch_run_dir(scratch_root):
-    """Create a unique per-run scratch directory, refusing symlinks/junctions."""
+    """Create a unique per-run scratch directory, refusing traversal and symlinks/junctions on any ancestor."""
     root = Path(scratch_root)
-    if CP.is_link_or_junction(root):
-        raise OSError(f"scratch directory must not be a symlink or junction: {root}")
+    if CP.has_traversal(root):
+        raise OSError(f"scratch directory must not contain '..' traversal: {root}")
+    if CP.has_link_or_junction_ancestor(root):
+        raise OSError(f"scratch directory (or an ancestor) must not be a symlink or junction: {root}")
     root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_dir = root / f"check_frames-{stamp}-{os.getpid()}-{secrets.token_hex(4)}"
@@ -169,34 +195,48 @@ def atomic_write_json(path, payload):
         raise
 
 
-def _pearson(a, b):
-    a_flat = a.astype(np.float64).ravel()
-    b_flat = b.astype(np.float64).ravel()
-    a_zero = a_flat - a_flat.mean()
-    b_zero = b_flat - b_flat.mean()
-    denom = float(np.sqrt(np.dot(a_zero, a_zero) * np.dot(b_zero, b_zero)))
+def _pearson_f32(a, b):
+    a_mean = float(a.mean(dtype=np.float64))
+    b_mean = float(b.mean(dtype=np.float64))
+    a_var = float(((a - a_mean) ** 2).sum(dtype=np.float64))
+    b_var = float(((b - b_mean) ** 2).sum(dtype=np.float64))
+    denom = float(np.sqrt(a_var * b_var))
     if denom < 1e-12:
-        return 1.0 if np.allclose(a_flat, b_flat, atol=1e-6) else 0.0
-    return float(np.dot(a_zero, b_zero) / denom)
+        return 1.0 if np.allclose(a, b, atol=1e-5) else 0.0
+    cov = float(((a - a_mean) * (b - b_mean)).sum(dtype=np.float64))
+    return cov / denom
+
+
+def _zm_mse_f32(a, b):
+    a_c = a - np.float32(a.mean(dtype=np.float64))
+    b_c = b - np.float32(b.mean(dtype=np.float64))
+    diff = a_c - b_c
+    return float((diff * diff).mean(dtype=np.float64))
 
 
 def compare_tiles(want, got):
-    """Compare two equal-shape RGB arrays over 16 x 9 tiles (<= 12.0 mean RGB steps) and composition alignment."""
-    want_luma = want.astype(np.float64).mean(axis=2)
-    got_luma = got.astype(np.float64).mean(axis=2)
-    row_slices = np.array_split(np.arange(want.shape[0]), TILE_ROWS)
-    col_slices = np.array_split(np.arange(want.shape[1]), TILE_COLS)
+    """Compare equal-shape RGB arrays (>= 16x9) over 144 tiles (<= 12.0 steps) and composition alignment."""
+    height, width = want.shape[0], want.shape[1]
+    if width < TILE_COLS or height < TILE_ROWS:
+        return {
+            "ok": False,
+            "detail": f"dimensions {width}x{height} too small for {TILE_COLS}x{TILE_ROWS} tile comparison",
+            "tile_max_diff": None,
+            "composition_corr": None,
+            "failing_tiles": [],
+        }
+
+    row_slices = np.array_split(np.arange(height), TILE_ROWS)
+    col_slices = np.array_split(np.arange(width), TILE_COLS)
     failing_tiles = []
     max_diff = 0.0
     for r_idx, rows in enumerate(row_slices):
-        if len(rows) == 0:
-            continue
+        r0, r1 = int(rows[0]), int(rows[-1]) + 1
         for c_idx, cols in enumerate(col_slices):
-            if len(cols) == 0:
-                continue
-            samples = int(len(rows) * len(cols) * 3)
-            w_sum = int(want[np.ix_(rows, cols)].sum(dtype=np.int64))
-            g_sum = int(got[np.ix_(rows, cols)].sum(dtype=np.int64))
+            c0, c1 = int(cols[0]), int(cols[-1]) + 1
+            samples = (r1 - r0) * (c1 - c0) * 3
+            w_sum = int(want[r0:r1, c0:c1].sum(dtype=np.int64))
+            g_sum = int(got[r0:r1, c0:c1].sum(dtype=np.int64))
             abs_sum_diff = abs(w_sum - g_sum)
             diff = abs_sum_diff / samples
             if diff > max_diff:
@@ -210,27 +250,28 @@ def compare_tiles(want, got):
                     "diff": round(diff, 3),
                 })
 
-    corr0 = _pearson(want_luma, got_luma)
+    want_luma = want.mean(axis=2, dtype=np.float32)
+    got_luma = got.mean(axis=2, dtype=np.float32)
+    corr0 = _pearson_f32(want_luma, got_luma)
+
     shifted_better = False
     best_shift = None
-    if want_luma.shape[0] >= 3 and want_luma.shape[1] >= 3 and float(want_luma.std()) > 1e-6:
-        # Compare on the same interior region so edge clipping never biases zero-lag vs 1-px lag.
-        want_in = want_luma[1:-1, 1:-1]
-        got_in = got_luma[1:-1, 1:-1]
-        corr_in0 = _pearson(want_in, got_in)
-        shifts_in = [
-            ("dx=+1", want_in, got_luma[1:-1, 2:]),
-            ("dx=-1", want_in, got_luma[1:-1, :-2]),
-            ("dy=+1", want_in, got_luma[2:, 1:-1]),
-            ("dy=-1", want_in, got_luma[:-2, 1:-1]),
-        ]
-        best_s_corr = corr_in0
-        for label, a_sub, b_sub in shifts_in:
-            sc = _pearson(a_sub, b_sub)
-            if sc > best_s_corr + 1e-4:
-                best_s_corr = sc
-                best_shift = (label, sc, corr_in0)
-                shifted_better = True
+    if float(want_luma.std(dtype=np.float64)) > 1e-6:
+        mse0 = _zm_mse_f32(want_luma, got_luma)
+        if mse0 > 1e-9:
+            shifts = (
+                ("dx=+1", want_luma[:, :-1], got_luma[:, 1:]),
+                ("dx=-1", want_luma[:, 1:], got_luma[:, :-1]),
+                ("dy=+1", want_luma[:-1, :], got_luma[1:, :]),
+                ("dy=-1", want_luma[1:, :], got_luma[:-1, :]),
+            )
+            best_mse = mse0
+            for label, w_sub, g_sub in shifts:
+                s_mse = _zm_mse_f32(w_sub, g_sub)
+                if s_mse < best_mse:
+                    best_mse = s_mse
+                    best_shift = (label, s_mse, mse0)
+                    shifted_better = True
 
     reasons = []
     if failing_tiles:
@@ -238,7 +279,9 @@ def compare_tiles(want, got):
     if corr0 < COMPOSITION_MIN_CORR:
         reasons.append(f"composition correlation {corr0:.3f} below {COMPOSITION_MIN_CORR:.2f}")
     if shifted_better and best_shift is not None:
-        reasons.append(f"frame appears displaced ({best_shift[0]} corr {best_shift[1]:.4f} > aligned {best_shift[2]:.4f})")
+        reasons.append(
+            f"frame appears displaced ({best_shift[0]} MSE {best_shift[1]:.4f} < aligned {best_shift[2]:.4f})"
+        )
     detail = "; ".join(reasons) if reasons else None
     return {
         "ok": detail is None,
@@ -247,6 +290,23 @@ def compare_tiles(want, got):
         "composition_corr": round(corr0, 4),
         "failing_tiles": failing_tiles,
     }
+
+
+def tile_controls(refs):
+    """Per-run negative controls for --tiles: shifted by 1 px, two-thirds bright, and another moment must all fail."""
+    for state, frame in refs.items():
+        name = CP.STATES[state][0]
+        moment = next(
+            refs[other] for other, (saver, *_) in CP.STATES.items()
+            if saver == name and other in refs and CP.STATES[other][1] != CP.STATES[state][1]
+        )
+        for what, changed in (
+            ("shifted by one pixel", np.roll(frame, 1, axis=1)),
+            ("two thirds as bright", (frame * 0.67).astype(np.uint8)),
+            ("drawn at another moment", moment),
+        ):
+            if compare_tiles(frame, changed)["ok"]:
+                yield f"{state}: tile comparison accepts it {what}"
 
 
 def write_failure_artifact(run_dir, state, saver, mode, reason, detail, expected_size,
@@ -289,30 +349,40 @@ def write_failure_artifact(run_dir, state, saver, mode, reason, detail, expected
 
 
 def render_native_states(exe_path, wanted, size, out_png_dir):
-    """Run saver-frames.exe for each state in wanted, converting each BMP losslessly to PNG."""
+    """Run saver-frames.exe for each state in wanted, converting valid BMPs losslessly to PNG.
+
+    Returns a dict of per-state native failures ({state: (reason, detail)}) for missing or corrupt BMPs
+    so the caller records state-specific diagnostics in scratch; raises RuntimeError on host/launch errors.
+    """
     if not can_run_windows_exe():
         raise RuntimeError(
             "cannot execute Windows binary saver-frames.exe on this host "
             "(run on Windows or WSL, or pass --candidate DIR for offline Linux comparison)"
         )
+    native_faults = {}
     with tempfile.TemporaryDirectory(prefix="saver_frames_bmp_") as bmp_tmp:
         bmp_dir = Path(bmp_tmp)
         for state in wanted:
             bmp_path = bmp_dir / f"{state}.bmp"
             out_arg = to_exe_path_arg(bmp_path)
             cmd = [str(exe_path), *state_to_native_args(state, size[0], size[1], out_arg)]
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise RuntimeError(f"failed launching saver-frames for {state}: {exc}") from exc
             if res.returncode != 0:
                 detail = (res.stdout + "\n" + res.stderr).strip()
                 raise RuntimeError(f"saver-frames failed for {state} (exit {res.returncode}): {detail}")
             if not bmp_path.is_file():
-                raise RuntimeError(f"saver-frames exited 0 but did not create {bmp_path}")
+                native_faults[state] = ("missing", f"saver-frames exited 0 without creating {bmp_path.name}")
+                continue
             try:
-                with Image.open(bmp_path) as img:
-                    rgb = img.convert("RGB")
-                    CP.atomic_save_png(rgb, out_png_dir / f"{state}.png", optimize=False)
-            except (OSError, UnidentifiedImageError, ValueError) as exc:
-                raise RuntimeError(f"saver-frames wrote corrupt BMP for {state}: {exc}") from exc
+                arr = CP.verify_and_open_rgb(bmp_path)
+                CP.atomic_save_png(Image.fromarray(arr), out_png_dir / f"{state}.png", optimize=False)
+            except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
+                native_faults[state] = ("corrupt", f"saver-frames wrote corrupt BMP: {exc}")
+                (out_png_dir / f"{state}.png").write_bytes(b"corrupt-native-bmp")
+    return native_faults
 
 
 def format_failure_line(state, reason, detail, json_path, png_path, metrics_dict, tile_info=None):
@@ -356,6 +426,12 @@ def main(argv=None):
                 file=sys.stderr,
             )
             return 2
+        if size[0] < TILE_COLS or size[1] < TILE_ROWS:
+            print(
+                f"check_frames: --tiles requires size >= {TILE_COLS}x{TILE_ROWS}, got {size[0]}x{size[1]}",
+                file=sys.stderr,
+            )
+            return 2
 
     try:
         frames_dir = CP.check_safe_dir(args.frames, "--frames", must_exist=True)
@@ -377,8 +453,8 @@ def main(argv=None):
 
     wanted = [state for state, (name, *_) in CP.STATES.items() if name in args.savers]
 
-    # Load and validate reference frames first.
-    refs = {}
+    # Validate reference paths and dimensions (header-only in strict mode to avoid holding 8K arrays across processes).
+    ref_paths = {}
     for state in wanted:
         try:
             ref_path = CP.check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
@@ -389,26 +465,28 @@ def main(argv=None):
             print(f"check_frames: missing reference frame {ref_path}", file=sys.stderr)
             return 2
         try:
-            arr = CP.load_rgb_image(ref_path, f"reference {state}")
-        except SystemExit as exc:
-            print(str(exc), file=sys.stderr)
+            with Image.open(ref_path) as probe:
+                ref_size = probe.size
+        except (OSError, UnidentifiedImageError, ValueError) as exc:
+            print(f"check_frames: reference {state}: unreadable image {ref_path}: {exc}", file=sys.stderr)
             return 2
-        if (arr.shape[1], arr.shape[0]) != size:
+        if ref_size != size:
             print(
-                f"check_frames: reference {state} is {arr.shape[1]}x{arr.shape[0]}, not requested {size[0]}x{size[1]}",
+                f"check_frames: reference {state} is {ref_size[0]}x{ref_size[1]}, not requested {size[0]}x{size[1]}",
                 file=sys.stderr,
             )
             return 1
-        refs[state] = arr
+        ref_paths[state] = ref_path
 
     temp_ctx = None
+    native_faults = {}
     try:
         if cand_dir_checked is None:
             try:
                 exe_path = discover_exe(args.exe)
                 temp_ctx = tempfile.TemporaryDirectory(prefix="check_frames_cand_")
                 cand_dir = Path(temp_ctx.name)
-                render_native_states(exe_path, wanted, size, cand_dir)
+                native_faults = render_native_states(exe_path, wanted, size, cand_dir)
             except RuntimeError as exc:
                 print(f"check_frames: {exc}", file=sys.stderr)
                 return 2
@@ -427,7 +505,6 @@ def main(argv=None):
             return run_dir
 
         if not args.tiles:
-            # Delegate strict pixel acceptance to design/check_preview.py.
             cp_cmd = [
                 sys.executable, "-B", str(ROOT / "design" / "check_preview.py"),
                 "--candidate", str(cand_dir),
@@ -435,13 +512,81 @@ def main(argv=None):
                 "--size", f"{size[0]}x{size[1]}",
                 "--savers", *args.savers,
             ]
-            cp_res = subprocess.run(cp_cmd, capture_output=True, text=True, timeout=180)
-            if cp_res.returncode == 0:
+            try:
+                cp_res = subprocess.run(cp_cmd, capture_output=True, text=True, timeout=180)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                print(f"check_frames: failed running design/check_preview.py: {exc}", file=sys.stderr)
+                return 2
+            if cp_res.returncode == 0 and not native_faults:
                 print(cp_res.stdout.strip())
                 return 0
-            # Diagnose each failing state and write scratch artifacts.
+            # Diagnose each failing state lazily (decoding one reference at a time) and write scratch artifacts.
             for state in wanted:
                 saver = CP.STATES[state][0]
+                if state in native_faults:
+                    reason, detail = native_faults[state]
+                    actual_size, want_arr, got = None, None, None
+                else:
+                    try:
+                        cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
+                    except SystemExit as exc:
+                        print(str(exc), file=sys.stderr)
+                        return 2
+                    want_arr = None
+                    if not cpath.is_file():
+                        reason, detail, actual_size, got = "missing", "was not drawn", None, None
+                    else:
+                        try:
+                            got = CP.verify_and_open_rgb(cpath)
+                        except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
+                            reason, detail, actual_size, got = "corrupt", f"corrupt image: {exc}", None, None
+                        else:
+                            actual_size = (got.shape[1], got.shape[0])
+                            if actual_size != size:
+                                reason = "size_mismatch"
+                                detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
+                            else:
+                                want_arr = CP.load_rgb_image(ref_paths[state], f"reference {state}")
+                                fault = CP.compare(saver, want_arr, got)
+                                if fault is None:
+                                    continue
+                                reason, detail = "pixel_limit", fault
+                try:
+                    rdir = ensure_run_dir()
+                    jpath, ppath, mdict = write_failure_artifact(
+                        rdir, state, saver, mode, reason, detail, size,
+                        actual_size=actual_size, want=want_arr, got=got,
+                    )
+                except OSError as exc:
+                    print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
+                    return 2
+                failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
+            if not failure_lines:
+                print((cp_res.stdout + "\n" + cp_res.stderr).strip(), file=sys.stderr)
+                return 1
+            print("\n".join(failure_lines))
+            return 1
+
+        # --tiles mode: load references, run per-run negative controls, then compare candidates.
+        refs = {}
+        for state in wanted:
+            try:
+                refs[state] = CP.load_rgb_image(ref_paths[state], f"reference {state}")
+            except SystemExit as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+        ctrl_faults = list(tile_controls(refs))
+        if ctrl_faults:
+            print("\n".join(ctrl_faults), file=sys.stderr)
+            return 1
+
+        for state in wanted:
+            saver = CP.STATES[state][0]
+            tile_info = None
+            if state in native_faults:
+                reason, detail = native_faults[state]
+                actual_size, got = None, None
+            else:
                 try:
                     cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
                 except SystemExit as exc:
@@ -451,9 +596,8 @@ def main(argv=None):
                     reason, detail, actual_size, got = "missing", "was not drawn", None, None
                 else:
                     try:
-                        with Image.open(cpath) as img:
-                            got = np.asarray(img.convert("RGB"))
-                    except (OSError, UnidentifiedImageError, ValueError) as exc:
+                        got = CP.verify_and_open_rgb(cpath)
+                    except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
                         reason, detail, actual_size, got = "corrupt", f"corrupt image: {exc}", None, None
                     else:
                         actual_size = (got.shape[1], got.shape[0])
@@ -461,54 +605,10 @@ def main(argv=None):
                             reason = "size_mismatch"
                             detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
                         else:
-                            fault = CP.compare(saver, refs[state], got)
-                            if fault is None:
+                            tile_info = compare_tiles(refs[state], got)
+                            if tile_info["ok"]:
                                 continue
-                            reason, detail = "pixel_limit", fault
-                try:
-                    rdir = ensure_run_dir()
-                    jpath, ppath, mdict = write_failure_artifact(
-                        rdir, state, saver, mode, reason, detail, size,
-                        actual_size=actual_size, want=refs[state], got=got,
-                    )
-                except OSError as exc:
-                    print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
-                    return 2
-                failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
-            if not failure_lines:
-                # check_preview.py failed for a non-state reason (e.g. controls failure).
-                print((cp_res.stdout + "\n" + cp_res.stderr).strip(), file=sys.stderr)
-                return 1
-            print("\n".join(failure_lines))
-            return 1
-
-        # --tiles mode for aurora, drift, starfield.
-        for state in wanted:
-            saver = CP.STATES[state][0]
-            try:
-                cpath = CP.check_safe_child_file(cand_dir, f"{state}.png", f"candidate {state}")
-            except SystemExit as exc:
-                print(str(exc), file=sys.stderr)
-                return 2
-            tile_info = None
-            if not cpath.is_file():
-                reason, detail, actual_size, got = "missing", "was not drawn", None, None
-            else:
-                try:
-                    with Image.open(cpath) as img:
-                        got = np.asarray(img.convert("RGB"))
-                except (OSError, UnidentifiedImageError, ValueError) as exc:
-                    reason, detail, actual_size, got = "corrupt", f"corrupt image: {exc}", None, None
-                else:
-                    actual_size = (got.shape[1], got.shape[0])
-                    if actual_size != size:
-                        reason = "size_mismatch"
-                        detail = f"is {actual_size[0]}x{actual_size[1]}, not {size[0]}x{size[1]}"
-                    else:
-                        tile_info = compare_tiles(refs[state], got)
-                        if tile_info["ok"]:
-                            continue
-                        reason, detail = "tile_limit", tile_info["detail"]
+                            reason, detail = "tile_limit", tile_info["detail"]
             try:
                 rdir = ensure_run_dir()
                 jpath, ppath, mdict = write_failure_artifact(

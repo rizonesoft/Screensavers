@@ -58,6 +58,11 @@ def expected_harness_rgb(saver, time_s, width, height, seed=12345, colour_rgb=0x
         second,
     ):
         h = _mix32(h, val)
+    h ^= h >> 16
+    h = (h * 0x85EBCA6B) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0xC2B2AE35) & 0xFFFFFFFF
+    h ^= h >> 16
     hr = h & 0xFF
     hg = (h >> 8) & 0xFF
     hb = (h >> 16) & 0xFF
@@ -229,15 +234,52 @@ class CheckFramesTests(unittest.TestCase):
         self.assertNotEqual(r_cf.returncode, 0)
         self.assertIn("must not resolve to --frames", r_cf.stdout + r_cf.stderr)
 
-        # Symlinked candidate directory refused in both tools.
-        link_dir = self.root / "cand_link"
+        # Symlinked candidate directory, linked ancestor, and '..' traversal refused in both tools.
         real_dir = self.root / "cand_real"
         real_dir.mkdir()
         _copy_states(CP.FRAMES, real_dir, ["silk-3", "silk-38", "silk-140"])
-        os.symlink(real_dir, link_dir)
+
+        # Traversal '..' refused in both tools.
+        trav_path = str(real_dir / ".." / "cand_real")
+        self.assertNotEqual(self._run_cp("--candidate", trav_path, "--savers", "silk").returncode, 0)
+        self.assertNotEqual(self._run_cf("--candidate", trav_path, "silk").returncode, 0)
+
+        # Truncated PNG (missing 12-byte IEND trailer) refused in both tools.
+        trunc_dir = self.root / "cand_trunc"
+        trunc_dir.mkdir()
+        _copy_states(CP.FRAMES, trunc_dir, ["silk-3", "silk-38", "silk-140"])
+        raw_png = (trunc_dir / "silk-3.png").read_bytes()
+        (trunc_dir / "silk-3.png").write_bytes(raw_png[:-12])
+        self.assertNotEqual(self._run_cp("--candidate", str(trunc_dir), "--savers", "silk").returncode, 0)
+        r_trunc = self._run_cf("--candidate", str(trunc_dir), "--scratch", str(self.scratch), "silk")
+        self.assertEqual(r_trunc.returncode, 1)
+        self.assertIn("FAIL silk-3 [corrupt]", r_trunc.stdout)
+
+        # --write with non-960x540 --size refused.
+        r_wr = self._run_cp("--write", "--size", "1920x1080", "--savers", "silk")
+        self.assertNotEqual(r_wr.returncode, 0)
+
+        # Symlinked leaf and linked ancestor refused (handle unprivileged Windows symlink creation cleanly).
+        link_dir = self.root / "cand_link"
+        try:
+            os.symlink(real_dir, link_dir)
+        except OSError:
+            if os.name == "nt":
+                return
+            raise
 
         self.assertNotEqual(self._run_cp("--candidate", str(link_dir), "--savers", "silk").returncode, 0)
         self.assertNotEqual(self._run_cf("--candidate", str(link_dir), "silk").returncode, 0)
+
+        # Linked ancestor directory refused.
+        parent_real = self.root / "parent_real"
+        child_real = parent_real / "nested"
+        child_real.mkdir(parents=True)
+        _copy_states(CP.FRAMES, child_real, ["silk-3", "silk-38", "silk-140"])
+        parent_link = self.root / "parent_link"
+        os.symlink(parent_real, parent_link)
+        self.assertNotEqual(self._run_cp("--candidate", str(parent_link / "nested"), "--savers", "silk").returncode, 0)
+        self.assertNotEqual(self._run_cf("--candidate", str(parent_link / "nested"), "silk").returncode, 0)
 
         # Symlinked scratch directory refused when writing failure diagnostics.
         bad_scratch_link = self.root / "scratch_link"
@@ -323,6 +365,10 @@ class CheckFramesTests(unittest.TestCase):
             self.assertEqual(len(info["failing_tiles"]), 1)
             self.assertEqual((info["failing_tiles"][0]["col"], info["failing_tiles"][0]["row"]), (col, row))
 
+        # 3b. 1-pixel shift on the smooth linear gradient itself must fail, and dimensions < 16x9 must fail.
+        self.assertFalse(CF.compare_tiles(base, np.roll(base, 1, axis=1))["ok"])
+        self.assertFalse(CF.compare_tiles(base[:8, :15], base[:8, :15])["ok"])
+
         # 4. Wrong moment, two-thirds brightness, and 1-pixel shift all fail --tiles on real frames.
         for saver in ("aurora", "drift", "starfield"):
             f3 = np.asarray(Image.open(CP.FRAMES / f"{saver}-3.png").convert("RGB"))
@@ -363,6 +409,26 @@ class CheckFramesTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 CF.render_native_states(Path("saver-frames.exe"), ["silk-3"], (960, 540), self.root)
             self.assertIn("--candidate", str(ctx.exception))
+
+    def test_python310_toml_fallback_and_non_executable_exe(self):
+        orig_import = __import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == "tomllib":
+                raise ImportError("no tomllib in Python 3.10")
+            return orig_import(name, *args, **kwargs)
+
+        with mock.patch("builtins.__import__", side_effect=fake_import):
+            parsed = CF._parse_scratch_from_toml('[paths]\nscratch = "/tmp/my-scratch"\n')
+            self.assertEqual(parsed, "/tmp/my-scratch")
+
+        # Non-executable file passed as --exe must fail cleanly without an uncaught traceback.
+        non_exec = self.root / "not_exec.bin"
+        non_exec.write_bytes(b"not executable")
+        os.chmod(non_exec, 0o644)
+        res = self._run_cf("--exe", str(non_exec), "--scratch", str(self.scratch), "silk")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("failed launching saver-frames", res.stderr)
 
 
 @unittest.skipUnless(CF.can_run_windows_exe(), "needs Windows or WSL to run saver-frames.exe")
@@ -420,6 +486,19 @@ class NativeSaverFramesTests(unittest.TestCase):
         want = expected_harness_rgb("glyphfall", 38, 13, 7, colour_rgb=0x3DDC84)
         np.testing.assert_array_equal(got, want)
 
+        # Verify high-byte seed bits (12345 vs 16789561) produce distinct pixels matching expectations.
+        bmp_seed = self.root / "seed_hi.bmp"
+        rs = self._run_exe(
+            "--saver", "glyphfall", "--time", "38", "--width", "13", "--height", "7",
+            "--seed", "16789561", "--now", "2026-12-17T10:08:36", "--setting", "colour=#3ddc84",
+            "--out", CF.to_exe_path_arg(bmp_seed),
+        )
+        self.assertEqual(rs.returncode, 0, rs.stdout + rs.stderr)
+        got_seed = np.asarray(Image.open(bmp_seed).convert("RGB"))
+        want_seed = expected_harness_rgb("glyphfall", 38, 13, 7, seed=16789561, colour_rgb=0x3DDC84)
+        np.testing.assert_array_equal(got_seed, want_seed)
+        self.assertFalse(np.array_equal(got, got_seed))
+
         # Verify clock 12h and alternate wall-clock change pixels and match expectations.
         bmp_clk = self.root / "clock_12h.bmp"
         rc = self._run_exe(
@@ -446,6 +525,10 @@ class NativeSaverFramesTests(unittest.TestCase):
              "--now", "2026-02-29T10:08:36", "--out", out_win],
             ["--saver", "silk", "--time", "3", "--width", "8", "--height", "8",
              "--setting", "12h", "--out", out_win],
+            ["--saver", "silk", "--time", "3", "--width", "8", "--height", "8",
+             "--setting", "", "--out", out_win],
+            ["--saver", "silk", "--time", "3", "--width", "8", "--height", "8",
+             "--out", str(self.root / "sub" / ".." / "keep.bmp")],
             ["--saver", "glyphfall", "--time", "3", "--width", "8", "--height", "8",
              "--setting", "colour=#zzzzzz", "--out", out_win],
             ["--saver", "silk", "--saver", "silk", "--time", "3", "--width", "8", "--height", "8", "--out", out_win],
@@ -453,6 +536,15 @@ class NativeSaverFramesTests(unittest.TestCase):
         for args in bad_cases:
             res = self._run_exe(*args)
             self.assertNotEqual(res.returncode, 0, f"expected refusal for {args}")
+        self.assertEqual(target.read_bytes(), sentinel)
+
+        # Native write failure with valid arguments (directory does not exist / cannot create temp) preserves existing files.
+        missing_parent = self.root / "no_such_dir" / "out.bmp"
+        r_wf = self._run_exe(
+            "--saver", "silk", "--time", "3", "--width", "8", "--height", "8",
+            "--out", CF.to_exe_path_arg(missing_parent),
+        )
+        self.assertEqual(r_wf.returncode, 3, r_wf.stdout + r_wf.stderr)
         self.assertEqual(target.read_bytes(), sentinel)
 
     def test_end_to_end_check_frames_native_pipeline_without_env_override(self):
@@ -495,6 +587,55 @@ class NativeSaverFramesTests(unittest.TestCase):
         )
         self.assertEqual(bad.returncode, 1)
         self.assertIn("FAIL glyphfall-38-green [pixel_limit]", bad.stdout)
+
+        # Native pipeline failure modes: non-zero exit, missing BMP, and corrupt BMP each produce diagnostics.
+        if os.name != "nt":
+            fail_exe = self.root / "fake_fail.sh"
+            fail_exe.write_text("#!/bin/sh\necho 'boom' >&2\nexit 5\n", encoding="utf-8")
+            os.chmod(fail_exe, 0o755)
+            r_fail = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "tools" / "check_frames.py"),
+                 "--exe", str(fail_exe), "--frames", str(ref_dir), "--size", "64x36",
+                 "--scratch", str(self.scratch), "silk"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_fail.returncode, 2)
+            self.assertIn("saver-frames failed", r_fail.stderr)
+
+            noop_exe = self.root / "fake_noop.sh"
+            noop_exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            os.chmod(noop_exe, 0o755)
+            scr_noop = self.root / "scratch_noop"
+            scr_noop.mkdir()
+            r_noop = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "tools" / "check_frames.py"),
+                 "--exe", str(noop_exe), "--frames", str(ref_dir), "--size", "64x36",
+                 "--scratch", str(scr_noop), "silk"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_noop.returncode, 1)
+            self.assertIn("FAIL silk-3 [missing]", r_noop.stdout)
+            self.assertEqual(len(list(scr_noop.glob("check_frames-*/silk-3-diff.json"))), 1)
+
+            corrupt_exe = self.root / "fake_corrupt.sh"
+            corrupt_exe.write_text(
+                "#!/bin/sh\nwhile [ $# -gt 0 ]; do\n  if [ \"$1\" = \"--out\" ]; then\n"
+                "    p=$(wslpath -u \"$2\" 2>/dev/null || printf '%s' \"$2\")\n"
+                "    printf 'notabmp' > \"$p\"\n  fi\n  shift\ndone\nexit 0\n",
+                encoding="utf-8",
+            )
+            os.chmod(corrupt_exe, 0o755)
+            scr_corr = self.root / "scratch_corr"
+            scr_corr.mkdir()
+            r_corr = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "tools" / "check_frames.py"),
+                 "--exe", str(corrupt_exe), "--frames", str(ref_dir), "--size", "64x36",
+                 "--scratch", str(scr_corr), "silk"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(r_corr.returncode, 1)
+            self.assertIn("FAIL silk-3 [corrupt]", r_corr.stdout)
+            self.assertEqual(len(list(scr_corr.glob("check_frames-*/silk-3-diff.json"))), 1)
 
 
 if __name__ == "__main__":

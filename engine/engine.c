@@ -65,6 +65,13 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
     h = mix32(h, (uint32_t)cfg->minute);
     h = mix32(h, (uint32_t)cfg->second);
 
+    /* Finalize so every input bit (including high seed bits) affects all output channels. */
+    h ^= h >> 16;
+    h *= 0x85ebca6bu;
+    h ^= h >> 13;
+    h *= 0xc2b2ae35u;
+    h ^= h >> 16;
+
     uint32_t hr = h & 0xFFu;
     uint32_t hg = (h >> 8) & 0xFFu;
     uint32_t hb = (h >> 16) & 0xFFu;

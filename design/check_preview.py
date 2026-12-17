@@ -64,11 +64,32 @@ def is_link_or_junction(path):
     return bool(attrs & reparse)
 
 
-def check_safe_dir(path, label, must_exist=True):
-    """Refuse symlinks/junctions on path and verify directory state."""
+def has_traversal(path):
+    """True when path contains any '..' segment."""
+    return ".." in Path(path).parts
+
+
+def has_link_or_junction_ancestor(path):
+    """True when path or any existing ancestor component is a symlink or Windows junction."""
     p = Path(path)
-    if is_link_or_junction(p):
-        raise SystemExit(f"check_preview: {label} must not be a symlink or junction: {p}")
+    if not p.is_absolute():
+        p = Path.cwd() / p
+    parts = p.parts
+    cur = Path(parts[0])
+    for part in parts[1:]:
+        cur = cur / part
+        if is_link_or_junction(cur):
+            return True
+    return False
+
+
+def check_safe_dir(path, label, must_exist=True):
+    """Refuse path traversal and symlinks/junctions on path or any ancestor, and verify directory state."""
+    p = Path(path)
+    if has_traversal(p):
+        raise SystemExit(f"check_preview: {label} must not contain '..' traversal: {p}")
+    if has_link_or_junction_ancestor(p):
+        raise SystemExit(f"check_preview: {label} (or an ancestor) must not be a symlink or junction: {p}")
     if must_exist and not p.is_dir():
         raise SystemExit(f"check_preview: {label} is not a directory: {p}")
     return p
@@ -117,12 +138,34 @@ def atomic_save_png(image, dest_path, optimize=False):
         raise
 
 
+PNG_IEND = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+
+
+def verify_and_open_rgb(path):
+    """Verify full image integrity (including PNG chunk CRCs and IEND trailer) and return RGB uint8 array."""
+    if isinstance(path, (str, os.PathLike)):
+        raw = Path(path).read_bytes()
+    else:
+        pos = path.tell()
+        raw = path.read()
+        path.seek(pos)
+    with Image.open(io.BytesIO(raw)) as probe:
+        fmt = probe.format
+        probe.verify()
+    if fmt == "PNG":
+        # Pillow's verify() does not always fail on a missing trailing IEND chunk; enforce it explicitly.
+        if PNG_IEND not in raw[-64:] or not raw.rstrip(b"\x00").endswith(PNG_IEND):
+            raise ValueError("truncated PNG: missing IEND trailer")
+    with Image.open(io.BytesIO(raw)) as img:
+        img.load()
+        return np.asarray(img.convert("RGB"))
+
+
 def load_rgb_image(path, label):
     """Open an image file and return its RGB uint8 numpy array, raising SystemExit on corrupt/unreadable input."""
     try:
-        with Image.open(path) as img:
-            return np.asarray(img.convert("RGB"))
-    except (OSError, UnidentifiedImageError, ValueError) as exc:
+        return verify_and_open_rgb(path)
+    except (OSError, UnidentifiedImageError, ValueError, SyntaxError) as exc:
         raise SystemExit(f"check_preview: {label}: unreadable or corrupt image {path}: {exc}") from exc
 
 
@@ -212,6 +255,8 @@ def main():
                 raise SystemExit(f"check_preview: failed writing {dest}: {exc}") from exc
         return 0
     if args.write:
+        if size != (960, 540):
+            raise SystemExit("check_preview: --write only updates 960x540 design/frames; use --size WxH --out DIR for alternate sizes")
         frames_dir = check_safe_dir(FRAMES, "design/frames", must_exist=False)
         frames_dir.mkdir(exist_ok=True)
         for state, frame in draw((960, 540), wanted).items():

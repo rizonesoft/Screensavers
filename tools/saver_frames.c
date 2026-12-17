@@ -94,8 +94,28 @@ static bool parse_saver(const char *s, im_saver_id *out) {
     return false;
 }
 
-static bool apply_setting(im_saver_config *cfg, const char *setting) {
-    if (setting == NULL || *setting == '\0') return true;
+static bool has_unsafe_path(const char *p) {
+    if (p == NULL || *p == '\0') return true;
+    /* Reject Win32 device prefixes (\\?\ or \\.\). */
+    if ((p[0] == '\\' || p[0] == '/') && (p[1] == '\\' || p[1] == '/') &&
+        (p[2] == '?' || p[2] == '.') && (p[3] == '\\' || p[3] == '/')) {
+        return true;
+    }
+    const char *seg = p;
+    for (const char *cur = p; ; cur++) {
+        if (*cur == '/' || *cur == '\\' || *cur == '\0') {
+            size_t len = (size_t)(cur - seg);
+            if (len == 2u && seg[0] == '.' && seg[1] == '.') return true;
+            if (*cur == '\0') break;
+            seg = cur + 1;
+        }
+    }
+    return false;
+}
+
+static bool apply_setting(im_saver_config *cfg, bool has_setting, const char *setting) {
+    if (!has_setting) return true;
+    if (setting == NULL || *setting == '\0') return false;
     if (cfg->saver == IM_SAVER_GLYPHFALL) {
         const char prefix[] = "colour=#";
         for (size_t i = 0; i < 8u; i++) {
@@ -234,8 +254,8 @@ int im_main(void) {
             setting_arg = val;
             has_setting = true;
         } else if (im_equal(flag, "--out")) {
-            if (has_out || *val == '\0') {
-                im_print("saver-frames: invalid or duplicate --out\n");
+            if (has_out || has_unsafe_path(val)) {
+                im_print("saver-frames: invalid, unsafe, or duplicate --out\n");
                 im_args_free(argv);
                 return 1;
             }
@@ -254,7 +274,7 @@ int im_main(void) {
         return 1;
     }
 
-    if (!apply_setting(&cfg, setting_arg)) {
+    if (!apply_setting(&cfg, has_setting, setting_arg)) {
         im_print("saver-frames: invalid --setting for saver\n");
         im_args_free(argv);
         return 1;
@@ -294,9 +314,13 @@ int im_main(void) {
         return 2;
     }
 
+    /* Mix timestamp, ASLR stack address, and path/config hashes so concurrent processes
+       in the same clock tick never collide on the temporary filename. */
+    uint64_t entropy = im_now() ^ ((uint64_t)(uintptr_t)&cfg << 13) ^ (uint64_t)hash_str(out_path);
+    entropy ^= ((uint64_t)cfg.saver << 48) ^ ((uint64_t)cfg.seed << 16) ^ cfg.time_ms;
     im_text uniq = {0};
     im_add(&uniq, "sf-");
-    im_add_number(&uniq, im_now(), 1);
+    im_add_number(&uniq, entropy, 1);
     im_add(&uniq, "-");
     im_add_number(&uniq, (uint64_t)hash_str(out_path), 1);
     if (uniq.failed) {
