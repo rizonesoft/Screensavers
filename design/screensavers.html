@@ -191,7 +191,7 @@ function full(){gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)}
 const pools=new Map()
 // A driver reset drops every GPU object: forget them and the next frame builds them again.
 glc.addEventListener('webglcontextlost',e=>e.preventDefault())
-glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=sea=fishMesh=rayMesh=snowMesh=starMesh=peaks=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
+glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=sea=fishMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
 function pool(w,h){
  const key=w+'x'+h;let q=pools.get(key)
  if(q){pools.delete(key);pools.set(key,q);return q}
@@ -603,31 +603,212 @@ function drift(t){
 }
 
 // ---------------------------------------------------------------- Aurora: curtains in space, over a fjord that mirrors them
-let peaks,skyMesh
+let peaks,peaksBase,skyMesh
+function makePeaks(){
+ const N=320,W=20,D=14,Z0=1.4,dx=W/(N-1),dz=D/(N-1),dd=Math.hypot(dx,dz)
+ const h=new Float32Array(N*N),flow=new Float32Array(N*N),talus=new Float32Array(N*N),ao=new Float32Array(N*N)
+ const h2=(ix,iz)=>{let n=(Math.imul(ix,1597334677)^Math.imul(iz,3812015801))>>>0;n=Math.imul(n,1597334677)>>>0;n^=n>>>15;n=Math.imul(n,2246822519)>>>0;n^=n>>>13;return(n>>>8)/16777216}
+ const vn2=(x,z)=>{const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,ux=fx*fx*fx*(fx*(fx*6-15)+10),uz=fz*fz*fz*(fz*(fz*6-15)+10)
+  const a=h2(ix,iz),b=h2(ix+1,iz),c=h2(ix,iz+1),d=h2(ix+1,iz+1);return a+(b-a)*ux+((c-a)+(a-b-c+d)*ux)*uz}
+ const fbm2=(x,z,oct)=>{let s=0,a=.5;for(let i=0;i<oct;i++){s+=a*vn2(x,z);const nx=1.6*x+1.2*z+17.3,nz=-1.2*x+1.6*z+17.3;x=nx;z=nz;a*=.5}return s}
+ const ridge=(x,z)=>{let a=.55,s=0,w=1;for(let i=0;i<6;i++){let n=1-Math.abs(2*vn2(x,z)-1);n=n*n*w;w=Math.min(1,Math.max(0,n*1.85));s+=a*n;a*=.48;const nx=1.62*x+1.18*z+5.1,nz=-1.18*x+1.62*z+5.1;x=nx;z=nz}return s}
+ const clamp01=v=>v<0?0:v>1?1:v
+ const sm=(e0,e1,v)=>{const t=clamp01((v-e0)/(e1-e0));return t*t*(3-2*t)}
+ // 1. Multi-range alpine relief: near spurs, middle alpine walls + visible hanging valleys, far massif, and coves along a steep U-shaped fjord.
+ for(let j=0;j<N;j++){const z=Z0+j*dz
+  const mid=.55+.82*Math.sin(z*.36+.35),halfW=.92+.085*z
+  const rNear=sm(1.8,3.1,z)*(1-sm(4.8,6.0,z))*.86
+  const rMid=sm(5.2,6.8,z)*(1-sm(9.2,10.5,z))*1.18
+  const rFar=sm(10.0,11.8,z)*1.60
+  const rangeGain=Math.max(.55,rNear+rMid+rFar)
+  for(let i=0;i<N;i++){const x=-10+i*dx
+   const wx=x+.45*(fbm2(x*.75,z*.75,3)-.5),wz=z+.45*(fbm2(x*.75+7.1,z*.75+3.3,3)-.5)
+   const rg=ridge(wx*.48+3.1,wz*.48+1.7)
+   // Irregular rocky coves & headlands along the fjord shoreline so the water edge is never a ruled straight line.
+   const cove=.30*(fbm2(x*1.15,z*1.15,3)-.5)+.12*(fbm2(x*3.4+4.1,z*3.4+2.7,2)-.5)
+   const away=(Math.abs(x-mid)+cove)/halfW
+   const wall=sm(.54,1.38,away)
+   const endWall=sm(10.4,13.6,z)*.82
+   const landMask=Math.max(wall,endWall)
+   let y=(rg*1.48*rangeGain+.16*rangeGain)*landMask-.19*(1-landMask)
+   // Crisp U-shaped hanging side valleys carved into the visible left and right fjord walls, ending above the water (y ~ 0.22..0.34).
+   const hv1=Math.exp(-Math.pow((z-(5.75-.12*(x+1.5)))/.52,2))*sm(-1.1,-2.2,x)*sm(3.2,1.1,away)
+   const hv2=Math.exp(-Math.pow((z-(7.55+.12*(x-1.6)))/.58,2))*sm(1.3,2.5,x)*sm(3.4,1.1,away)
+   const hv=Math.max(hv1,hv2)
+   if(hv>.01){const floorY=.22+.07*Math.max(0,away-1.15);y=y*(1-.82*hv)+Math.min(y,floorY)*(.82*hv)}
+   y*=sm(1.5,3.0,Math.hypot(x,z))
+   h[j*N+i]=y
+  }
+ }
+ // 2. Iterative D8 hydraulic flow-accumulation + stream-power incision and thermal talus relaxation (30-40 deg scree).
+ const order=new Int32Array(N*N),head=new Int32Array(512),next=new Int32Array(N*N)
+ const offs=[-1,1,-N,N,-N-1,-N+1,N-1,N+1],dists=[dx,dx,dz,dz,dd,dd,dd,dd]
+ const dh=new Float32Array(N*N)
+ for(let pass=0;pass<9;pass++){
+  head.fill(-1);flow.fill(1);dh.fill(0)
+  for(let idx=0;idx<N*N;idx++){
+   const b=Math.max(0,Math.min(511,((h[idx]+.3)/2.5*511)|0))
+   next[idx]=head[b];head[b]=idx
+  }
+  let p=0
+  for(let b=511;b>=0;b--){for(let idx=head[b];idx>=0;idx=next[idx])order[p++]=idx}
+  for(let k=0;k<N*N;k++){
+   const idx=order[k],i=idx%N,j=(idx/N)|0
+   if(i===0||i===N-1||j===0||j===N-1)continue
+   const hi=h[idx];if(hi<=.01)continue
+   let best=-1,bestS=0
+   for(let d=0;d<8;d++){const ni=idx+offs[d],s=(hi-h[ni])/dists[d];if(s>bestS){bestS=s;best=ni}}
+   if(best>=0){
+    flow[best]+=flow[idx]
+    const strataResist=.74+.26*Math.sin(hi*18+i*.08)
+    const inc=Math.min(.030,.0038*Math.sqrt(flow[idx])*bestS*strataResist)
+    const drop=Math.min(inc,Math.max(0,(hi-h[best])*.45))
+    dh[idx]-=drop
+   }
+  }
+  for(let idx=0;idx<N*N;idx++)h[idx]+=dh[idx]
+  dh.fill(0)
+  const repose=.68
+  for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+   const idx=j*N+i,hi=h[idx];if(hi<=.02)continue
+   let maxS=0,sumEx=0
+   for(let d=0;d<8;d++){const s=(hi-h[idx+offs[d]])/dists[d];if(s>maxS)maxS=s;if(s>repose&&s<1.38)sumEx+=s-repose}
+   if(sumEx>0&&maxS<1.38){
+    const move=.22*(maxS-repose)*dx
+    dh[idx]-=move
+    for(let d=0;d<8;d++){const ni=idx+offs[d],s=(hi-h[ni])/dists[d];if(s>repose&&s<1.38){const share=move*(s-repose)/sumEx;dh[ni]+=share;talus[ni]+=share*2.4}}
+   }
+  }
+  for(let idx=0;idx<N*N;idx++)h[idx]+=dh[idx]
+ }
+ // 3. Multi-direction horizon sky-visibility AO (8 directions, 12 steps) so valleys darken under an even sky.
+ const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const idx=j*N+i,hi=h[idx];let vis=0
+  for(let d=0;d<8;d++){
+   const sx=dirs[d][0],sz=dirs[d][1],stepD=Math.hypot(sx*dx,sz*dz)
+   let maxTan=0
+   for(let s=1;s<=12;s++){
+    const ni=i+sx*s,nj=j+sz*s
+    if(ni<0||ni>=N||nj<0||nj>=N)break
+    const t=(h[nj*N+ni]-hi)/(s*stepD)
+    if(t>maxTan)maxTan=t
+   }
+   vis+=1-maxTan/Math.sqrt(1+maxTan*maxTan)
+  }
+  ao[idx]=clamp01(vis/8)
+ }
+ // Pack normalized [0, 1] texture: Float32Array on float-capable WebGL 2 (zero stair-stepping), RGBA8 fallback otherwise.
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex)
+ if(FMT[0]!==gl.RGBA8){
+  const fdata=new Float32Array(N*N*4)
+  for(let idx=0;idx<N*N;idx++){
+   const o=idx*4
+   fdata[o]=clamp01((h[idx]+.30)/2.50)
+   fdata[o+1]=clamp01(Math.log1p(flow[idx])/6.2)
+   fdata[o+2]=clamp01(talus[idx]*3.8)
+   fdata[o+3]=clamp01(ao[idx])
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,N,N,0,gl.RGBA,gl.FLOAT,fdata)
+ }else{
+  const data=new Uint8Array(N*N*4)
+  for(let idx=0;idx<N*N;idx++){
+   const o=idx*4
+   data[o]=Math.round(clamp01((h[idx]+.30)/2.50)*255)
+   data[o+1]=Math.round(clamp01(Math.log1p(flow[idx])/6.2)*255)
+   data[o+2]=Math.round(clamp01(talus[idx]*3.8)*255)
+   data[o+3]=Math.round(clamp01(ao[idx])*255)
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+ }
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ return tex
+}
 function aurora(t){present((w,h)=>{
  const q=pool(w,h),aspect=w/h,fov=.56,pitch=.235,cam={lens:[fov*aspect,fov],pitch,t}
  const RAY=`uniform vec2 lens;uniform float pitch,t;
  vec3 look(vec2 u){u=(u*2.-1.)*lens;float c=cos(pitch),s=sin(pitch);return normalize(vec3(u.x,s+c*u.y,c-s*u.y));}
  vec2 spot(vec3 d){float c=cos(pitch),s=sin(pitch),z=d.z*c+d.y*s;return vec2(d.x,d.y*c-d.z*s)/max(z,.05)/lens*.5+.5;}`
- if(!peaks){peaks=target(2048,2048);into(peaks)
-  // Ridged, eroded height field: x -10..10, z 1.4..15.4, walls falling to a fjord that winds away from the viewer.
-  use(program('peaks',FULL,HEAD+NOISE+`in vec2 uv;out vec4 o;void main(){vec2 p=vec2(uv.x*20.-10.,1.4+uv.y*14.);
-  vec2 wp=p+.35*vec2(fbm(p*.9),fbm(p*.9+7.));float a=.5,s=0.,w=1.;vec2 k=wp*.52+vec2(3.7,1.9);
-  for(int i=0;i<9;i++){float n=1.-abs(2.*vn(k)-1.);n*=n;n*=w;w=clamp(n*1.9,0.,1.);s+=a*n;a*=.47;k=mat2(1.62,1.18,-1.18,1.62)*k+5.1;}
-  float mid=.55+.75*sin(p.y*.36+.4),away=abs(p.x-mid)/(1.05+.10*p.y);float wall=smoothstep(.45,2.9,away);
-  float end=smoothstep(10.2,13.4,p.y)*.62;float y=(s*1.75-.12)*max(wall,end)-.16*(1.-max(wall,end));
-  y+=max(wall,end)*(.13*(fbm(wp*4.3)-.5)+.045*(fbm(wp*13.+3.)-.5));y*=smoothstep(1.5,4.4,length(p));o=vec4(y,0,0,1);}`));full()}
+ if(!peaks){peaksBase??=makePeaks();peaks=target(2048,2048);into(peaks)
+  // Upsample eroded terrain to 2048 x 2048 with downhill-oriented ribs/gullies, cliff buttresses, tilted faulted strata, boulders, and 3D spruce spires.
+  use(program('peaks',FULL,HEAD+NOISE+`in vec2 uv;out vec4 o;uniform sampler2D base;
+  float B(vec2 u){return texture(base,u).r*2.50-.30;}
+  void main(){vec2 p=vec2(uv.x*20.-10.,1.4+uv.y*14.);vec4 b=texture(base,uv);
+   float y=b.r*2.50-.30;float mask=smoothstep(-.04,.07,y);
+   vec2 e=vec2(1./320.,0.);
+   vec2 grad=vec2((B(uv+e.xy)-B(uv-e.xy))/(2.*20./320.),(B(uv+e.yx)-B(uv-e.yx))/(2.*14./320.));
+   float sl=length(grad);vec2 down=sl>.02?grad/sl:vec2(1.,0.),across=vec2(-down.y,down.x);
+   // Anisotropic downhill ribs and gullies (breaks up doughy snowfields into real alpine flutes and chutes).
+   vec2 ap=vec2(dot(p,across)*6.2,dot(p,down)*1.8);
+   float rib=(1.-abs(2.*vn(ap+vec2(fbm(p*2.1)*1.4,0.))-1.));rib=rib*rib;
+   float fineRib=(1.-abs(2.*vn(ap*2.4+3.7)-1.));
+   // Steep cliff buttresses and fractured dihedral crags.
+   float cliff=smoothstep(.45,1.15,sl);
+   float crag=(1.-abs(2.*vn(p*9.5)-1.))*.034+(1.-abs(2.*vn(p*22.+.7)-1.))*.014;
+   // Tilted, faulted geological strata ledges (uneven thickness, ~20 deg dip, block faulting).
+   float fault=floor(p.x*.55+p.y*.32+.5*vn(p*.8))*.65;
+   float st=y*9.5+p.x*2.4-p.y*1.4+fault+1.1*fbm(p*1.3);
+   float bed=smoothstep(.25,.75,vn(vec2(st*1.4,.5)))*.016;
+   // Shoreline boulders right along the waterline.
+   float shoreZone=smoothstep(-.02,.01,y)*(1.-smoothstep(.02,.06,y));
+   float boulder=shoreZone*pow(vn(p*18.),2.)*.028;
+   y+=mask*(1.-.55*b.b)*((rib-.42)*.038+(fineRib-.5)*.014+cliff*(crag-.018)+bed)+boulder;
+   // 3D coniferous spruce spires standing up on moderate lower slopes, thinning monotonically with elevation.
+   float treeElev=smoothstep(.024,.050,y)*(1.-smoothstep(.09,.28,y));
+   float treeSlope=1.-smoothstep(.55,.85,sl);
+   float stand=smoothstep(.28,.65,fbm(p*4.5)+.28*(1.-smoothstep(.04,.26,y)));
+   float treeMask=treeElev*treeSlope*stand;
+   if(treeMask>.02){
+    vec2 g1=p*15.,id=floor(g1),fr=fract(g1)-.5;
+    vec2 j=vec2(h1(id+1.7)-.5,h1(id+9.3)-.5)*.52;
+    float d1=length(fr-j);
+    float spire=max(0.,1.-d1*2.7);spire=spire*spire;
+    float hVar=.65+.55*h1(id+4.1);
+    y+=treeMask*spire*.055*hVar;
+   }
+   o=vec4(clamp((y+.30)/2.50,0.,1.),b.g,b.b,b.a);}`),{base:peaksBase});full()}
  if(!q.land_){into(q.land())
   // The land never moves, so it is traced once per size with sixteen samples and only relit each frame.
   use(program('land',FULL,HEAD+NOISE+RAY+`in vec2 uv;out vec4 o;uniform sampler2D peaks;uniform vec2 res;uniform float sampleNo;
-  float H(vec2 p){vec2 u=vec2((p.x+10.)/20.,(p.y-1.4)/14.);if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return -.2;return texture(peaks,u).r;}
-  void main(){o=vec4(0);vec2 j=(vec2(mod(sampleNo,4.),floor(sampleNo/4.))+.5)/4.-.5;vec3 d=look(uv+j/res);if(d.y<-.004||d.y>.42)return;
-   float x=1.4,px=x,hit=0.;for(int i=0;i<320;i++){vec3 p=d*x+vec3(0,.02,0);float y=p.y-H(p.xz);if(y<0.){hit=1.;break;}px=x;x+=max(.006,y*.30);if(x>15.4)break;}
+  vec4 M(vec2 p){vec2 u=vec2((p.x+10.)/20.,(p.y-1.4)/14.);if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec4(.04,0.,0.,1.);return texture(peaks,u);}
+  float H(vec2 p){return M(p).r*2.50-.30;}
+  float shadow(vec3 ro,vec3 ld){float sh=1.,s=.08;for(int i=0;i<14;i++){vec3 q=ro+ld*s;float d=q.y-H(q.xz);if(d<0.)return .12;sh=min(sh,clamp(d/(s*.22),.12,1.));s*=1.28;if(s>4.2)break;}return sh;}
+  void main(){o=vec4(0);vec2 j=(vec2(mod(sampleNo,4.),floor(sampleNo/4.))+.5)/4.-.5;vec3 d=look(uv+j/res);if(d.y<-.004||d.y>.48)return;
+   float x=1.4,px=x,hit=0.;for(int i=0;i<320;i++){vec3 p=d*x+vec3(0,.02,0);float y=p.y-H(p.xz);if(y<0.){hit=1.;break;}px=x;x+=max(.0055,y*.26);if(x>15.4)break;}
    if(hit<.5)return;for(int i=0;i<6;i++){float m=.5*(x+px);vec3 p=d*m+vec3(0,.02,0);if(p.y<H(p.xz))x=m;else px=m;}
-   vec3 p=d*x+vec3(0,.02,0);float e=.013;vec3 n=normalize(vec3(H(p.xz-vec2(e,0))-H(p.xz+vec2(e,0)),2.*e,H(p.xz-vec2(0,e))-H(p.xz+vec2(0,e))));
-   float snow=smoothstep(.40,.66,n.y+.30*(fbm(p.xz*11.)-.5))*smoothstep(.0004,.004,p.y-.003*vn(p.xz*30.));float alb=mix(.07+.05*vn(p.xz*40.),.80,snow);
-   float far=1.-exp(-x*.085);
-   o=vec4(alb*max(0.,dot(n,normalize(vec3(-.35,.62,-.55)))),alb*max(0.,dot(n,normalize(vec3(.75,.32,-.25)))),far,1)/16.;}`),{...cam,peaks:peaks.tex,res:[w,h]})
+   vec3 p=d*x+vec3(0,.02,0);float e=.010;vec3 n=normalize(vec3(H(p.xz-vec2(e,0))-H(p.xz+vec2(e,0)),2.*e,H(p.xz-vec2(0,e))-H(p.xz+vec2(0,e))));
+   vec4 mt=M(p.xz);float gully=mt.g,scree=mt.b,skyAo=mt.a;
+   // Rock: tilted, faulted geological strata (uneven bed thicknesses, ~20 deg dip), vertical cracks, and wet dark shoreline stone.
+   float fault=floor(p.x*.55+p.z*.32+.5*vn(p.xz*.8))*.65;
+   float st=p.y*9.5+p.x*2.4-p.z*1.4+fault+1.1*fbm(p.xz*1.3);
+   float bed=smoothstep(.20,.80,vn(vec2(st*1.4,.5)));
+   float subBed=vn(vec2(st*3.8,p.x*.5));
+   float crack=smoothstep(.04,.18,abs(vn(vec2(p.x*22.+p.z*14.,p.y*16.))-.5));
+   float rockAlb=(.042+.068*bed+.028*subBed+.020*vn(p.xz*38.))*(.66+.34*crack);
+   rockAlb=mix(rockAlb,.060+.026*vn(p.xz*65.),scree*.60);
+   float wet=1.-smoothstep(.004,.045,p.y);rockAlb*=mix(1.,.38,wet);
+   // Snow by slope (>50 deg bare cliffs, cos(50)=0.6428), downhill ribs/gullies, lee wind drift, and height (no doughy blobs).
+   vec2 wind=normalize(vec2(.80,-.60));float lee=max(0.,dot(n.xz,wind));
+   float snowline=.16+.11*(fbm(p.xz*6.5)-.5)-.13*gully-.10*lee;
+   float slopeSnow=smoothstep(.643,.80,n.y);
+   float snow=slopeSnow*smoothstep(snowline-.03,snowline+.05,p.y)*smoothstep(.022,.052,p.y);
+   // Coniferous spruce stands on lower slopes (matching the 3D spires in peaks): dark evergreen crowns thinning with height.
+   float treeElev=smoothstep(.024,.050,p.y)*(1.-smoothstep(.09,.28,p.y));
+   float stand=smoothstep(.26,.62,fbm(p.xz*4.5)+.28*(1.-smoothstep(.04,.26,p.y)));
+   float trees=treeElev*stand*smoothstep(.58,.82,n.y)*(1.-snow*.45);
+   float alb=mix(rockAlb,.48,snow);alb=mix(alb,.018+.016*vn(p.xz*110.),trees*.92);
+   // Ridge self-shadowing + horizon sky-AO so deep valleys stay darker than ridges even under an even sky.
+   vec3 L1=normalize(vec3(-.35,.62,-.55)),L2=normalize(vec3(.75,.32,-.25));
+   float sh1=shadow(p+n*.016,L1),sh2=shadow(p+n*.016,L2);
+   float occ=skyAo*skyAo;
+   // Give steep cliff facets subtle crisp directional relief so rock buttresses read inside dark outlines.
+   float rockBoost=mix(1.35,1.,snow);
+   float lit1=alb*rockBoost*(max(0.,dot(n,L1))*sh1*.86+.14*occ)*(.42+.58*skyAo);
+   float lit2=alb*rockBoost*(max(0.,dot(n,L2))*sh2*.86+.14*occ)*(.42+.58*skyAo);
+   // 3-range aerial perspective: near, middle, and far ranges separate progressively into paler blue air.
+   float far=clamp(1.-exp(-max(x-1.6,0.)*.135),0.,1.);
+   o=vec4(lit1,lit2,far,1)/16.;}`),{...cam,peaks:peaks.tex,res:[w,h]})
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
   for(let i=0;i<16;i++){gl.uniform1f(gl.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM),'sampleNo'),i);full();gl.flush()}
   gl.disable(gl.BLEND)}
@@ -647,12 +828,13 @@ function aurora(t){present((w,h)=>{
     float live=smoothstep(.22,.74,n1(x*.42+k*13.-t*.028,t*.021+k*3.))*(.45+.8*n1(x*.9-t*.16,k*7.+t*.05));
     float fine=n1(x*9.+t*.31,t*.17+k*5.),hair=n1(x*31.-t*.42,t*.23+k*9.),silk=n1(x*74.+t*.5,k*4.+t*.3),ray=.16+.80*fine*fine+.62*hair*hair*(.4+fine)+.22*silk*hair;
     float base=.93+.10*n1(x*1.1+t*.05,k+2.),y=alt-base,Hh=.15+.36*fine*(.4+live)+.16*hair;
-    float foot=smoothstep(-.012,.055,y),body=foot*exp(-max(y,0.)/Hh),high=foot*smoothstep(.05,.5,y)*exp(-max(y,0.)/(Hh*2.1))*smoothstep(2.6,1.2,y);
-    float thick=.085/max(slope,.15)*smoothstep(.0,.16,slope)*(1.+.25*k)*smoothstep(13.,7.,q);
+    float foot=smoothstep(-.012,.055,y),body=foot*exp(-max(y,0.)/Hh),high=foot*smoothstep(.05,.5,y)*exp(-max(y,0.)/(Hh*2.1))*(1.-smoothstep(1.2,2.6,y));
+    float thick=.085/max(slope,.15)*smoothstep(.0,.16,slope)*(1.+.25*k)*(1.-smoothstep(7.,13.,q));
     float I=live*ray*thick*5.2;
-    c+=I*(body*vec3(.016,.62,.170)+foot*exp(-pow(max(y,0.)/.045,2.))*live*fine*vec3(.30,.03,.16)+high*vec3(.060,.006,.125)+high*high*vec3(.13,.0,.05));}
+    float fy=max(y,0.)/.045;
+    c+=I*(body*vec3(.016,.62,.170)+foot*exp(-fy*fy)*live*fine*vec3(.30,.03,.16)+high*vec3(.060,.006,.125)+high*high*vec3(.13,.0,.05));}
    r=rn;g0=g1;}}
- float low=exp(-pow((tn-.22)/.20,2.));c+=vec3(.0015,.013,.013)*low;return c;}
+ float tu=(tn-.22)/.20;float low=exp(-tu*tu);c+=vec3(.0015,.013,.013)*low;return c;}
  // A fold's edge is thinner than a pixel: four rays across each one keep it a line instead of a row of beads.
  void main(){o=vec4(0,0,0,1);if(look(uv).y<.002)return;for(int s=0;s<4;s++)o.rgb+=.25*light(look(uv+vec2((float(s)-1.5)*.36,0.)/res));}`),{...cam,res:[q.half().w,q.half().h]});full()
  gl.bindTexture(gl.TEXTURE_2D,q.half().tex);gl.generateMipmap(gl.TEXTURE_2D)
@@ -676,7 +858,10 @@ function aurora(t){present((w,h)=>{
  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
  use(program('shore',FULL,HEAD+NOISE+RAY+SKY+WATER.replace('uniform float t;','').replace('eye;uniform','eye;uniform')+`in vec2 uv;out vec4 o;
  vec4 ground(vec2 u){vec4 g=texture(land,u);vec3 l=.55*broad(vec2(.28,.62))+.45*broad(vec2(.5,.5))+vec3(.004,.016,.018),r=.6*broad(vec2(.75,.58))+.3*broad(vec2(.6,.7))+vec3(.003,.008,.016);
-  vec3 c=g.r*(l*.95+vec3(.004,.010,.020))+g.g*r*1.1;float y=look(u).y;vec3 haze=vec3(.0030,.0115,.018)+.05*broad(vec2(u.x,.52));c=mix(c,haze*g.a,clamp(g.b/max(g.a,.001)*.72+.35*exp(-max(y,0.)*34.),0.,1.));return vec4(c,g.a);}
+  vec3 c=g.r*(l*.74+vec3(.0035,.009,.018))+g.g*r*.86;float y=look(u).y;
+  float depth=g.b/max(g.a,.001);
+  vec3 haze=mix(vec3(.0024,.0095,.0185),vec3(.0055,.0175,.0380),depth)+.042*broad(vec2(u.x,.52));
+  c=mix(c,haze*g.a,clamp(depth*.84+.24*exp(-max(y,0.)*38.),0.,1.));return vec4(c,g.a);}
  void main(){vec3 d=look(uv);if(d.y>-.0015){o=ground(uv);return;}
  float x=min(.02/-d.y,14.);vec2 p=d.xz*x*1000.;float k=1./(1.+x*1.1);
  vec2 g1=(wave(p*.09+vec2(0,t*.05)).xy*.50+wave(p.yx*.027+3.).xy*.60+wave(p*.0071).xy*.35)*.17*mix(.45,1.,k);g1.x*=.45;

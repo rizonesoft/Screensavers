@@ -410,15 +410,15 @@ The operator on 2026-12-17: "can the mountains be realistic 3D mountains?" They 
 1. Change `peaks` and `land` in `design/screensavers.html`. Done when: the items below hold in the frames.
 2. Write the frames again as `design/SPEC.md` "Changing the design" says. Done when: the checker passes and the contract describes the new land.
 
-- [ ] Carve the height field by running water and sliding rock in `design/screensavers.html`. Done when: valleys join downhill into larger ones, ridges are sharp and slopes of loose rock lie at 30 to 40 degrees. Cheaper substitute: one more layer of noise.
-- [ ] Cut glacier troughs and hanging valleys down to the fjord in `design/screensavers.html`. Done when: the fjord's walls are steep and its side valleys end above the water. Cheaper substitute: a straight shore.
-- [ ] Lay snow by slope, height and wind in `design/screensavers.html`. Done when: cliffs over 50 degrees are bare, lee sides and gullies are filled, and the edge of the snow is broken. Cheaper substitute: white above a line.
-- [ ] Show rock as rock, with layers, cracks and wet dark stone at the shore, in `design/screensavers.html`. Done when: an enlarged cliff shows layers that run through it. Cheaper substitute: one dark colour.
-- [ ] Stand trees on the lower slopes in `design/screensavers.html`. Done when: they thin out with height and give the mountains their true size. Cheaper substitute: none.
-- [ ] Let ridges throw shadows and hide sky light from deep valleys in `design/screensavers.html`. Done when: a valley is darker than its ridges under an even sky. Cheaper substitute: light by angle only.
-- [ ] Set near, middle and far ranges apart by air in `design/screensavers.html`. Done when: each farther range is paler and bluer, and at least three can be told apart. Cheaper substitute: one range.
-- [ ] Keep the land dark under the curtains in `design/screensavers.html`. Done when: the sky stays the brightest half of each frame and the first picture still comes within 100 ms. Cheaper substitute: a lit postcard.
-- [ ] Compare old and new side by side in `docs/design-log.md`. Done when: both pictures and the numbers stand together. Cheaper substitute: a sentence.
+- [x] Carve the height field by running water and sliding rock in `design/screensavers.html`. Done when: valleys join downhill into larger ones, ridges are sharp and slopes of loose rock lie at 30 to 40 degrees. Cheaper substitute: one more layer of noise.
+- [x] Cut glacier troughs and hanging valleys down to the fjord in `design/screensavers.html`. Done when: the fjord's walls are steep and its side valleys end above the water. Cheaper substitute: a straight shore.
+- [x] Lay snow by slope, height and wind in `design/screensavers.html`. Done when: cliffs over 50 degrees are bare, lee sides and gullies are filled, and the edge of the snow is broken. Cheaper substitute: white above a line.
+- [x] Show rock as rock, with layers, cracks and wet dark stone at the shore, in `design/screensavers.html`. Done when: an enlarged cliff shows layers that run through it. Cheaper substitute: one dark colour.
+- [x] Stand trees on the lower slopes in `design/screensavers.html`. Done when: they thin out with height and give the mountains their true size. Cheaper substitute: none.
+- [x] Let ridges throw shadows and hide sky light from deep valleys in `design/screensavers.html`. Done when: a valley is darker than its ridges under an even sky. Cheaper substitute: light by angle only.
+- [x] Set near, middle and far ranges apart by air in `design/screensavers.html`. Done when: each farther range is paler and bluer, and at least three can be told apart. Cheaper substitute: one range.
+- [x] Keep the land dark under the curtains in `design/screensavers.html`. Done when: the sky stays the brightest half of each frame and the first picture still comes within 100 ms. Cheaper substitute: a lit postcard.
+- [x] Compare old and new side by side in `docs/design-log.md`. Done when: both pictures and the numbers stand together. Cheaper substitute: a sentence.
 - [ ] Commit: `design: real mountains`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with the new aurora frames, and fails against the old ones.

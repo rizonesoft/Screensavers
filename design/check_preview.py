@@ -167,10 +167,14 @@ def atomic_save_png(image, dest_path, optimize=False):
                 print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
         raise
     # Sweep only stale temp files left by dead processes (never touch an active concurrent writer's temp file).
+    _sweep_dead_orphans(dest, skip=tmp)
+
+
+def _sweep_dead_orphans(dest, skip=None):
     prefix = f".{dest.stem}."
     suffix = ".tmp.png"
     for orphan in dest.parent.glob(f"{prefix}*{suffix}"):
-        if orphan == tmp:
+        if skip is not None and orphan == skip:
             continue
         middle = orphan.name[len(prefix):-len(suffix)]
         parts = middle.split(".")
@@ -183,6 +187,54 @@ def atomic_save_png(image, dest_path, optimize=False):
                 os.unlink(orphan)
         except OSError as cleanup_exc:
             print(f"check_preview: failed to remove stale temp file {orphan}: {cleanup_exc}", file=sys.stderr)
+
+
+def atomic_save_png_set(entries, optimize=False):
+    """Stage all (dest_path, image) PNGs first, then commit as a set with rollback on mid-set replace failure."""
+    staged = []
+    backups = []
+    committed = []
+    try:
+        for dest_path, image in entries:
+            dest = Path(dest_path)
+            if is_link_or_junction(dest):
+                raise OSError(f"refusing to overwrite symlink or junction: {dest}")
+            tmp = dest.parent / f".{dest.stem}.{os.getpid()}.{secrets.token_hex(6)}.tmp.png"
+            staged.append((dest, tmp))
+            with open(tmp, "wb") as handle:
+                image.save(handle, format="PNG", optimize=optimize)
+                handle.flush()
+                os.fsync(handle.fileno())
+        for dest, _ in staged:
+            backups.append((dest, dest.read_bytes() if dest.is_file() else None))
+        for (dest, tmp), (_, old_bytes) in zip(staged, backups):
+            os.replace(tmp, dest)
+            committed.append((dest, old_bytes))
+    except BaseException:
+        # Roll back any already-committed destinations so partial reference sets never survive a mid-set error.
+        for dest, old_bytes in reversed(committed):
+            try:
+                if old_bytes is None:
+                    if os.path.lexists(dest):
+                        os.unlink(dest)
+                else:
+                    rb_tmp = dest.parent / f".{dest.stem}.{os.getpid()}.{secrets.token_hex(6)}.tmp.png"
+                    with open(rb_tmp, "wb") as handle:
+                        handle.write(old_bytes)
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                    os.replace(rb_tmp, dest)
+            except OSError as rb_exc:
+                print(f"check_preview: rollback failed for {dest}: {rb_exc}", file=sys.stderr)
+        for _, tmp in staged:
+            if os.path.lexists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError as cleanup_exc:
+                    print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
+        raise
+    for dest, tmp in staged:
+        _sweep_dead_orphans(dest, skip=tmp)
 
 
 PNG_IEND = b"\x00\x00\x00\x00IEND\xaeB`\x82"
@@ -303,12 +355,14 @@ def main():
         if out_resolved == design_log_dir or design_log_dir in out_resolved.parents:
             raise SystemExit(f"check_preview: --out must not target archived design-log directory ({out_dir})")
         out_dir.mkdir(parents=True, exist_ok=True)
-        for state, frame in draw(size, wanted).items():
-            dest = check_safe_child_file(out_dir, f"{state}.png", f"--out {state}")
-            try:
-                atomic_save_png(Image.fromarray(frame), dest, optimize=False)
-            except OSError as exc:
-                raise SystemExit(f"check_preview: failed writing {dest}: {exc}") from exc
+        out_entries = [
+            (check_safe_child_file(out_dir, f"{state}.png", f"--out {state}"), Image.fromarray(frame))
+            for state, frame in draw(size, wanted).items()
+        ]
+        try:
+            atomic_save_png_set(out_entries, optimize=False)
+        except OSError as exc:
+            raise SystemExit(f"check_preview: failed writing --out set: {exc}") from exc
         return 0
     if size[0] < 2:
         raise SystemExit(f"check_preview: comparison requires width >= 2 (got {size[0]}x{size[1]}) so 1-px shift control is meaningful")
@@ -317,12 +371,14 @@ def main():
             raise SystemExit("check_preview: --write only updates 960x540 design/frames; use --size WxH --out DIR for alternate sizes")
         frames_dir = check_safe_dir(FRAMES, "design/frames", must_exist=False)
         frames_dir.mkdir(exist_ok=True)
-        for state, frame in draw((960, 540), wanted).items():
-            dest = check_safe_child_file(frames_dir, f"{state}.png", f"--write {state}")
-            try:
-                atomic_save_png(Image.fromarray(frame), dest, optimize=True)
-            except OSError as exc:
-                raise SystemExit(f"check_preview: failed writing {dest}: {exc}") from exc
+        write_entries = [
+            (check_safe_child_file(frames_dir, f"{state}.png", f"--write {state}"), Image.fromarray(frame))
+            for state, frame in draw((960, 540), wanted).items()
+        ]
+        try:
+            atomic_save_png_set(write_entries, optimize=True)
+        except OSError as exc:
+            raise SystemExit(f"check_preview: failed writing --write set: {exc}") from exc
     frames_dir = check_safe_dir(args.frames, "--frames", must_exist=True)
     if args.candidate is not None:
         cand_dir = check_safe_dir(args.candidate, "--candidate", must_exist=True)

@@ -66,10 +66,10 @@ Four ribbons of blue cloth cross a near-black field. One, in front, is brighter 
 Curtains of light stand over a snowy fjord and are mirrored in it.
 
 - `curtains`: three folded sheets. A ray finds where it crosses each sheet, refined by five halvings, and takes its light from the height of the crossing. Green body, thin magenta foot, violet top. Folds brighten seen edge on and fade before they break. Each pixel takes four rays side by side, because a fold's edge is thinner than a pixel and breaks into beads with one.
-- `peaks` and `land`: a 2048 x 2048 height field, traced once per size with 16 samples and only relit afterwards.
+- `peaks` and `land`: a 320 x 320 eroded alpine height field (D8 hydraulic flow accumulation, stream-power incision, 30-40 degree thermal talus relaxation, steep U-shaped glacier fjord walls with coves, hanging side valleys ending above the waterline, and 8-direction horizon sky-AO) upsampled to 2048 x 2048 with downhill ribs, cliff buttresses, tilted faulted strata, shoreline boulders, and 3D spruce spires on lower slopes. Signed heights are normalized into `[0, 1]` so `RGBA8` fallback works without float extensions. `land` traces once per size in 16 jittered passes with slope/height/wind snow (bare cliffs over 50 degrees, snow-filled lee sides and gullies, broken snowline), stratified wet-shore rock, thinning conifers, ridge self-shadowing, valley sky-AO, and 3-range aerial perspective, then only relights each frame.
 - `stars`: 2,600, turning slowly about a pole, dimmer towards the horizon.
-- `shore`: land lit by broad patches of the sky, haze at the waterline, and water that mirrors land, sky and curtains through seven slopes a pixel.
-- The low sky stays dark blue-green, and the shore has no black wedge.
+- `shore`: land lit by broad patches of the sky, pale-blue distance haze separating near, middle and far ranges, dark land under the curtains (sky stays the brightest half), and water that mirrors land, sky and curtains through seven slopes a pixel.
+- The low sky stays dark blue-green, and the shore has no black wedge. (Updated 2026-12-17 by `D01 T03 §13`; downstream sections `D01 T02 §1`, `D01 T02 §9`, `D01 T02 §10`, `D01 T02 §11`, `D01 T01 §11`, `D01 T01 §12` were not yet stamped so none were reopened.)
 
 ## Drift
 
@@ -145,7 +145,7 @@ States: each saver at 3, 38 and 140 seconds, Glyphfall in `#3DDC84`, and Clock i
 - At 1920 x 1080 and 3840 x 2160, draw the reference with `--size` and `--out`, compare with `--frames`, and use the same limits; they were checked at 1920 x 1080 with one state of each saver. Those frames are not committed.
 - The CPU painters of Silk, Glyphfall and Clock are held to `LIMITS`. Those of Aurora, Drift and Starfield are not. Their sections state the measure: the same state, the same composition, and the same average light in each of 16 x 9 tiles within 12 steps of 255.
 
-Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told. Starfield's 2026-12-17 §12 cloud revision kept `LIMITS` unchanged (not raised); hardware-vs-software re-measurement on a GPU host is verified when `D01 T02 §7` runs on a GPU host.
+Measured 2026-12-17, the worst of each saver's states, RTX 2060 against the software renderer. The limit is one and a half times that, and never below the smallest step that can be told. Starfield's 2026-12-17 §12 cloud revision and Aurora's 2026-12-17 §13 mountain revision kept `LIMITS` unchanged (not raised); hardware-vs-software re-measurement on a GPU host is verified when `D01 T02 §7` (Starfield) and `D01 T02 §9` (Aurora, 1080p and 4K plus <= 50 ms per draw and <= 100 ms first picture) run on a GPU host.
 
 | Saver | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
 | --- | --- | --- | --- | --- |
