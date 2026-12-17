@@ -241,8 +241,12 @@ def _recover_interrupted_txn(txn_dir, parent_dir):
     import json
     manifest_path = txn_dir / "manifest.json"
     if not manifest_path.is_file():
-        if any(txn_dir.iterdir()):
+        children = list(txn_dir.iterdir())
+        non_tmp = [c for c in children if c.name != ".manifest.tmp"]
+        if non_tmp:
             raise OSError(f"incomplete transaction directory without manifest (preserving backups): {txn_dir}")
+        for child in children:
+            child.unlink()
         txn_dir.rmdir()
         return
     try:
