@@ -1,6 +1,7 @@
 """Automated verification for D01 T03 §14 (More kinds of life in Drift)."""
 import importlib.util
-import itertools
+import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +47,17 @@ class DriftStaticContractTests(unittest.TestCase):
     def test_all_22_states_archive_species_sheet_and_non_drift_byte_exact(self):
         self.assertTrue(OLD_DIR.is_dir(), f"missing archive directory {OLD_DIR}")
         self.assertTrue(SHEET_PATH.is_file(), f"missing species sheet {SHEET_PATH}")
+        sheet = np.asarray(Image.open(SHEET_PATH).convert("RGB"))
+        self.assertGreaterEqual(sheet.shape[1], 800)
+        self.assertGreaterEqual(sheet.shape[0], 900)
+        # Verify all 9 rows have solid silhouette pixels in the plain-shadow (rightmost) column.
+        shadow_col = sheet[34:, -248:-8]
+        row_h = shadow_col.shape[0] // 9
+        for r in range(9):
+            band = shadow_col[r * row_h:(r + 1) * row_h]
+            dark_px = int((band.mean(axis=2) < 90).sum())
+            self.assertGreater(dark_px, 150, f"species sheet row {r} shadow too sparse ({dark_px} px)")
+
         self.assertEqual(list(FRAMES_DIR.glob(".*.tmp.png")), [])
 
         expected_states = sorted(CP.STATES.keys())
@@ -85,8 +98,6 @@ class DriftStaticContractTests(unittest.TestCase):
             fault = CP.compare("drift", old_arr, new_arr)
             self.assertIsNotNone(fault, f"{state} old vs new unexpectedly within LIMITS")
 
-        # Substitute each archived original independently into a complete 5-state Drift candidate set
-        # so check_preview.py fails strictly on pixel error (never on missing states).
         for sub_state in old_states:
             with tempfile.TemporaryDirectory(prefix="dr_mixed_") as td:
                 mixed = Path(td)
@@ -102,18 +113,45 @@ class DriftStaticContractTests(unittest.TestCase):
                 self.assertIn(f"{sub_state}:", res.stdout)
                 self.assertIn("over", res.stdout)
 
+    def test_reader_recovers_interrupted_transaction_before_reading(self):
+        all_drift = ("drift-3", "drift-38", "drift-140", "drift-345", "drift-490")
+        with tempfile.TemporaryDirectory(prefix="dr_txn_ref_") as ref_td, \
+             tempfile.TemporaryDirectory(prefix="dr_txn_cand_") as cand_td:
+            ref_dir, cand_dir = Path(ref_td), Path(cand_td)
+            for s in all_drift:
+                raw = (FRAMES_DIR / f"{s}.png").read_bytes()
+                (ref_dir / f"{s}.png").write_bytes(raw)
+                (cand_dir / f"{s}.png").write_bytes(raw)
+            # Simulate an interrupted mid-publication writer that corrupted drift-38.png after writing its backup.
+            txn_dir = ref_dir / ".check_preview_txn"
+            txn_dir.mkdir()
+            (txn_dir / "drift-38.png.bak").write_bytes((FRAMES_DIR / "drift-38.png").read_bytes())
+            (txn_dir / "manifest.json").write_text(
+                json.dumps({"state": "in_progress", "entries": [{"name": "drift-38.png", "existed": True, "backup": "drift-38.png.bak"}]}),
+                encoding="utf-8",
+            )
+            (ref_dir / "drift-38.png").write_bytes((OLD_DIR / "drift-38.png").read_bytes())
+
+            res = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "design" / "check_preview.py"),
+                 "--frames", str(ref_dir), "--candidate", str(cand_dir), "--savers", "drift"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(res.returncode, 0, f"reader failed to recover interrupted txn: {res.stdout}\n{res.stderr}")
+            self.assertFalse(txn_dir.exists(), "interrupted txn dir not cleaned up by reader recovery")
+            self.assertEqual((ref_dir / "drift-38.png").read_bytes(), (FRAMES_DIR / "drift-38.png").read_bytes())
+
     def test_drift_glsl_portability_kinds_table_and_design_log_formatting(self):
         html = HTML_PATH.read_text(encoding="utf-8")
         start = html.index("const KINDS=[")
         end = html.index("// ---------------------------------------------------------------- Aurora:")
         section = html[start:end]
-        # No reversed smoothstep calls left in Drift shaders.
-        self.assertNotIn("smoothstep(.80,.62", section)
-        self.assertNotIn("smoothstep(19.,7.", section)
-        self.assertNotIn("smoothstep(.225,.19", section)
-        self.assertNotIn("smoothstep(-.25,-.80", section)
-        self.assertNotIn("smoothstep(.25,-.06", section)
-        self.assertNotIn("smoothstep(1.,.15", section)
+        # No reversed numeric smoothstep(a, b, ...) where a > b anywhere in Drift.
+        for m in re.finditer(r"smoothstep\(\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*,", section):
+            a, b = float(m.group(1)), float(m.group(2))
+            self.assertLessEqual(a, b, f"reversed smoothstep({a}, {b}, ...) in Drift: {m.group(0)}")
+        # No unclamped pow(1.-... Fresnel bases in Drift.
+        self.assertIsNone(re.search(r"pow\(\s*1\.\s*-", section), "unclamped pow(1.-...) base in Drift")
         # Single unified fish shader serves all 6 bony-fish kinds.
         self.assertEqual(section.count("program('fish'"), 1)
 
@@ -141,27 +179,34 @@ class DriftLiveWebGLTests(unittest.TestCase):
 
             info = page.evaluate("""async () => {
                 stage.hidden = false; largest = [7680, 4320]; quality = 1; active = 2; time = 38;
-                paint(stage.firstChild, 2);
+                const canvas = stage.firstChild;
+                const ctx = canvas.getContext('2d');
+                paint(canvas, 2);
 
-                // 1. Verify KINDS table structure, preserved yellowline/jack specs, and individual variation >= 15%.
+                // 1. Verify KINDS table structure, SPEC alignment, and uniqueness across BOTH yellowline schools (250 fish).
                 const kindIds = KINDS.map(k => k.id);
                 const yl = KINDS.find(k => k.id === 'yellowline');
                 const jk = KINDS.find(k => k.id === 'jack');
+                const bf = KINDS.find(k => k.id === 'bannerfish');
+                const tu = KINDS.find(k => k.id === 'turtle');
+                const jf = KINDS.find(k => k.id === 'jellyfish');
                 const specOk = (
                     yl.schools[0].n === 120 && yl.schools[0].form[0] === 0.80 &&
                     yl.schools[1].n === 130 && yl.schools[1].form[0] === 0.80 &&
-                    jk.schools[0].n === 7 && jk.schools[0].form[0] === 1.55
+                    jk.schools[0].n === 7 && jk.schools[0].form[0] === 1.55 &&
+                    bf.schools[0].n === 48 && tu.size === 1.55 && jf.count === 3 && jf.pods.length === 3
                 );
-                // Check individual length spread >= 15% and uniqueness on kindSeeds.
-                const seedArr = kindSeeds(130, yl.seed);
+                // Check all 250 yellowline individuals drawn across both schools (0..119 and 120..249 in yellowlineSeeds).
                 const lengths = [];
                 const sigs = new Set();
-                for (let i = 0; i < 130; i++) {
-                    const ex = seedArr[i * 8 + 4], ey = seedArr[i * 8 + 5], ez = seedArr[i * 8 + 6], ew = seedArr[i * 8 + 7];
+                for (let i = 0; i < 250; i++) {
+                    const ex = yellowlineSeeds[i * 8 + 4], ey = yellowlineSeeds[i * 8 + 5];
+                    const ez = yellowlineSeeds[i * 8 + 6], ew = yellowlineSeeds[i * 8 + 7];
                     lengths.push(0.80 * (0.86 + 0.28 * ex));
-                    sigs.add(`${ex.toFixed(5)}:${ey.toFixed(5)}:${ez.toFixed(5)}:${ew.toFixed(5)}`);
+                    sigs.add(`${ex.toFixed(6)}:${ey.toFixed(6)}:${ez.toFixed(6)}:${ew.toFixed(6)}`);
                 }
                 const lengthSpread = (Math.max(...lengths) - Math.min(...lengths)) / Math.min(...lengths);
+                const ylTwoVaos = fishMeshes.yellowline.length === 2 && fishMeshes.yellowline[0].vao !== fishMeshes.yellowline[1].vao;
 
                 // 2. Verify rolling 2-minute company windows (0..600s in 15s steps) have 3..5 kinds and never all 9 in one frame.
                 let minWin = 99, maxWin = 0, maxSingle = 0;
@@ -176,23 +221,38 @@ class DriftLiveWebGLTests(unittest.TestCase):
                     if (seen.size > maxWin) maxWin = seen.size;
                 }
 
-                // 3. Verify 30 px silhouette distinguishability (IoU) across schooling 3 and hunter 3.
-                function silhouetteGrid(k, gridW = 36, gridH = 30) {
-                    const S=[0,.02,.06,.13,.22,.33,.45,.57,.68,.77,.84,.88], Y=k.Y;
-                    const at=s=>{let i=0;while(i<S.length-2&&s>S[i+1])i++;let f=(s-S[i])/(S[i+1]-S[i]),a=Y[Math.max(0,i-1)],b=Y[i],c=Y[i+1],d=Y[Math.min(Y.length-1,i+2)];return Math.max(.003,b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a))));};
-                    const [tf,th,tp]=k.tail,[ds0,dsl,dsh]=k.dorsal,[as0,asl,ash]=k.anal;
-                    const lobe=u=>Math.pow(Math.min(1,u/.16),.7)*(.26+.74*Math.exp(-Math.pow(Math.max(0,u-.16)/.24,1.3)))*(1-Math.pow(u,9));
-                    const grid = new Uint8Array(gridW * gridH);
-                    function mark(x, y) {
-                        const gx = Math.round(((x + 0.60) / 1.25) * (gridW - 1));
-                        const gy = Math.round(((y + 0.45) / 0.90) * (gridH - 1));
-                        if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) grid[gy * gridW + gx] = 1;
-                    }
-                    for (let i=0;i<=80;i++){const s=.88*i/80, r=at(s); for(let j=-12;j<=12;j++) mark(.45-s, r*j/12);}
-                    for (let i=0;i<=20;i++) for(let j=0;j<=24;j++){const u=i/20, v=2*j/24-1, a=Math.abs(v); mark(.45-(.868+u*(.036+tf*Math.pow(a,tp))), v*(.018+th*Math.pow(u,.82)));}
-                    for (let i=0;i<=30;i++) for(let j=0;j<=12;j++){const u=i/30, v=j/12, s=ds0+dsl*u; mark(.45-(s+v*.04), at(s)*.94+v*dsh*lobe(u));}
-                    for (let i=0;i<=24;i++) for(let j=0;j<=12;j++){const u=i/24, v=j/12, s=as0+asl*u; mark(.45-(s+v*.04), -at(s)*1.02-v*ash*lobe(u));}
-                    return grid;
+                // 3. Render real production fishMeshes[id][0] VAOs onto a 36x30 WebGL silhouette framebuffer and measure pairwise IoU.
+                const SW = 36, SH = 30;
+                const sTex = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, sTex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SW, SH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                const sFb = gl.createFramebuffer();
+                gl.bindFramebuffer(gl.FRAMEBUFFER, sFb);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sTex, 0);
+                const sProg = program('sil_test',
+                    `#version 300 es
+                    precision highp float;
+                    layout(location=0) in vec3 a;
+                    void main() { gl_Position = vec4((0.52 - a.x) * 1.45, a.y * 2.1, 0.0, 1.0); }`,
+                    `#version 300 es
+                    precision highp float;
+                    out vec4 o;
+                    void main() { o = vec4(1.0); }`);
+                gl.viewport(0, 0, SW, SH);
+                gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+                function renderProdSilhouette(id) {
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, sFb);
+                    gl.viewport(0, 0, SW, SH);
+                    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+                    gl.useProgram(sProg.p);
+                    const fm = fishMeshes[id][0];
+                    gl.bindVertexArray(fm.vao);
+                    gl.drawArrays(gl.TRIANGLES, 0, fm.count);
+                    const px = new Uint8Array(SW * SH * 4);
+                    gl.readPixels(0, 0, SW, SH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+                    const mask = new Uint8Array(SW * SH);
+                    for (let i = 0; i < SW * SH; i++) mask[i] = px[i * 4] > 128 ? 1 : 0;
+                    return mask;
                 }
                 function iou(a, b) {
                     let inter = 0, uni = 0;
@@ -204,23 +264,56 @@ class DriftLiveWebGLTests(unittest.TestCase):
                 }
                 const schoolIds = ['yellowline', 'sardine', 'bannerfish'];
                 const hunterIds = ['jack', 'barracuda', 'tuna'];
+                const schoolMasks = schoolIds.map(renderProdSilhouette);
+                const hunterMasks = hunterIds.map(renderProdSilhouette);
                 const schoolIous = [], hunterIous = [];
                 for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
-                    schoolIous.push(iou(silhouetteGrid(KINDS.find(k => k.id === schoolIds[i])), silhouetteGrid(KINDS.find(k => k.id === schoolIds[j]))));
-                    hunterIous.push(iou(silhouetteGrid(KINDS.find(k => k.id === hunterIds[i])), silhouetteGrid(KINDS.find(k => k.id === hunterIds[j]))));
+                    schoolIous.push(iou(schoolMasks[i], schoolMasks[j]));
+                    hunterIous.push(iou(hunterMasks[i], hunterMasks[j]));
+                }
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                gl.deleteFramebuffer(sFb); gl.deleteTexture(sTex);
+
+                // Helper: isolate a single kind by diffing canvas with vs without that kind.
+                function diffKind(kid, ts) {
+                    time = ts; paint(canvas, 2);
+                    const fullImg = new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+                    const origChoose = chooseCompany;
+                    chooseCompany = (tVal) => origChoose(tVal).filter(x => x.kind.id !== kid);
+                    paint(canvas, 2);
+                    chooseCompany = origChoose;
+                    const withoutImg = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                    let diffPx = 0, sumY = 0, minY = 9999, maxY = -1, minX = 9999, maxX = -1;
+                    const W = canvas.width, H = canvas.height;
+                    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                        const i = (y * W + x) * 4;
+                        if (Math.abs(fullImg[i] - withoutImg[i]) + Math.abs(fullImg[i+1] - withoutImg[i+1]) + Math.abs(fullImg[i+2] - withoutImg[i+2]) > 8) {
+                            diffPx++; sumY += y;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                        }
+                    }
+                    return { diffPx, meanY: diffPx ? sumY / diffPx : 0, spanY: maxY - minY, spanX: maxX - minX };
                 }
 
-                // 4. Verify turtle front flipper rowing and jellyfish rising at pulse across 5 moments.
-                const turtY = [], jellyY = [], jellyRad = [];
-                for (let s = 0; s < 5; s++) {
-                    const tt = 320 + s * 1.1;
-                    turtY.push(Math.sin(tt * 1.15 - 0.55) * 0.34);
-                    const cyc = (140 + s * 0.75) * 1.65;
-                    jellyY.push(0.22 * Math.sin(cyc - 0.7) + 0.08 * Math.sin(cyc * 2 - 1.2));
-                    jellyRad.push(1.0 - 0.22 * Math.sin(cyc));
-                }
+                // 4. Verify off-screen entry at minute boundaries (zero visible pixels at age = 0 for sardine@60 and manta@540).
+                const entrySardine60 = diffKind('sardine', 60).diffPx;
+                const entryManta540 = diffKind('manta', 540).diffPx;
 
-                // 5. Verify visible presence of every kind in its mapped reference state (state pixel diff when that kind is removed!).
+                // 5. Verify LIVE production rendering of turtle front-limb rowing and jellyfish pulse-rise.
+                const turtA = diffKind('turtle', 345.0);
+                const turtB = diffKind('turtle', 346.6);
+                const turtC = diffKind('turtle', 348.0);
+                const turtSpanRange = Math.max(turtA.spanY, turtB.spanY, turtC.spanY) - Math.min(turtA.spanY, turtB.spanY, turtC.spanY);
+
+                const jellyA = diffKind('jellyfish', 140.0);
+                const jellyB = diffKind('jellyfish', 141.9);
+                const jellyRisePx = Math.abs(jellyA.meanY - jellyB.meanY);
+                const jellyWidthDelta = Math.abs(jellyA.spanX - jellyB.spanX);
+
+                // 6. Verify visible presence of every kind in its mapped reference state.
                 const stateCoverage = {};
                 const stateMap = {
                     yellowline: 38, jack: 38, manta: 38,
@@ -228,27 +321,16 @@ class DriftLiveWebGLTests(unittest.TestCase):
                     barracuda: 345, bannerfish: 345, turtle: 345,
                     tuna: 490,
                 };
-                const canvas = stage.firstChild;
-                const ctx = canvas.getContext('2d');
                 for (const [kid, ts] of Object.entries(stateMap)) {
-                    time = ts;
-                    paint(canvas, 2);
-                    const fullImg = new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
-                    const origChoose = chooseCompany;
-                    chooseCompany = (tVal) => origChoose(tVal).filter(x => x.kind.id !== kid);
-                    paint(canvas, 2);
-                    chooseCompany = origChoose;
-                    const withoutImg = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-                    let diffPx = 0;
-                    for (let i = 0; i < fullImg.length; i += 4) {
-                        if (Math.abs(fullImg[i] - withoutImg[i]) + Math.abs(fullImg[i+1] - withoutImg[i+1]) + Math.abs(fullImg[i+2] - withoutImg[i+2]) > 8) {
-                            diffPx++;
-                        }
-                    }
-                    stateCoverage[kid] = diffPx;
+                    stateCoverage[kid] = diffKind(kid, ts).diffPx;
                 }
 
-                // 6. Verify real WEBGL_lose_context loss + restoration rebuilds all new Drift meshes cleanly.
+                // 7. Verify BIT-EXACT pixel invariance across real WEBGL_lose_context + webglcontextrestored for Drift AND Starfield.
+                time = 345; paint(canvas, 2);
+                const driftBefore = new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+                time = 38; paint(canvas, 3);
+                const starBefore = new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+
                 const loseExt = gl.getExtension('WEBGL_lose_context');
                 let restoredFired = false;
                 if (loseExt) {
@@ -263,40 +345,75 @@ class DriftLiveWebGLTests(unittest.TestCase):
                         setTimeout(() => loseExt.restoreContext(), 50);
                     });
                 }
-                time = 345;
-                paint(canvas, 2);
+                time = 345; paint(canvas, 2);
+                const driftAfter = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                 const restoreErr = gl.getError();
+                time = 38; paint(canvas, 3);
+                const starAfter = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+                let driftMaxDiff = 0, starMaxDiff = 0;
+                for (let i = 0; i < driftBefore.length; i++) {
+                    const dd = Math.abs(driftBefore[i] - driftAfter[i]);
+                    if (dd > driftMaxDiff) driftMaxDiff = dd;
+                    const sd = Math.abs(starBefore[i] - starAfter[i]);
+                    if (sd > starMaxDiff) starMaxDiff = sd;
+                }
+                // Hash starBefore so a second page opening Starfield FIRST can prove navigation-order invariance.
+                let starHash = 0;
+                for (let i = 0; i < starBefore.length; i += 17) starHash = (Math.imul(starHash, 31) + starBefore[i]) | 0;
 
                 return {
-                    kindIds, specOk, lengthSpread, uniqueCount: sigs.size,
+                    kindIds, specOk, ylTwoVaos, lengthSpread, uniqueCount: sigs.size,
                     minWin, maxWin, maxSingle,
                     schoolIous, hunterIous,
-                    turtRange: Math.max(...turtY) - Math.min(...turtY),
-                    jellyRiseRange: Math.max(...jellyY) - Math.min(...jellyY),
-                    jellyRadRange: Math.max(...jellyRad) - Math.min(...jellyRad),
+                    entrySardine60, entryManta540,
+                    turtSpanRange, jellyRisePx, jellyWidthDelta,
                     stateCoverage, restoredFired, restoreErr,
+                    driftMaxDiff, starMaxDiff, starHash,
                 };
             }""")
 
+            # 8. Open a fresh page and render Starfield FIRST (before Drift ever runs) to verify navigation-order invariance.
+            page2 = browser.new_page(viewport={"width": 960, "height": 540}, reduced_motion="reduce")
+            page2.set_default_timeout(180000)
+            page2.goto(HTML_PATH.as_uri())
+            page2.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
+            page2.evaluate("() => { frame = () => {}; return new Promise(d => requestAnimationFrame(() => requestAnimationFrame(d))) }")
+            star_hash_alt_order = page2.evaluate("""() => {
+                stage.hidden = false; largest = [7680, 4320]; quality = 1; active = 3; time = 38;
+                const canvas = stage.firstChild;
+                paint(canvas, 3);
+                const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+                let h = 0;
+                for (let i = 0; i < d.length; i += 17) h = (Math.imul(h, 31) + d[i]) | 0;
+                return h;
+            }""")
+            browser.close()
+
             self.assertEqual(len(info["kindIds"]), 9)
-            self.assertTrue(info["specOk"], "existing yellowline or jack sizes/counts changed")
+            self.assertTrue(info["specOk"], "KINDS table does not match design/SPEC.md")
+            self.assertTrue(info["ylTwoVaos"], "yellowline schools share the same VAO")
             self.assertGreaterEqual(info["lengthSpread"], 0.15, f"length spread {info['lengthSpread']:.3f} < 0.15")
-            self.assertEqual(info["uniqueCount"], 130, "duplicate individual signatures found")
+            self.assertEqual(info["uniqueCount"], 250, "duplicate individual signatures across yellowline schools")
             self.assertGreaterEqual(info["minWin"], 3, f"2-min window min {info['minWin']} < 3")
             self.assertLessEqual(info["maxWin"], 5, f"2-min window max {info['maxWin']} > 5")
             self.assertLess(info["maxSingle"], 9, "single frame holds all kinds")
             for v in info["schoolIous"]:
-                self.assertLess(v, 0.72, f"schooling silhouettes too similar (IoU={v:.3f})")
+                self.assertLess(v, 0.72, f"production schooling silhouettes too similar (IoU={v:.3f})")
             for v in info["hunterIous"]:
-                self.assertLess(v, 0.75, f"hunter silhouettes too similar (IoU={v:.3f})")
-            self.assertGreater(info["turtRange"], 0.30, "turtle front flippers not rowing")
-            self.assertGreater(info["jellyRiseRange"], 0.20, "jellyfish not rising at pulse")
-            self.assertGreater(info["jellyRadRange"], 0.20, "jellyfish bell not pulsing")
+                self.assertLess(v, 0.75, f"production hunter silhouettes too similar (IoU={v:.3f})")
+            self.assertEqual(info["entrySardine60"], 0, f"sardine popped mid-screen at t=60 ({info['entrySardine60']} px)")
+            self.assertEqual(info["entryManta540"], 0, f"manta popped mid-screen at t=540 ({info['entryManta540']} px)")
+            self.assertGreater(info["turtSpanRange"], 2, f"turtle rendered rowing vertical span change too small ({info['turtSpanRange']} px)")
+            self.assertGreater(info["jellyRisePx"], 2.0, f"jellyfish rendered vertical rise too small ({info['jellyRisePx']:.2f} px)")
+            self.assertGreater(info["jellyWidthDelta"], 0, f"jellyfish rendered bell width did not pulse ({info['jellyWidthDelta']} px)")
             for kid, diff_px in info["stateCoverage"].items():
                 self.assertGreater(diff_px, 40, f"kind {kid!r} not visibly rendered in its reference state ({diff_px} px)")
             self.assertTrue(info["restoredFired"], "webglcontextrestored did not fire")
             self.assertEqual(info["restoreErr"], 0, f"context restore WebGL error: {info['restoreErr']}")
-            browser.close()
+            self.assertEqual(info["driftMaxDiff"], 0, f"Drift changed pixels across context restore (maxDiff={info['driftMaxDiff']})")
+            self.assertEqual(info["starMaxDiff"], 0, f"Starfield changed pixels across context restore (maxDiff={info['starMaxDiff']})")
+            self.assertEqual(info["starHash"], star_hash_alt_order, "Starfield pixels depended on saver navigation order")
 
             # Cross-browser verification in Playwright Firefox across Drift states.
             ff = play.firefox.launch()

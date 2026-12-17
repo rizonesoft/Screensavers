@@ -98,7 +98,11 @@ class CheckFramesTests(unittest.TestCase):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env)
 
     def test_all_20_states_mapping(self):
-        self.assertGreaterEqual(len(CP.STATES), 20)
+        expected = {f"{s}-{t}" for s in CP.SAVERS for t in (3, 38, 140)} | {
+            "drift-345", "drift-490", "glyphfall-38-green", "clock-38-12h"
+        }
+        self.assertEqual(len(CP.STATES), 22)
+        self.assertEqual(set(CP.STATES.keys()), expected)
         for state, (saver, time_s, setting) in CP.STATES.items():
             args = CF.state_to_native_args(state, 960, 540, "out.bmp")
             self.assertIn("--saver", args)

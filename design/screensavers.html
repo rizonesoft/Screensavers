@@ -377,7 +377,7 @@ function starfield(t){present((w,h)=>{
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=textureLod(src,uv+vec2(x,y)*px,0.);c/=9.;
  vec2 p=(uv*2.-1.)*vec2(aspect,1)-heading;float cr=cos(roll),sr=sin(roll);p=mat2(cr,sr,-sr,cr)*p;float ba=(p.y+.34*p.x)*1.2;float band=exp(-(ba*ba));
  o=vec4(c.rgb+c.a*(vec3(.0010,.0016,.0060)+band*vec3(.006,.008,.020)*(.4+fbm(p*2.3))),1);}`),{src:q.half().tex,px:hp,aspect,roll,heading:[cx*aspect,cy]});full()
- starMesh??=mesh([[[0,-1,1,-1,0,1,0,1,1,-1,1,1],2]],seeds(7000))
+ starMesh??=mesh([[[0,-1,1,-1,0,1,0,1,1,-1,1,1],2]],starSeeds)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
  const s=program('star',HEAD+`layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;
  uniform float aspect,dist,roll,far,speed,gain;uniform vec2 res,heading;out vec2 l;out float len,rad,lum,deep;out vec3 tint;
@@ -457,8 +457,9 @@ const KINDS=[
   wScale:.42,dorsal:[.40,.22,.045],anal:[.64,.16,.036],pec:[.22,.14,.016],tail:[.095,.115,1.7],
   schools:[{n:140,lane:[11.5,-8.8,-13.5,3.2],span:[.125,1.1,0,1.4],form:[.62,10.5,.95,1.15],crowd:[6.5,2.2,1.25,2.0]}],
   back:[.055,.125,.195],accent:[.78,.88,.94],look:[.15,0,0,0]},
- // 4: jellyfish (2-3 translucent pulsing bells rising at each contraction)
- {id:'jellyfish',mode:'jelly',group:'slow',seed:4105,count:3,size:.82},
+ // 4: jellyfish (3 translucent pulsing bells rising at each contraction; pods read directly by draw loop)
+ {id:'jellyfish',mode:'jelly',group:'slow',seed:4105,count:3,size:.88,
+  pods:[[-2.4,-8.4,-9.6,0.,1.00],[2.1,-9.5,-11.2,2.1,.86],[.2,-7.6,-12.8,4.2,1.09]]},
  // 5: barracuda (long razor-slim pike hunter: pointed snout, far-back dorsal & anal fins)
  {id:'barracuda',mode:'fish',group:'hunter',seed:4106,
   Y:[.002,.014,.028,.040,.048,.052,.050,.044,.034,.024,.016,.014],
@@ -469,7 +470,7 @@ const KINDS=[
  {id:'bannerfish',mode:'fish',group:'school',seed:4107,
   Y:[.005,.048,.112,.178,.228,.238,.210,.160,.104,.058,.030,.024],
   wScale:.24,dorsal:[.20,.62,.275],anal:[.40,.40,.205],pec:[.24,.16,.024],tail:[.075,.125,1.1],
-  schools:[{n:44,lane:[9.6,-9.8,-12.0,2.8],span:[.068,1.0,0,2.8],form:[.68,4.6,1.12,.90],crowd:[8.8,3.1,1.90,2.5]}],
+  schools:[{n:48,lane:[9.6,-9.8,-12.0,2.8],span:[.068,1.0,0,2.8],form:[.68,4.6,1.12,.90],crowd:[8.8,3.1,1.90,2.5]}],
   back:[.022,.028,.042],accent:[.94,.90,.72],look:[0,.95,.25,1]},
  // 7: turtle (slow sea turtle with domed plated carapace, rim, neck, beak, and broad shoulder-joined rowing front flippers)
  {id:'turtle',mode:'turtle',group:'slow',seed:4108,size:1.55},
@@ -513,7 +514,10 @@ function makeFish(kind){
   sheet((u,v)=>{const c=psw*sin(PI*pow(u,.62))*(1-.35*u)+.005*(1-u);return [ps0+psl*u,-.022-.060*u*u-.010*u+(v-.5)*2*c,d*(bw+.055*u-.030*u*u)]},10,4,4)
   sheet((u,v)=>{const c=.018*sin(PI*pow(u,.6))+.003;return [ps0+.065+.085*u,-at(ps0+.065)*1.0-.030*u+(v-.5)*2*c,d*(.012+.016*u)]},7,3,4)
  }
- return mesh([[P,3],[N,3],[K,1]],kind.id==='yellowline'?seeds(420):kindSeeds(220,kind.seed))
+ const totalN=kind.schools.reduce((acc,sc)=>acc+sc.n,0)
+ const poolSeeds=kind.id==='yellowline'?yellowlineSeeds:kindSeeds(totalN,kind.seed)
+ let off=0
+ return kind.schools.map(sc=>{const sl=poolSeeds.slice(off*8,(off+sc.n)*8);off+=sc.n;return mesh([[P,3],[N,3],[K,1]],sl)})
 }
 function makeTurtle(){
  // Detailed sea turtle: k=0 domed plated carapace + rim, k=1 neck + sculpted head + beak, k=2/-2 shoulder-joined broad rowing front flippers, k=3/-3 paddle hind flippers.
@@ -623,7 +627,7 @@ function drift(t){
  vec3 sunlight(vec3 p){return vec3(.62,.95,1.)*exp(p.y/sun.y*ABS)*(.25+.85*focus(p,.8));}`
  const VIEW=`uniform vec3 camF,camR,camU;uniform vec2 lens;vec4 view(vec3 p){p-=eye;float z=dot(p,camF);return vec4(dot(p,camR)/lens.x,dot(p,camU)/lens.y,(z*1.004-.4008),z);}`
  if(!fishMeshes){fishMeshes={};for(const k of KINDS)if(k.mode==='fish')fishMeshes[k.id]=makeFish(k)}
- turtleMesh??=makeTurtle();jellyMesh??=makeJelly();rayMesh??=makeRay();snowMesh??=mesh([[[0,0],2]],seeds(700))
+ turtleMesh??=makeTurtle();jellyMesh??=makeJelly();rayMesh??=makeRay();snowMesh??=mesh([[[0,0],2]],snowSeeds)
  gl.enable(gl.DEPTH_TEST)
  const f=program('fish',HEAD+WATER+PATH+VIEW+`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec4 r;layout(location=4)in vec4 e;
  uniform vec4 form;uniform vec4 crowd;out vec3 W,M;out vec3 L;out float K,id,hue,scar;out vec2 fin;out vec3 Fw,Up;out float lit;
@@ -669,7 +673,7 @@ function drift(t){
    float gx=(s-.212+.62*(L.y-.004)*(L.y-.004)*9.)/.0055;float gill=exp(-gx*gx)*(1.-smoothstep(.45,.82,abs(y)));alb*=1.-.42*gill;
    float cx=(s-.150+.5*L.y*L.y*9.)/.0035;float cheek=exp(-cx*cx)*step(abs(y+.12),.38);alb*=1.-.25*cheek;
    float jx=(L.y+.010+.30*s)/.0022;float jaw=exp(-jx*jx)*(1.-smoothstep(.050,.066,s));alb*=1.-.80*jaw;
-   vec3 rf=reflect(V,n);float fr=.30+.6*pow(1.-max(0.,-dot(n,V)),4.);
+   vec3 rf=reflect(V,n);float fr=.30+.6*pow(max(0.,1.-max(0.,-dot(n,V))),4.);
    vec3 env=mix(ambient(normalize(vec3(rf.x,abs(rf.y)+.10,rf.z)))*1.9*(.25+.75*lit),S*.42,.35+.35*clamp(rf.y,0.,1.));
    c=alb*(S*(max(dot(n,sun),0.)*1.25+.10)+fill+ambient(vec3(0,1,0))*.35*(.5+.5*n.y));
    c+=env*fr*(1.-.80*top)*(.7+.7*sc.x);c+=S*(pow(max(dot(rf,sun),0.),36.)*1.1+sc.x*pow(max(dot(rf,sun),0.),7.)*.55)*(1.-.5*top);
@@ -689,26 +693,26 @@ function drift(t){
  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
  for(const {kind:k,age} of company){
   if(k.mode!=='fish')continue
-  // Smooth off-screen lateral entry/exit over the 180 s window (zero mid-screen popping at minute boundaries).
+  // Smooth off-screen vertical entry/exit below the viewport over the 180 s window (zero mid-screen popping at minute boundaries).
   const vis=sm01(0,12,age)*(1-sm01(168,180,age))
-  const driftOff=(1-vis)*26*(age<90?-1:1)
-  const fm=fishMeshes[k.id];gl.bindVertexArray(fm.vao)
-  for(const sc of k.schools){
-   const lane=[sc.lane[0],sc.lane[1],sc.lane[2]+driftOff*.25,sc.lane[3]]
-   const span=[sc.span[0],sc.span[1],sc.span[2],sc.span[3]+(1-vis)*1.4]
-   use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane,span,form:sc.form,crowd:sc.crowd,back:k.back,accent:k.accent,look:k.look})
+  const sinkY=26*(1-vis)
+  const fms=fishMeshes[k.id]
+  for(let si=0;si<k.schools.length;si++){
+   const sc=k.schools[si],fm=fms[si];gl.bindVertexArray(fm.vao)
+   const lane=[sc.lane[0],sc.lane[1]-sinkY,sc.lane[2],sc.lane[3]]
+   use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane,span:sc.span,form:sc.form,crowd:sc.crowd,back:k.back,accent:k.accent,look:k.look})
    gl.drawArraysInstanced(gl.TRIANGLES,0,fm.count,sc.n)
   }
  }
  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
- // Slow swimmers in the active company: manta (smooth 82 s cycle, never jumps), rowing sea turtle, and pulsing rising jellyfish.
+ // Slow swimmers in the active company: manta (age-gated smooth crossing), rowing sea turtle, and pulsing rising jellyfish.
  for(const {kind:k,age} of company){
   if(k.mode==='manta'){
-   const pass=((t+52)%82)/34
-   if(pass<1){
-    use(program('manta',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;uniform float pass;out vec3 W,M;out vec3 L;
+   const pass=(age-16)/38
+   if(pass>=0&&pass<=1){
+    use(program('manta',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;uniform float pass,size;out vec3 W,M;out vec3 L;
     vec3 body(float u,float v,float k){float s=abs(u),sg=u<0.?-1.:1.;float su=(s-.17)/.06;float le=.40-.60*pow(s,1.55)+.05*exp(-su*su),te=-.42+.11*s+.17*sin(PI*pow(s,.8));te=min(te,le-.015);
-     float x=mix(le,te,v),th=.115*pow(1.-s,1.5)*pow(max(0.,4.*v*(1.-v)),.6)*(1.25-.6*v)+.004*(1.-s);float b=t*1.45-s*1.25;
+     float x=mix(le,te,v),th=.115*pow(max(0.,1.-s),1.5)*pow(max(0.,4.*v*(1.-v)),.6)*(1.25-.6*v)+.004*(1.-s);float b=t*1.45-s*1.25;
      float y=.36*pow(s,1.75)*sin(b)+.05*s;float z=s*(1.-.10*s*s*(1.+sin(b)));
      if(k>2.5){float g=k>3.5?1.:-1.;return vec3(.37+.17*v,-.02-.06*v*v,g*(.16-.02*v)+(.5*u)*.055*(1.-.6*v));}
      if(k>1.5)return vec3(-.38-.95*v,.02*sin(t*1.1-v*3.),u*.011*(1.-v));return vec3(x,y+k*th,sg*z);}
@@ -716,12 +720,12 @@ function drift(t){
      vec3 n=normalize(cross(du,dv)+vec3(0,1e-6,0));if(abs(k)<1.5&&n.y*k<0.)n=-n;
      float s=pass*2.-1.;vec3 c=vec3(-19.*s,-6.6-1.1*cos(s*2.2),-10.5-2.2*s*s),f=normalize(vec3(-19.,2.42*sin(s*2.2),-4.4*s));
      vec3 up=normalize(vec3(0,1,0)+vec3(0,0,-1)*(.95+.18*sin(t*.3))),sd=normalize(cross(f,up));up=cross(sd,f);
-     W=c+2.15*(f*p.x+up*p.y+sd*p.z);M=f*n.x+up*n.y+sd*n.z;L=vec3(a.xy,k);gl_Position=view(W);}`,
+     W=c+size*(f*p.x+up*p.y+sd*p.z);M=f*n.x+up*n.y+sd*n.z;L=vec3(a.xy,k);gl_Position=view(W);}`,
     HEAD+NOISE+WATER+LIT+`in vec3 W,M,L;out vec4 o;void main(){vec3 V=normalize(W-eye),n=normalize(M);vec3 S=sunlight(W);bool below=dot(n,vec3(0,1,0))<0.;
      vec3 alb=below?mix(vec3(.85,.92,.92),vec3(.05,.09,.11),smoothstep(.42,.9,abs(L.x)+.25*L.y)):vec3(.02,.035,.05);
      if(below){float gill=0.;for(int i=0;i<5;i++)gill+=(1.-smoothstep(.004,.016,abs(L.y-.30-.065*float(i))))*(1.-smoothstep(.13,.16,abs(abs(L.x)-.125+.008*float(i))/.28));alb*=1.-.38*min(1.,gill)*step(abs(abs(L.x)-.12),.05);}
      if(L.z>1.5)alb=vec3(.03,.05,.06);
-     vec3 c=alb*(S*max(dot(n,sun),0.)*1.1+ambient(n)*2.6+vec3(.01,.06,.08))+S*.10*pow(1.-abs(dot(n,V)),3.)+alb*vec3(.34,.66,.78)*(.06+.26*abs(dot(n,V)));vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.085,.044,.036))),1);}`),{...cam,waves:sea.tex,shafts:q.blur.tex,pass})
+     vec3 c=alb*(S*max(dot(n,sun),0.)*1.1+ambient(n)*2.6+vec3(.01,.06,.08))+S*.10*pow(max(0.,1.-abs(dot(n,V))),3.)+alb*vec3(.34,.66,.78)*(.06+.26*abs(dot(n,V)));vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.085,.044,.036))),1);}`),{...cam,waves:sea.tex,shafts:q.blur.tex,pass,size:k.size})
     gl.bindVertexArray(rayMesh.vao);gl.drawArrays(gl.TRIANGLES,0,rayMesh.count)
    }
   }else if(k.mode==='turtle'){
@@ -735,8 +739,8 @@ function drift(t){
      p.y+=rowY;p.x+=rowX;
     }else if(abs(part)>2.5){p.y+=.03*sin(t*1.15+1.4);}
     float s=(age/180.)*2.-1.;
-    vec3 c=vec3(14.5*s,-8.6+.45*sin(t*.35),-9.6-2.2*s*s);
-    vec3 fw=normalize(vec3(14.5,.20*cos(t*.35),-4.4*s)),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
+    vec3 c=vec3(18.*s,-8.6+.45*sin(t*.35),-9.6-2.2*s*s);
+    vec3 fw=normalize(vec3(18.,.20*cos(t*.35),-4.4*s)),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
     // Gentle bank toward the viewer so the domed plated carapace and rowing flippers read clearly.
     float bank=.22;up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
     W=c+size*(fw*p.x+up*p.y+sd*p.z);M=fw*nn.x+up*nn.y+sd*nn.z;L=a;K=part;gl_Position=view(W);}`,
@@ -755,7 +759,7 @@ function drift(t){
   }else if(k.mode==='jelly'){
    // 3 translucent pulsing jellyfish rising gently from below on entry and drifting out above on exit (never popping).
    const jVis=sm01(0,18,age)*(1-sm01(162,180,age))
-   const jDrift=(age<90?-1:1)*(1-jVis)*9.5
+   const jDrift=(age<90?-1:1)*(1-jVis)*16.5
    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
    const jProg=program('jelly',HEAD+WATER+VIEW+`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;
    uniform vec3 basePos;uniform float phase,size;out vec3 W,M;out float K,pulse;
@@ -767,15 +771,15 @@ function drift(t){
     vec3 c=basePos+vec3(.35*sin(t*.22+phase),rise,.25*cos(t*.19+phase));
     W=c+size*p;M=nn;K=part;gl_Position=view(W);}`,
    HEAD+NOISE+WATER+LIT+`in vec3 W,M;in float K,pulse;out vec4 o;void main(){vec3 V=normalize(W-eye),n=normalize(M);
-    float fres=pow(1.-abs(dot(n,V)),2.2);vec3 S=sunlight(W);
+    float fres=pow(max(0.,1.-abs(dot(n,V))),2.2);vec3 S=sunlight(W);
     vec3 glow=mix(vec3(.32,.78,.94),vec3(.78,.62,.95),fres*.6+.2*pulse);
     vec3 c=glow*(.38+.75*fres+.45*S);
     float alpha=K<.5?(.22+.55*fres):(.36*(1.-.58*(K-1.)));
     vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;
     o=vec4(mix(haze,c,exp(-length(W-eye)*vec3(.070,.040,.032))),alpha);}`)
    gl.bindVertexArray(jellyMesh.vao)
-   for(const [bx,by,bz,ph,sz] of [[-2.4,-8.4+jDrift,-9.6,0.,.88],[2.1,-9.5+jDrift,-11.2,2.1,.76],[.2,-7.6+jDrift,-12.8,4.2,.96]]){
-    use(jProg,{...cam,waves:sea.tex,shafts:q.blur.tex,basePos:[bx,by,bz],phase:ph,size:sz})
+   for(const [bx,by,bz,ph,sc] of k.pods){
+    use(jProg,{...cam,waves:sea.tex,shafts:q.blur.tex,basePos:[bx,by+jDrift,bz],phase:ph,size:k.size*sc})
     gl.drawArrays(gl.TRIANGLES,0,jellyMesh.count)
    }
    gl.disable(gl.BLEND);gl.depthMask(true)
@@ -1023,7 +1027,7 @@ function aurora(t){present((w,h)=>{
  vec3 broad(vec2 at){return textureLod(curtains,at,log2(res.x)-2.6).rgb;}
  vec3 glowing(vec2 at){return textureLod(curtains,at,0.).rgb;}`
  use(program('skyback',FULL,HEAD+NOISE+RAY+SKY+`in vec2 uv;out vec4 o;void main(){vec3 d=look(uv);o=vec4(d.y>-.01?dome(d)+sky(uv):vec3(0),1);}`),{...cam,curtains:q.half().tex,res:[w/2,h/2]});full()
- skyMesh??=mesh([[[0,0],2]],seeds(2600))
+ skyMesh??=mesh([[[0,0],2]],skySeeds)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
  use(program('stars',HEAD+`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 lens,res;uniform float pitch,t;out vec3 c;out float a;
  void main(){float y=r.x*2.-1.,f=r.y*6.2831853;vec3 d=vec3(sqrt(1.-y*y)*vec2(cos(f),sin(f)),y).xzy,ax=normalize(vec3(.25,.80,.55));float w=t*.0022;
@@ -1090,6 +1094,8 @@ function glyphfall(t){present((w,h)=>{
 let now=new Date()
 const dial=document.createElement('canvas')
 const grain=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const b=c.getContext('2d'),d=b.createImageData(256,256);for(let i=0;i<65536;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=rand()*255;d.data[4*i+3]=255}b.putImageData(d,0,0);return b.createPattern(c,'repeat')})()
+// Pre-compute deterministic CPU seed arrays once in canonical load order so navigation order and WebGL context restoration never perturb any saver.
+const skySeeds=seeds(2600),yellowlineSeeds=seeds(420),snowSeeds=seeds(700),starSeeds=seeds(7000)
 function clock(t){
  bg('#03070d')
  let wide=W>H*1.25,r=S*(wide?.262:.249)

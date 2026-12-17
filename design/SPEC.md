@@ -84,9 +84,9 @@ A live sea from twelve metres down: the sun through moving water, shafts, and a 
 | `jack` | Hunter | 7 | 1.55 m | `11, -10.9, -10.5` (unchanged) |
 | `barracuda` | Hunter | 4 | 2.15 m | long narrow pike, rear-set fins |
 | `tuna` | Hunter | 5 | 1.85 m | heavy torpedo, crescent lunate tail |
-| `turtle` | Slow | 1 | 1.45 m | domed carapace, rows with front flippers |
-| `jellyfish` | Slow | 3 | 0.82 m | translucent pulsing bell, rises on pulse |
-| `manta` | Slow | 1 | 2.15 m half span | crosses in 34 s, wings beating every 4.3 s |
+| `turtle` | Slow | 1 | 1.55 m | domed carapace, rows with front flippers |
+| `jellyfish` | Slow | 3 | 0.88 m | translucent pulsing bell, rises on pulse |
+| `manta` | Slow | 1 | 2.15 m half span | crosses in 38 s, wings beating every 4.3 s |
 
 - `water`: refraction at the surface, with the bright window overhead and mirrored water outside it.
 - `shafts`: 30 steps through the water, each asking how brightly the surface above focused the sun there.

@@ -522,22 +522,26 @@ def main():
 
     missing = []
     frame_paths = {}
-    for state in wanted:
-        ref_path = check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
-        if not ref_path.is_file():
-            missing.append(state)
-        else:
-            frame_paths[state] = ref_path
-    if missing:
-        raise SystemExit(f"check_preview: no reference for {', '.join(missing)}")
-
     frames = {}
     size_faults = []
-    for state in wanted:
-        arr = load_rgb_image(frame_paths[state], f"reference {state}")
-        if (arr.shape[1], arr.shape[0]) != size:
-            size_faults.append(f"{state}: reference is {arr.shape[1]}x{arr.shape[0]}, not requested {size[0]}x{size[1]}")
-        frames[state] = arr
+    # Serialize with concurrent writers and recover any interrupted publication before reading reference PNGs.
+    with _DirLock(frames_dir):
+        txn_dir = frames_dir / ".check_preview_txn"
+        if txn_dir.is_dir():
+            _recover_interrupted_txn(txn_dir, frames_dir)
+        for state in wanted:
+            ref_path = check_safe_child_file(frames_dir, f"{state}.png", f"reference {state}")
+            if not ref_path.is_file():
+                missing.append(state)
+            else:
+                frame_paths[state] = ref_path
+        if missing:
+            raise SystemExit(f"check_preview: no reference for {', '.join(missing)}")
+        for state in wanted:
+            arr = load_rgb_image(frame_paths[state], f"reference {state}")
+            if (arr.shape[1], arr.shape[0]) != size:
+                size_faults.append(f"{state}: reference is {arr.shape[1]}x{arr.shape[0]}, not requested {size[0]}x{size[1]}")
+            frames[state] = arr
     if size_faults:
         print("\n".join(size_faults))
         return 1
