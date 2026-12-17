@@ -792,6 +792,27 @@ class CheckFramesTests(unittest.TestCase):
                     "aurora",
                 ])
             self.assertEqual(rc_lock_err, 2)
+
+            # When comparison ALSO fails, snapshot lock cleanup failure must not suppress diagnostics.
+            mut_cand = self.root / "cand_lock_err_mismatch"
+            mut_cand.mkdir()
+            _copy_states(CP.FRAMES, mut_cand, aurora_states)
+            mut_arr = np.asarray(Image.open(mut_cand / "aurora-3.png").convert("RGB")).copy()
+            mut_arr[:, :, :] = 255 - mut_arr
+            Image.fromarray(mut_arr).save(mut_cand / "aurora-3.png")
+            diag_scratch = self.root / "scratch_lock_err_mismatch"
+            diag_scratch.mkdir()
+            with mock.patch.object(CF.subprocess, "run", side_effect=capture_for_fail), \
+                    mock.patch.object(Path, "unlink", fail_snap_lock_unlink):
+                rc_both = CF.main([
+                    "--frames", str(ref_dir),
+                    "--candidate", str(mut_cand),
+                    "--scratch", str(diag_scratch),
+                    "aurora",
+                ])
+            self.assertEqual(rc_both, 2)
+            self.assertEqual(len(list(diag_scratch.rglob("aurora-3-diff.json"))), 1)
+            self.assertEqual(len(list(diag_scratch.rglob("aurora-3-diff.png"))), 1)
         finally:
             for lock_path in failed_locks:
                 lock_path.unlink(missing_ok=True)

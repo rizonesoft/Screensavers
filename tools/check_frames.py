@@ -603,10 +603,10 @@ def main(argv=None):
                         lock_file.unlink(missing_ok=True)
                     except OSError as lock_exc:
                         lock_cleanup_errors.append(f"{lock_file}: {lock_exc}")
-            if lock_cleanup_errors:
-                print(f"check_frames: failed removing snapshot lock(s): {'; '.join(lock_cleanup_errors)}", file=sys.stderr)
-                return 2
             if cp_res.returncode == 0 and not native_faults:
+                if lock_cleanup_errors:
+                    print(f"check_frames: failed removing snapshot lock(s): {'; '.join(lock_cleanup_errors)}", file=sys.stderr)
+                    return 2
                 print(cp_res.stdout.strip())
                 return 0
             # Diagnose each failing state from the exact same immutable snapshots used for validation and comparison.
@@ -652,8 +652,11 @@ def main(argv=None):
                 failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
             if not failure_lines:
                 print((cp_res.stdout + "\n" + cp_res.stderr).strip(), file=sys.stderr)
-                return 1
-            print("\n".join(failure_lines))
+            else:
+                print("\n".join(failure_lines))
+            if lock_cleanup_errors:
+                print(f"check_frames: failed removing snapshot lock(s): {'; '.join(lock_cleanup_errors)}", file=sys.stderr)
+                return 2
             return 1
 
         # --tiles mode: load validated reference snapshot, run per-run negative controls, then compare candidate snapshot.
