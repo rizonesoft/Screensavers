@@ -263,8 +263,8 @@ int im_main(void) {
             setting_arg = val;
             has_setting = true;
         } else if (im_equal(flag, "--out")) {
-            /* WORKAROUND: native symlink/junction refusal waits for Tier 0 im_is_link in Impossible SDK
-               (helio 1797470908345213-25843d); tools/check_frames.py enforces full ancestor link/junction refusal. */
+            /* WORKAROUND: Impossible SDK Tier 0 hides GetFileAttributesW behind im_private.h; native
+               symlink/junction refusal waits for im_is_link (helio 1797470908345213-25843d, D01 T01 §17). */
             if (has_out || has_unsafe_path(val)) {
                 im_print("saver-frames: invalid, unsafe, or duplicate --out\n");
                 im_args_free(argv);

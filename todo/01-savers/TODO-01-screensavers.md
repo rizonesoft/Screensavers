@@ -52,6 +52,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 14 | §14 | Starfield on the CPU | §6, §8, §13 | [ ] |
 | 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
 | 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
+| 17 | §17 | Native symlink and junction refusal in saver-frames | §8 | [ ] |
 
 ## 1. Fixed-point maths, random numbers and noise
 
@@ -276,6 +277,8 @@ The design is in `design/`. This section makes a built program answer to it, bef
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds, `python3 design/check_preview.py` prints `20 states match, and every planted difference is caught`, and `python3 -m unittest tests.test_check_frames` passes (including native `saver-frames.exe` BMP verification on Windows/WSL).
 
+> **Deferred:** Native symlink and junction ancestor refusal inside `saver-frames.exe` awaits Tier 0 `im_is_link` in Impossible SDK (`helio 1797470908345213-25843d`; `libim_win.a` hides `GetFileAttributesW` from app code) -> XREF: D01 T01 §17
+
 ## 9. Six screensaver programs from one source
 
 Windows lists files that end in `.scr` and shows each file's own name, so the six are six small programs over one engine.
@@ -489,6 +492,27 @@ The same sea and the same fish, with fewer shafts and simpler bodies.
 - [ ] Commit: `engine: drift on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py --tiles drift` exits 0, and fails on a frame of another moment.
+
+## 17. Native symlink and junction refusal in saver-frames
+
+Once Impossible SDK exposes `bool im_is_link(const char *path)` in Tier 0 `<impossible/file.h>` (`helio 1797470908345213-25843d`), adopt the new SDK pin and reject symlink/junction destinations and ancestors natively inside `tools/saver_frames.c` (removing the `WORKAROUND` comment from §8).
+
+**Phase:** 1
+**Needs:** third-party
+**Surface:** no
+**Threat model:** Windows and WSL callers invoking `saver-frames.exe --out <path>` directly with a symlink or NTFS directory junction anywhere in the destination or ancestor chain; existing targets behind the link must never be created or overwritten.
+
+**Build order:**
+
+1. Bump `sdk.json` to the Impossible SDK commit that ships Tier 0 `im_is_link` in `<impossible/file.h>`. Done when: `python3 ../SDK/tools/app_build.py .` compiles against the new pin.
+2. Add `has_link_ancestor` using `im_is_link` to `tools/saver_frames.c` and test on a real Windows junction. Done when: `saver-frames.exe` exits 1 and preserves the linked target.
+
+- [ ] Adopt the Impossible SDK commit shipping Tier 0 `im_is_link` in `sdk.json` (`helio 1797470908345213-25843d`). Done when: `python3 ../SDK/tools/app_build.py .` builds cleanly with `<impossible/file.h>` declaring `im_is_link`. Cheaper substitute: bypassing Tier 0 imports.
+- [ ] Add `has_link_ancestor` calling `im_is_link` to `tools/saver_frames.c` and remove the §8 `WORKAROUND` comment. Done when: `saver-frames.exe --out <junction>\victim.bmp` exits 1 with a clear diagnostic and leaves `victim.bmp` untouched. Cheaper substitute: path-string check only.
+- [ ] Add a real Windows NTFS junction preservation test for `saver-frames.exe` in `tests/test_check_frames.py`. Done when: `python3 -m unittest tests.test_check_frames` verifies both the refusal exit code and byte-exact preservation of the target behind the junction. Cheaper substitute: testing only Python `check_preview.py`.
+- [ ] Commit: `tools: native junction refusal in saver-frames`
+
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds and `python3 -m unittest tests.test_check_frames` passes including native `saver-frames.exe` Windows junction refusal.
 
 ## Verification
 

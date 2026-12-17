@@ -20,19 +20,20 @@ Sections: 5 | Checklist items: 43
 
 ### Phase 1: Engine and CPU painters
 
-Sections: 9 | Checklist items: 63
+Sections: 10 | Checklist items: 67
 
-| Status | Reference   | Deliverable                                 | Needs | Items |
-| ------ | ----------- | ------------------------------------------- | ----- | ----- |
-| [ ]    | D01 T01 §1  | Fixed-point maths, random numbers and noise | none  | 7     |
-| [ ]    | D01 T01 §6  | Frame loop, paint and pace                  | none  | 7     |
-| [ ]    | D01 T01 §2  | Silk on the CPU                             | none  | 6     |
-| [ ]    | D01 T01 §3  | Glyphfall on the CPU                        | none  | 7     |
-| [ ]    | D01 T01 §7  | Clock on the CPU                            | none  | 7     |
-| [ ]    | D01 T01 §13 | Scene state of stars, sky and sea           | none  | 8     |
-| [ ]    | D01 T01 §14 | Starfield on the CPU                        | none  | 6     |
-| [ ]    | D01 T01 §15 | Aurora on the CPU                           | none  | 7     |
-| [ ]    | D01 T01 §16 | Drift on the CPU                            | none  | 8     |
+| Status | Reference   | Deliverable                                         | Needs       | Items |
+| ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
+| [ ]    | D01 T01 §1  | Fixed-point maths, random numbers and noise         | none        | 7     |
+| [ ]    | D01 T01 §6  | Frame loop, paint and pace                          | none        | 7     |
+| [ ]    | D01 T01 §2  | Silk on the CPU                                     | none        | 6     |
+| [ ]    | D01 T01 §3  | Glyphfall on the CPU                                | none        | 7     |
+| [ ]    | D01 T01 §7  | Clock on the CPU                                    | none        | 7     |
+| [ ]    | D01 T01 §13 | Scene state of stars, sky and sea                   | none        | 8     |
+| [ ]    | D01 T01 §14 | Starfield on the CPU                                | none        | 6     |
+| [ ]    | D01 T01 §15 | Aurora on the CPU                                   | none        | 7     |
+| [ ]    | D01 T01 §16 | Drift on the CPU                                    | none        | 8     |
+| [ ]    | D01 T01 §17 | Native symlink and junction refusal in saver-frames | third-party | 4     |
 
 ### Phase 2: Windows programs
 
@@ -107,6 +108,6 @@ Sections: 1 | Checklist items: 3
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 3     |
 
-Progress: 0/52 verified sections, 4 ready to run now.
+Progress: 0/53 verified sections, 4 ready to run now.
 
-Checklist: 6/326 items completed (includes Commit items).
+Checklist: 6/330 items completed (includes Commit items).

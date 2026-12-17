@@ -182,7 +182,11 @@ class CheckFramesTests(unittest.TestCase):
             jdata = json.loads((rdir / f"{state}-diff.json").read_text(encoding="utf-8"))
             self.assertEqual(jdata["reason"], expected_reason)
             self.assertIsNone(jdata["metrics"])
-            self.assertIsNone(jdata["diff_png"])
+            self.assertIsNotNone(jdata["diff_png"])
+            png_path = Path(jdata["diff_png"])
+            self.assertTrue(png_path.is_file())
+            arr = CP.verify_and_open_rgb(png_path)
+            self.assertEqual(arr.shape, (36, 64, 3))
             if expected_reason == "size_mismatch":
                 self.assertEqual(jdata["actual_size"], [320, 180])
                 self.assertEqual(jdata["expected_size"], [960, 540])
@@ -463,7 +467,8 @@ class CheckFramesTests(unittest.TestCase):
             self.assertEqual(jdata["side"], "reference")
             self.assertEqual(jdata["reason"], reason)
             self.assertIsNone(jdata["metrics"])
-            self.assertIsNone(jdata["diff_png"])
+            self.assertIsNotNone(jdata["diff_png"])
+            self.assertTrue(Path(jdata["diff_png"]).is_file())
 
     def test_non_windows_host_actionable_diagnostic(self):
         with mock.patch.object(CF, "can_run_windows_exe", return_value=False):
@@ -652,19 +657,24 @@ class NativeSaverFramesTests(unittest.TestCase):
         np.testing.assert_array_equal(got_conc, want_conc)
         self.assertEqual(list(self.root.glob("concurrent.bmp.*.part")), [])
 
-    def test_checker_refuses_windows_junction_ancestor_and_preserves_target(self):
+    def test_checker_and_native_refuse_windows_junction_ancestor_and_preserve_target(self):
         if os.name == "nt":
             win_base = Path(tempfile.gettempdir())
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=win_base))
+            junc_win = str(tmp_dir / "junc")
         else:
-            win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10).strip()
+            win_temp = subprocess.check_output(["cmd.exe", "/c", "echo", "%TEMP%"], text=True, timeout=10,
+                                               cwd="/mnt/c").strip()
             posix_temp = subprocess.check_output(["wslpath", "-u", win_temp], text=True, timeout=10).strip()
             tmp_dir = Path(tempfile.mkdtemp(prefix="sf-junc-", dir=posix_temp))
+            junc_win = subprocess.check_output(["wslpath", "-w", str(tmp_dir / "junc")], text=True, timeout=10).strip()
         target_dir = tmp_dir / "target"
         target_dir.mkdir()
-        victim = target_dir / "silk-3.png"
+        victim_png = target_dir / "silk-3.png"
+        victim_bmp = target_dir / "victim.bmp"
         sentinel = b"DO-NOT-OVERWRITE"
-        victim.write_bytes(sentinel)
+        victim_png.write_bytes(sentinel)
+        victim_bmp.write_bytes(sentinel)
         try:
             mk = subprocess.run(["cmd.exe", "/c", "mklink", "/J", "junc", "target"],
                                 cwd=str(tmp_dir), capture_output=True, text=True, timeout=30)
@@ -678,7 +688,7 @@ class NativeSaverFramesTests(unittest.TestCase):
                 )
                 self.assertNotEqual(res_cp.returncode, 0)
                 self.assertIn("symlink or junction", res_cp.stderr.lower())
-                self.assertEqual(victim.read_bytes(), sentinel)
+                self.assertEqual(victim_png.read_bytes(), sentinel)
             finally:
                 subprocess.run(["cmd.exe", "/c", "rmdir", "junc"], cwd=str(tmp_dir), capture_output=True, timeout=30)
         finally:

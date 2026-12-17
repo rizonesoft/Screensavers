@@ -318,9 +318,14 @@ def tile_controls(refs):
 
 def write_failure_artifact(run_dir, state, saver, mode, reason, detail, expected_size,
                            actual_size=None, want=None, got=None, tile_info=None, side="candidate"):
-    """Write <state>-diff.json and (when comparable) <state>-diff.png into run_dir."""
-    diff_png_path = None
+    """Write <state>-diff.json and <state>-diff.png into run_dir for every failure class.
+
+    For comparable equal-shape frames, writes the amplified RGB abs-difference PNG and all four metrics.
+    For non-comparable classes (missing, corrupt, size_mismatch), leaves metrics as null (never fabricated)
+    and writes a deterministic diagnostic banner PNG so both artifacts always exist.
+    """
     metrics_dict = None
+    png_dest = run_dir / f"{state}-diff.png"
     if want is not None and got is not None and want.shape == got.shape:
         m = CP.metrics(want, got)
         metrics_dict = {
@@ -330,9 +335,19 @@ def write_failure_artifact(run_dir, state, saver, mode, reason, detail, expected
             "mean": round(m[3], 4),
         }
         diff_arr = np.clip(np.abs(want.astype(int) - got.astype(int)) * 8, 0, 255).astype(np.uint8)
-        png_dest = run_dir / f"{state}-diff.png"
-        CP.atomic_save_png(Image.fromarray(diff_arr), png_dest, optimize=False)
-        diff_png_path = str(png_dest)
+    else:
+        palette = {
+            "missing": (160, 32, 32),
+            "corrupt": (160, 80, 16),
+            "size_mismatch": (128, 32, 128),
+        }
+        rgb = palette.get(reason, (96, 32, 32))
+        diff_arr = np.empty((36, 64, 3), dtype=np.uint8)
+        diff_arr[:, :, 0] = rgb[0]
+        diff_arr[:, :, 1] = rgb[1]
+        diff_arr[:, :, 2] = rgb[2]
+    CP.atomic_save_png(Image.fromarray(diff_arr), png_dest, optimize=False)
+    diff_png_path = str(png_dest)
 
     payload = {
         "state": state,
