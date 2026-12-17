@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_COMMIT = "d378b77"
+SECTION_COMMIT = "4bcec6b"
 OLD_DIR = ROOT / "docs" / "design-log" / "starfield-old"
 FRAMES_DIR = ROOT / "design" / "frames"
 HTML_PATH = ROOT / "design" / "screensavers.html"
@@ -122,7 +123,12 @@ class StarfieldStaticContractTests(unittest.TestCase):
                 self.assertNotEqual(png.read_bytes(), baseline, f"{png.name} did not change from cotton baseline")
             else:
                 non_sf_count += 1
-                self.assertEqual(png.read_bytes(), baseline, f"non-starfield frame {png.name} was modified")
+                # Bind historical non-Starfield immutability to the §12 revision boundary so later approved design revisions (§13, §14) remain valid.
+                at_s12 = subprocess.check_output(
+                    ["git", "show", f"{SECTION_COMMIT}:design/frames/{png.name}"],
+                    cwd=str(ROOT), timeout=30,
+                )
+                self.assertEqual(at_s12, baseline, f"non-starfield frame {png.name} was modified during §12")
         self.assertEqual(non_sf_count, 17)
 
         # Confirm check_preview.py --out refuses overwriting archived design-log directory.

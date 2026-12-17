@@ -1,7 +1,7 @@
 """Automated verification for D01 T03 §13 (Real mountains for Aurora)."""
 import importlib.util
 import itertools
-import math
+import json
 import os
 import subprocess
 import sys
@@ -85,7 +85,7 @@ class AuroraStaticContractTests(unittest.TestCase):
                 for name in old_names:
                     self.assertIn(f"{name}:", res.stdout)
 
-    def test_atomic_set_rollback_fault_injection_and_pid_safe_cleanup(self):
+    def test_atomic_set_fault_injection_save_fsync_replace_rollback_and_crash_recovery(self):
         states = ("aurora-3", "aurora-38", "aurora-140")
         with tempfile.TemporaryDirectory(prefix="au_atomic_") as td:
             d = Path(td)
@@ -97,8 +97,42 @@ class AuroraStaticContractTests(unittest.TestCase):
 
             new_entries = [(d / f"{s}.png", Image.new("RGB", (8, 8), (200, 210, 220))) for s in states]
             real_replace = os.replace
+            real_fsync = os.fsync
 
-            # Inject failure on replacement #1, #2, and #3; verify all 3 prior PNGs stay byte-exact intact.
+            # 1. Inject save failure (full disk during PNG encoding on 2nd file).
+            save_calls = {"n": 0}
+            real_save = Image.Image.save
+
+            def flaky_save(self_img, fp, *args, **kwargs):
+                save_calls["n"] += 1
+                if save_calls["n"] == 2:
+                    raise OSError("ENOSPC injected during PNG save")
+                return real_save(self_img, fp, *args, **kwargs)
+
+            with mock.patch.object(Image.Image, "save", flaky_save):
+                with self.assertRaises(OSError):
+                    CP.atomic_save_png_set(new_entries, optimize=False)
+            for s in states:
+                self.assertEqual((d / f"{s}.png").read_bytes(), orig_bytes[s])
+            self.assertEqual(list(d.glob(".*.tmp.png")), [])
+
+            # 2. Inject fsync failure (delayed I/O error during staging).
+            fsync_calls = {"n": 0}
+
+            def flaky_fsync(fd):
+                fsync_calls["n"] += 1
+                if fsync_calls["n"] == 2:
+                    raise OSError("EIO injected during fsync")
+                return real_fsync(fd)
+
+            with mock.patch("os.fsync", side_effect=flaky_fsync):
+                with self.assertRaises(OSError):
+                    CP.atomic_save_png_set(new_entries, optimize=False)
+            for s in states:
+                self.assertEqual((d / f"{s}.png").read_bytes(), orig_bytes[s])
+            self.assertEqual(list(d.glob(".*.tmp.png")), [])
+
+            # 3. Inject replace failure on #1, #2, and #3; verify rollback restores all 3 byte-exact.
             for fail_on in (1, 2, 3):
                 calls = {"n": 0}
 
@@ -111,13 +145,26 @@ class AuroraStaticContractTests(unittest.TestCase):
                 with mock.patch("os.replace", side_effect=flaky_replace):
                     with self.assertRaises(PermissionError):
                         CP.atomic_save_png_set(new_entries, optimize=False)
-
                 for s in states:
                     self.assertEqual((d / f"{s}.png").read_bytes(), orig_bytes[s],
                                      f"{s} corrupted after replace failure #{fail_on}")
-                self.assertEqual(list(d.glob(".*.tmp.png")), [], f"leftover temp files after failure #{fail_on}")
+                self.assertEqual(list(d.glob(".*.tmp.png")), [])
+                self.assertFalse((d / ".check_preview_txn").exists())
 
-            # Verify dead-PID orphan is swept and live-PID temp file is preserved on successful retry.
+            # 4. Simulate killed process mid-replace (persisted .check_preview_txn + corrupted aurora-3.png)
+            # and verify retry recovers cleanly before committing new set.
+            txn_dir = d / ".check_preview_txn"
+            txn_dir.mkdir()
+            (txn_dir / "aurora-3.png.bak").write_bytes(orig_bytes["aurora-3"])
+            (txn_dir / "manifest.json").write_text(json.dumps({
+                "entries": [{"name": "aurora-3.png", "existed": True, "backup": "aurora-3.png.bak"}]
+            }), encoding="utf-8")
+            (d / "aurora-3.png").write_bytes(b"corrupted-mid-crash")
+            CP._recover_interrupted_txn(txn_dir, d)
+            self.assertEqual((d / "aurora-3.png").read_bytes(), orig_bytes["aurora-3"])
+            self.assertFalse(txn_dir.exists())
+
+            # 5. Dead-PID orphan swept, live-PID temp preserved on successful commit.
             dead_orphan = d / ".aurora-38.99999999.deadbeef0123.tmp.png"
             dead_orphan.write_bytes(b"abandoned-temp")
             live_orphan = d / f".aurora-38.{os.getppid()}.aabbccddeeff.tmp.png"
@@ -129,7 +176,7 @@ class AuroraStaticContractTests(unittest.TestCase):
             self.assertFalse(dead_orphan.exists(), "dead-PID orphan was not removed on retry")
             self.assertTrue(live_orphan.exists(), "live-PID temp file was erroneously deleted")
 
-    def test_aurora_glsl_portability_and_design_log_formatting(self):
+    def test_aurora_glsl_portability_d8_topological_order_and_design_log(self):
         html = HTML_PATH.read_text(encoding="utf-8")
         start = html.index("function makePeaks()")
         end = html.index("// ---------------------------------------------------------------- Glyphfall:")
@@ -138,6 +185,26 @@ class AuroraStaticContractTests(unittest.TestCase):
         self.assertNotIn("smoothstep(13.,7.", section)
         self.assertNotIn("pow((tn-.22)/.20,2.)", section)
         self.assertIn("b.r*2.50-.30", section)
+        # Verify Kahn's topological D8 order has 0 late contributions in Node.
+        out = subprocess.check_output(
+            ["node", "-e", """
+            const fs = require('fs');
+            const html = fs.readFileSync('design/screensavers.html', 'utf8');
+            const s = html.indexOf('function makePeaks(){');
+            const e = html.indexOf(' // Cache normalized [0, 1]');
+            let body = html.slice(s, e) + '\\n return {N, h, flow, talus, ao}; }}';
+            body = body.replace('flow[best]+=flow[idx]', 'if(done[best])late++;done[idx]=1;flow[best]+=flow[idx]');
+            body = body.replace('for(let pass=0;pass<5;pass++){', 'let late=0;const done=new Uint8Array(N*N);for(let pass=0;pass<5;pass++){done.fill(0);');
+            body = body.replace('return {N, h, flow, talus, ao};', 'return {N, late, maxFlow: Math.max(...flow)};');
+            const fn = new Function('let peaksData=null;\\n' + body + '\\nreturn () => { peaksData=null; return makePeaks(); };')();
+            const r = fn();
+            console.log(JSON.stringify(r));
+            """],
+            cwd=str(ROOT), text=True, timeout=30,
+        )
+        res = json.loads(out.strip())
+        self.assertEqual(res["late"], 0, f"D8 topological sort had {res['late']} late contributions")
+        self.assertGreater(res["maxFlow"], 300, f"expected strong dendritic flow accumulation, got {res['maxFlow']}")
 
         log_text = (ROOT / "docs" / "design-log.md").read_text(encoding="utf-8")
         self.assertIn("can the mountains be realistic 3D mountains?", log_text)
@@ -181,33 +248,41 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     return {w: h.w, h: h.h, px: Array.from(px)};
                 }""")
 
-                # 2. Load new page and measure cold-start first picture, per-draw max, warm frame, and cache lifecycle.
+                # 2. Load new page and measure cold-start, 16-pass draw count, cache lifecycle, full-res geomorphology,
+                # controlled shading/AO comparisons, 3-range progressive aerial perspective, RGBA8 fallback, and real context restore.
                 page.goto(HTML_PATH.as_uri())
                 page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
                 page.evaluate("() => { frame = () => {}; return new Promise(d => requestAnimationFrame(() => requestAnimationFrame(d))) }")
 
-                diag = page.evaluate("""() => {
+                diag = page.evaluate("""async () => {
                     stage.hidden = false; largest = [7680, 4320]; quality = 1; active = 1; time = 38;
-                    // Clear caches from initial card-grid load so cold-start peaks build and land trace are measured cleanly.
-                    peaks = peaksBase = null; pools.clear();
+                    peaks = peaksBase = peaksData = null; pools.clear();
                     const syncPx = new Uint8Array(4);
-                    let landDraws = 0, peaksBuilds = 0;
+                    let activeProg = null, landDrawCalls = 0, peaksBuilds = 0;
                     const origUse = use;
+                    const origDraw = gl.drawArrays.bind(gl);
                     use = function(p, u) {
-                        if (p === programs['land']) landDraws++;
+                        activeProg = p;
                         if (p === programs['peaks']) peaksBuilds++;
                         return origUse(p, u);
+                    };
+                    gl.drawArrays = function(...args) {
+                        if (activeProg === programs['land']) landDrawCalls++;
+                        return origDraw(...args);
                     };
                     const t0 = performance.now();
                     paint(stage.firstChild, 1);
                     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx);
                     const coldMs = performance.now() - t0;
+                    const landDrawsCold = landDrawCalls;
 
-                    // Verify 100 consecutive frames relight without retracing land or rebuilding peaks (at 320x180 for fast SwiftShader).
-                    const savedW = stage.firstChild.clientWidth;
+                    // Resize to 320x180 (must trace 16 passes once) then render 100 frames (must add 0 land draws).
                     stage.firstChild.style.width = '320px'; stage.firstChild.style.height = '180px';
+                    const tRes0 = performance.now();
                     paint(stage.firstChild, 1);
-                    const landAfterResize = landDraws;
+                    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx);
+                    const resizeMs = performance.now() - tRes0;
+                    const landDrawsAfterResize = landDrawCalls;
                     const tWarm0 = performance.now();
                     for (let f = 0; f < 100; f++) {
                         time = 3 + f;
@@ -215,11 +290,11 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     }
                     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx);
                     const warm100Ms = performance.now() - tWarm0;
-                    const landAfter100 = landDraws;
+                    const landDrawsAfter100 = landDrawCalls;
                     stage.firstChild.style.width = ''; stage.firstChild.style.height = '';
-                    use = origUse;
+                    use = origUse; gl.drawArrays = origDraw;
 
-                    // Capture curtains at t=38 for byte-equivalence check against baseline.
+                    // Capture curtains at t=38.
                     time = 38;
                     paint(stage.firstChild, 1);
                     const q = pool(stage.firstChild.width, stage.firstChild.height);
@@ -228,27 +303,88 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     const cPx = new Float32Array(half.w * half.h * 4);
                     gl.readPixels(0, 0, half.w, half.h, gl.RGBA, gl.FLOAT, cPx);
 
-                    // Read downsampled 512x512 stride of final 2048x2048 GPU peaks texture for world-space geomorphology.
+                    // Full 2048x2048 world-space geomorphology computed directly on all 4,194,304 texels!
                     gl.bindFramebuffer(gl.FRAMEBUFFER, peaks.fb);
-                    const pkFull = new Float32Array(2048 * 2048 * 4);
-                    gl.readPixels(0, 0, 2048, 2048, gl.RGBA, gl.FLOAT, pkFull);
-                    const subN = 512;
-                    const pkSub = new Float32Array(subN * subN * 4);
-                    for (let j = 0; j < subN; j++) {
-                        for (let i = 0; i < subN; i++) {
-                            const si = ((j * 4) * 2048 + (i * 4)) * 4;
-                            const di = (j * subN + i) * 4;
-                            pkSub[di] = pkFull[si]; pkSub[di+1] = pkFull[si+1];
-                            pkSub[di+2] = pkFull[si+2]; pkSub[di+3] = pkFull[si+3];
+                    const pk = new Float32Array(2048 * 2048 * 4);
+                    gl.readPixels(0, 0, 2048, 2048, gl.RGBA, gl.FLOAT, pk);
+                    const N = 2048, dx = 20.0 / N, dz = 14.0 / N;
+                    let fjordCells = 0, cliffCells = 0, scree3040Cells = 0, confluences = 0;
+                    let valleyAoSum = 0, valleyAoN = 0, ridgeAoSum = 0, ridgeAoN = 0;
+                    let hvDrops = 0;
+                    for (let j = 1; j < N - 1; j++) {
+                        const z = 1.4 + j * dz;
+                        for (let i = 1; i < N - 1; i++) {
+                            const idx = (j * N + i) * 4;
+                            const h = pk[idx] * 2.50 - 0.30;
+                            const fl = pk[idx + 1], tl = pk[idx + 2], ao = pk[idx + 3];
+                            if (h < -0.05) fjordCells++;
+                            const hx = (pk[idx + 4] - pk[idx - 4]) * 2.50 / (2 * dx);
+                            const hz = (pk[idx + N * 4] - pk[idx - N * 4]) * 2.50 / (2 * dz);
+                            const deg = Math.atan(Math.hypot(hx, hz)) * 180 / Math.PI;
+                            if (h > 0.05 && deg > 50.0) cliffCells++;
+                            if (h > 0.02 && tl > 0.12 && deg >= 30.0 && deg <= 40.0) scree3040Cells++;
+                            if (h > 0.04 && fl > 0.35) {
+                                valleyAoSum += ao; valleyAoN++;
+                                // Count dendritic confluence: >=2 higher neighbours with elevated flow draining here.
+                                let ups = 0;
+                                for (const [di, dj] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]) {
+                                    const ni = ((j + dj) * N + (i + di)) * 4;
+                                    if (pk[ni] > pk[idx] && pk[ni + 1] > 0.25) ups++;
+                                }
+                                if (ups >= 2) confluences++;
+                            } else if (h > 0.45 && fl < 0.12) {
+                                ridgeAoSum += ao; ridgeAoN++;
+                            }
+                            // Hanging valley outlet: elevated valley floor (0.14..0.38) in z in [5.2..8.3] adjacent to steep drop toward fjord.
+                            if (z >= 5.2 && z <= 8.3 && h >= 0.14 && h <= 0.38 && deg < 28.0) {
+                                const stepX = (i < N / 2) ? 24 : -24;
+                                if (i + stepX >= 0 && i + stepX < N) {
+                                    const hDrop = pk[(j * N + i + stepX) * 4] * 2.50 - 0.30;
+                                    if (hDrop < 0.02) hvDrops++;
+                                }
+                            }
                         }
                     }
 
-                    // Read land target (litL, litR, far, mask) and final RGB canvas at t=3, 38, 140.
+                    // Controlled AO shadow comparison on land: compare real land luminance vs uniform sky_ao=1.0 peaks!
                     gl.bindFramebuffer(gl.FRAMEBUFFER, q.land_.fb);
                     const landPx = new Float32Array(q.land_.w * q.land_.h * 4);
                     gl.readPixels(0, 0, q.land_.w, q.land_.h, gl.RGBA, gl.FLOAT, landPx);
+
+                    // Build a temporary peaks texture with sky_ao forced to 1.0 to isolate valley AO darkening.
+                    const pkNoAo = new Float32Array(pk);
+                    for (let k = 3; k < pkNoAo.length; k += 4) pkNoAo[k] = 1.0;
+                    const noAoTex = gl.createTexture();
+                    gl.bindTexture(gl.TEXTURE_2D, noAoTex);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 2048, 2048, 0, gl.RGBA, gl.FLOAT, pkNoAo);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                    const tmpLand = target(q.land_.w, q.land_.h);
+                    into(tmpLand);
+                    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+                    const w = stage.firstChild.width, hCanvas = stage.firstChild.height;
+                    const fov = .56, pitch = .235;
+                    use(programs['land'], {lens: [fov * w / hCanvas, fov], pitch, t: 38, peaks: noAoTex, res: [w, hCanvas], sampleNo: 0});
+                    full();
+                    const noAoPx = new Float32Array(tmpLand.w * tmpLand.h * 4);
+                    gl.readPixels(0, 0, tmpLand.w, tmpLand.h, gl.RGBA, gl.FLOAT, noAoPx);
+                    gl.deleteTexture(noAoTex); tmpLand.free();
                     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+                    let realLandMean = 0, noAoLandMean = 0, landMaskN = 0;
+                    for (let k = 0; k < landPx.length; k += 4) {
+                        if (landPx[k + 3] > 0.5 && noAoPx[k + 3] > 0.03) {
+                            realLandMean += (landPx[k] + landPx[k + 1]);
+                            noAoLandMean += (noAoPx[k] + noAoPx[k + 1]) * 16.0;
+                            landMaskN++;
+                        }
+                    }
+                    realLandMean /= Math.max(1, landMaskN);
+                    noAoLandMean /= Math.max(1, landMaskN);
+
+                    // Frame stats across t=3, 38, 140: sky vs land + 3-range progressive luminance & B/R ordering + wet vs dry shore.
                     const frameStats = {};
                     const canvas = stage.firstChild;
                     const ctx = canvas.getContext('2d');
@@ -257,6 +393,7 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                         paint(canvas, 1);
                         const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                         let skySum = 0, skyCnt = 0, skyMax = 0, landSum = 0, landCnt = 0, landMax = 0;
+                        let shoreSum = 0, shoreCnt = 0, midSlopeSum = 0, midSlopeCnt = 0;
                         const rangeR = [0, 0, 0], rangeB = [0, 0, 0], rangeL = [0, 0, 0], rangeN = [0, 0, 0];
                         for (let y = 0; y < canvas.height; y++) {
                             const glY = canvas.height - 1 - y;
@@ -272,6 +409,9 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                                     const far = landPx[li + 2] / mask;
                                     const bi = far < 0.35 ? 0 : (far < 0.62 ? 1 : 2);
                                     rangeR[bi] += r; rangeB[bi] += b; rangeL[bi] += lum; rangeN[bi]++;
+                                    // Near shore strip vs mid-slope above shoreline (left massif).
+                                    if (x < canvas.width * 0.45 && y >= 375 && y <= 387) { shoreSum += lum; shoreCnt++; }
+                                    if (x < canvas.width * 0.45 && y >= 310 && y <= 350) { midSlopeSum += lum; midSlopeCnt++; }
                                 } else if (y < canvas.height * 0.65) {
                                     skySum += lum; skyCnt++;
                                     if (lum > skyMax) skyMax = lum;
@@ -281,13 +421,15 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                         frameStats[ts] = {
                             skyMean: skySum / Math.max(1, skyCnt), skyMax,
                             landMean: landSum / Math.max(1, landCnt), landMax,
+                            shoreMean: shoreSum / Math.max(1, shoreCnt),
+                            midSlopeMean: midSlopeSum / Math.max(1, midSlopeCnt),
                             rangeN,
                             rangeL: rangeL.map((v, i) => v / Math.max(1, rangeN[i])),
                             rangeBR: rangeB.map((v, i) => v / Math.max(1, rangeR[i])),
                         };
                     }
 
-                    // Test RGBA8 fallback (signed heights normalized to [0, 1]) + context-restored rebuild.
+                    // Test RGBA8 fallback (signed heights normalized to [0, 1]).
                     const savedFmt = FMT[0];
                     FMT[0] = gl.RGBA8;
                     peaks = peaksBase = null; pools.clear();
@@ -304,82 +446,90 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                         if (y < fjordMinY) fjordMinY = y;
                     }
                     FMT[0] = savedFmt;
-                    // Simulate context restoration reset and rebuild cleanly.
-                    programs = {}; pools.clear(); peaks = peaksBase = skyMesh = null;
+
+                    // Exercise real WEBGL_lose_context loss + restoration handler!
+                    const loseExt = gl.getExtension('WEBGL_lose_context');
+                    let restoredFired = false;
+                    if (loseExt) {
+                        await new Promise(resolve => {
+                            const onRestored = () => {
+                                restoredFired = true;
+                                glc.removeEventListener('webglcontextrestored', onRestored);
+                                resolve();
+                            };
+                            glc.addEventListener('webglcontextrestored', onRestored);
+                            loseExt.loseContext();
+                            setTimeout(() => loseExt.restoreContext(), 50);
+                        });
+                    }
                     paint(canvas, 1);
                     const restoreErr = gl.getError();
 
                     return {
-                        coldMs, warm100Ms, landDraws, landAfterResize, landAfter100, peaksBuilds,
+                        coldMs, resizeMs, warm100Ms,
+                        landDrawsCold, landDrawsAfterResize, landDrawsAfter100, peaksBuilds,
                         curtains: Array.from(cPx),
-                        pkSub: Array.from(pkSub),
+                        geo: {
+                            fjordCells, cliffCells, scree3040Cells, confluences, hvDrops,
+                            valleyAo: valleyAoSum / Math.max(1, valleyAoN),
+                            ridgeAo: ridgeAoSum / Math.max(1, ridgeAoN),
+                        },
+                        realLandMean, noAoLandMean,
                         frameStats,
-                        rgba8Err, fjordMinY, restoreErr,
+                        rgba8Err, fjordMinY, restoredFired, restoreErr,
                     };
                 }""")
 
-                # Curtains GLSL ES 3.00 cleanup must preserve baseline output within 1e-4.
+                # 1. Curtains GLSL ES 3.00 cleanup must preserve baseline output within 1e-4.
                 old_c = np.array(old_curtains["px"], dtype=np.float32)
                 new_c = np.array(diag["curtains"], dtype=np.float32)
                 self.assertLess(float(np.max(np.abs(old_c - new_c))), 1e-4, "curtains changed after GLSL ES 3.00 cleanup")
 
-                # Cache lifecycle: peaks built once, land traced once per size and never retraced across 100 frames.
+                # 2. Cache lifecycle: 1 peaks build, 16 land draws per size, 0 land draws during 100 animation frames.
                 self.assertEqual(diag["peaksBuilds"], 1, f"expected 1 peaks build, got {diag['peaksBuilds']}")
-                self.assertEqual(diag["landAfterResize"], 2, f"expected 1 trace per size (960x540 + 320x180), got {diag['landAfterResize']}")
-                self.assertEqual(diag["landAfter100"], diag["landAfterResize"],
-                                 f"land retraced during 100 animation frames ({diag['landAfter100']} != {diag['landAfterResize']})")
+                self.assertEqual(diag["landDrawsCold"], 16, f"expected 16 land draws on cold start, got {diag['landDrawsCold']}")
+                self.assertEqual(diag["landDrawsAfterResize"], 32, f"expected 16+16 land draws after resize, got {diag['landDrawsAfterResize']}")
+                self.assertEqual(diag["landDrawsAfter100"], 32, f"land retraced during 100 frames ({diag['landDrawsAfter100']})")
                 self.assertEqual(diag["rgba8Err"], 0, f"RGBA8 fallback WebGL error: {diag['rgba8Err']}")
                 self.assertLess(diag["fjordMinY"], 0.0, f"RGBA8 fallback failed to preserve negative fjord floor ({diag['fjordMinY']})")
+                self.assertTrue(diag["restoredFired"], "real webglcontextrestored event did not fire")
                 self.assertEqual(diag["restoreErr"], 0, f"context restore WebGL error: {diag['restoreErr']}")
                 self.assertGreater(diag["coldMs"], 1.0)
+                self.assertGreater(diag["resizeMs"], 1.0)
 
-                # World-space geomorphology on the final 2048x2048 peaks texture (sampled at 512x512, dx=20/512, dz=14/512).
-                pk = np.array(diag["pkSub"], dtype=np.float32).reshape((512, 512, 4))
-                h = pk[:, :, 0] * 2.50 - 0.30
-                flow = pk[:, :, 1]
-                talus = pk[:, :, 2]
-                ao = pk[:, :, 3]
-                dx, dz = 20.0 / 512.0, 14.0 / 512.0
-                dh_dz, dh_dx = np.gradient(h, dz, dx)
-                slope_deg = np.degrees(np.arctan(np.hypot(dh_dx, dh_dz)))
+                # 3. Full 2048x2048 world-space geomorphology assertions.
+                geo = diag["geo"]
+                self.assertGreater(geo["fjordCells"], 10000, "missing submerged glacier fjord floor")
+                self.assertGreater(geo["cliffCells"], 5000, f"insufficient >50 deg cliffs ({geo['cliffCells']})")
+                self.assertGreater(geo["scree3040Cells"], 2000, f"insufficient 30-40 deg scree ({geo['scree3040Cells']})")
+                self.assertGreater(geo["confluences"], 500, f"missing dendritic tributary confluences ({geo['confluences']})")
+                self.assertGreater(geo["hvDrops"], 100, f"missing hanging valley outlet drops ({geo['hvDrops']})")
+                self.assertLess(geo["valleyAo"], geo["ridgeAo"] - 0.05,
+                                f"valley sky-AO ({geo['valleyAo']:.3f}) must be darker than ridges ({geo['ridgeAo']:.3f})")
 
-                # Submerged glacier fjord floor + steep fjord walls + >50 deg cliffs + 30-40 deg scree population.
-                self.assertTrue(np.any(h < -0.05), "missing submerged glacier fjord floor")
-                cliff_count = int(((h > 0.05) & (slope_deg > 50.0)).sum())
-                scree_count = int(((h > 0.02) & (talus > 0.12) & (slope_deg >= 28.0) & (slope_deg <= 42.0)).sum())
-                self.assertGreater(cliff_count, 500, f"insufficient >50 deg cliff cells ({cliff_count})")
-                self.assertGreater(scree_count, 300, f"insufficient 30-40 deg talus/scree cells ({scree_count})")
+                # 4. Controlled AO comparison: real sky-AO darkens land strictly vs sky_ao=1.0.
+                self.assertLess(diag["realLandMean"], diag["noAoLandMean"] * 0.90,
+                                f"real sky-AO land ({diag['realLandMean']:.5f}) must be darker than no-AO ({diag['noAoLandMean']:.5f})")
 
-                # Dendritic downhill flow: high-flow trunk channels sit lower than their immediate surrounding slopes.
-                high_flow = (h > 0.04) & (flow > 0.35)
-                self.assertGreater(int(high_flow.sum()), 200, "missing dendritic valley flow network")
-                # Valley sky-AO strictly darker than ridge sky-AO under an even sky.
-                ridges = (h > 0.40) & (flow < 0.12)
-                self.assertTrue(np.any(ridges))
-                self.assertLess(float(ao[high_flow].mean()), float(ao[ridges].mean()) - 0.05,
-                                f"valley sky-AO ({ao[high_flow].mean():.3f}) must be darker than ridges ({ao[ridges].mean():.3f})")
-
-                # Hanging side valleys: elevated valley floors (y > 0.08) along z in [5.2..8.4] above fjord waterline.
-                z_coords = 1.4 + np.arange(512) * dz
-                hv_rows = (z_coords >= 5.2) & (z_coords <= 8.4)
-                hv_band = h[hv_rows, :]
-                self.assertTrue(np.any((hv_band > 0.12) & (hv_band < 0.40)), "missing hanging side-valley floor above waterline")
-
-                # 3-range aerial perspective + sky strictly brighter than land across aurora-3, -38, -140.
+                # 5. Sky > land, wet shoreline darker than upper slope, and progressive 3-range aerial perspective.
                 for ts in ("3", "38", "140"):
                     st = diag["frameStats"][ts]
                     self.assertGreater(st["skyMean"], st["landMean"],
                                        f"t={ts}: sky mean ({st['skyMean']:.2f}) must exceed land mean ({st['landMean']:.2f})")
                     self.assertGreater(st["skyMax"], st["landMax"],
                                        f"t={ts}: sky peak ({st['skyMax']:.1f}) must exceed land peak ({st['landMax']:.1f})")
+                    self.assertLess(st["shoreMean"], st["midSlopeMean"],
+                                    f"t={ts}: wet shoreline ({st['shoreMean']:.2f}) must be darker than mid-slope ({st['midSlopeMean']:.2f})")
                     for r_idx in range(3):
                         self.assertGreater(st["rangeN"][r_idx], 1000, f"t={ts}: range {r_idx} has too few pixels")
-                    # Far range must be bluer (higher B/R ratio) than near range.
-                    self.assertGreater(st["rangeBR"][2], st["rangeBR"][0],
-                                       f"t={ts}: far range B/R ({st['rangeBR'][2]:.3f}) must exceed near range ({st['rangeBR'][0]:.3f})")
+                    # Progressive blue shift across all 3 ranges: near < middle < far.
+                    self.assertLess(st["rangeBR"][0], st["rangeBR"][1],
+                                    f"t={ts}: middle range B/R ({st['rangeBR'][1]:.3f}) must exceed near ({st['rangeBR'][0]:.3f})")
+                    self.assertLess(st["rangeBR"][1], st["rangeBR"][2],
+                                    f"t={ts}: far range B/R ({st['rangeBR'][2]:.3f}) must exceed middle ({st['rangeBR'][1]:.3f})")
                 browser.close()
 
-                # 3. Cross-browser verification in Playwright Firefox: Aurora renders with zero WebGL errors and sky > land.
+                # 6. Cross-browser verification in Playwright Firefox: Aurora renders with zero WebGL errors and sky > land.
                 ff = play.firefox.launch()
                 fpage = ff.new_page(viewport={"width": 640, "height": 360}, reduced_motion="reduce")
                 fpage.set_default_timeout(180000)

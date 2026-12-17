@@ -147,9 +147,8 @@ def _pid_is_alive(pid):
         return True
 
 
-def atomic_save_png(image, dest_path, optimize=False):
-    """Write a PNG atomically via a unique temp file in dest_path's folder so failures never truncate existing files."""
-    dest = Path(dest_path)
+def _stage_png_file(image, dest, optimize=False):
+    """Write image to a unique sibling temp file with flush + fsync and return its Path."""
     if is_link_or_junction(dest):
         raise OSError(f"refusing to overwrite symlink or junction: {dest}")
     tmp = dest.parent / f".{dest.stem}.{os.getpid()}.{secrets.token_hex(6)}.tmp.png"
@@ -158,6 +157,21 @@ def atomic_save_png(image, dest_path, optimize=False):
             image.save(handle, format="PNG", optimize=optimize)
             handle.flush()
             os.fsync(handle.fileno())
+    except BaseException:
+        if os.path.lexists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError as cleanup_exc:
+                print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
+        raise
+    return tmp
+
+
+def atomic_save_png(image, dest_path, optimize=False):
+    """Write a PNG atomically via a unique temp file in dest_path's folder so failures never truncate existing files."""
+    dest = Path(dest_path)
+    tmp = _stage_png_file(image, dest, optimize=optimize)
+    try:
         os.replace(tmp, dest)
     except BaseException:
         if os.path.lexists(tmp):
@@ -166,7 +180,6 @@ def atomic_save_png(image, dest_path, optimize=False):
             except OSError as cleanup_exc:
                 print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
         raise
-    # Sweep only stale temp files left by dead processes (never touch an active concurrent writer's temp file).
     _sweep_dead_orphans(dest, skip=tmp)
 
 
@@ -189,52 +202,151 @@ def _sweep_dead_orphans(dest, skip=None):
             print(f"check_preview: failed to remove stale temp file {orphan}: {cleanup_exc}", file=sys.stderr)
 
 
-def atomic_save_png_set(entries, optimize=False):
-    """Stage all (dest_path, image) PNGs first, then commit as a set with rollback on mid-set replace failure."""
-    staged = []
-    backups = []
-    committed = []
+class _DirLock:
+    """Cross-process exclusive lock on a directory to serialize multi-file publication and rollback."""
+    def __init__(self, directory):
+        self._path = Path(directory) / ".check_preview.lock"
+        self._handle = None
+
+    def __enter__(self):
+        self._handle = open(self._path, "a+b")
+        if os.name == "nt":
+            import msvcrt
+            self._handle.seek(0)
+            msvcrt.locking(self._handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(self._handle.fileno(), fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self._handle.seek(0)
+                msvcrt.locking(self._handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            self._handle.close()
+            self._handle = None
+
+
+def _recover_interrupted_txn(txn_dir, parent_dir):
+    """If an earlier writer crashed mid-replace, restore all persisted backups so no mixed set survives."""
+    import json
+    manifest_path = txn_dir / "manifest.json"
+    if not manifest_path.is_file():
+        return
     try:
-        for dest_path, image in entries:
-            dest = Path(dest_path)
-            if is_link_or_junction(dest):
-                raise OSError(f"refusing to overwrite symlink or junction: {dest}")
-            tmp = dest.parent / f".{dest.stem}.{os.getpid()}.{secrets.token_hex(6)}.tmp.png"
-            staged.append((dest, tmp))
-            with open(tmp, "wb") as handle:
-                image.save(handle, format="PNG", optimize=optimize)
-                handle.flush()
-                os.fsync(handle.fileno())
-        for dest, _ in staged:
-            backups.append((dest, dest.read_bytes() if dest.is_file() else None))
-        for (dest, tmp), (_, old_bytes) in zip(staged, backups):
-            os.replace(tmp, dest)
-            committed.append((dest, old_bytes))
-    except BaseException:
-        # Roll back any already-committed destinations so partial reference sets never survive a mid-set error.
-        for dest, old_bytes in reversed(committed):
-            try:
-                if old_bytes is None:
-                    if os.path.lexists(dest):
-                        os.unlink(dest)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    for entry in manifest.get("entries", []):
+        dest = parent_dir / entry["name"]
+        bak_name = entry.get("backup")
+        if bak_name:
+            bak_path = txn_dir / bak_name
+            if bak_path.is_file():
+                os.replace(bak_path, dest)
+        elif entry.get("existed") is False and os.path.lexists(dest):
+            os.unlink(dest)
+    for child in list(txn_dir.iterdir()):
+        try:
+            child.unlink()
+        except OSError as cleanup_exc:
+            print(f"check_preview: failed to remove recovered txn file {child}: {cleanup_exc}", file=sys.stderr)
+    try:
+        txn_dir.rmdir()
+    except OSError as cleanup_exc:
+        print(f"check_preview: failed to remove recovered txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+
+
+def atomic_save_png_set(entries, optimize=False):
+    """Serialize, persist backups, stage all PNGs, and commit as a set with crash-safe rollback."""
+    import json
+    if not entries:
+        return
+    parent_dir = Path(entries[0][0]).parent
+    txn_dir = parent_dir / ".check_preview_txn"
+    with _DirLock(parent_dir):
+        if txn_dir.is_dir():
+            _recover_interrupted_txn(txn_dir, parent_dir)
+        staged = []
+        manifest_entries = []
+        committed = []
+        try:
+            for dest_path, image in entries:
+                dest = Path(dest_path)
+                tmp = _stage_png_file(image, dest, optimize=optimize)
+                staged.append((dest, tmp))
+            # Persist on-disk backups + manifest BEFORE replacing any destination so even SIGKILL recovers cleanly.
+            txn_dir.mkdir(exist_ok=True)
+            for dest, _ in staged:
+                if dest.is_file():
+                    bak_name = f"{dest.name}.bak"
+                    bak_path = txn_dir / bak_name
+                    with open(bak_path, "wb") as bh:
+                        bh.write(dest.read_bytes())
+                        bh.flush()
+                        os.fsync(bh.fileno())
+                    manifest_entries.append({"name": dest.name, "existed": True, "backup": bak_name})
                 else:
-                    rb_tmp = dest.parent / f".{dest.stem}.{os.getpid()}.{secrets.token_hex(6)}.tmp.png"
-                    with open(rb_tmp, "wb") as handle:
-                        handle.write(old_bytes)
-                        handle.flush()
-                        os.fsync(handle.fileno())
-                    os.replace(rb_tmp, dest)
-            except OSError as rb_exc:
-                print(f"check_preview: rollback failed for {dest}: {rb_exc}", file=sys.stderr)
-        for _, tmp in staged:
-            if os.path.lexists(tmp):
+                    manifest_entries.append({"name": dest.name, "existed": False, "backup": None})
+            manifest_path = txn_dir / "manifest.json"
+            with open(manifest_path, "w", encoding="utf-8") as mh:
+                json.dump({"entries": manifest_entries}, mh)
+                mh.flush()
+                os.fsync(mh.fileno())
+            for (dest, tmp), meta in zip(staged, manifest_entries):
+                os.replace(tmp, dest)
+                committed.append((dest, meta))
+        except BaseException:
+            # Roll back already-committed destinations from persisted on-disk backups (zero extra disk space needed).
+            rollback_errors = []
+            for dest, meta in reversed(committed):
                 try:
-                    os.unlink(tmp)
+                    if not meta["existed"]:
+                        if os.path.lexists(dest):
+                            os.unlink(dest)
+                    else:
+                        bak_path = txn_dir / meta["backup"]
+                        os.replace(bak_path, dest)
+                except OSError as rb_exc:
+                    rollback_errors.append(f"{dest}: {rb_exc}")
+            for _, tmp in staged:
+                if os.path.lexists(tmp):
+                    try:
+                        os.unlink(tmp)
+                    except OSError as cleanup_exc:
+                        print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
+            if not rollback_errors and txn_dir.is_dir():
+                for child in list(txn_dir.iterdir()):
+                    try:
+                        child.unlink()
+                    except OSError as cleanup_exc:
+                        print(f"check_preview: failed to remove txn file {child}: {cleanup_exc}", file=sys.stderr)
+                try:
+                    txn_dir.rmdir()
                 except OSError as cleanup_exc:
-                    print(f"check_preview: failed to remove temp file {tmp}: {cleanup_exc}", file=sys.stderr)
-        raise
-    for dest, tmp in staged:
-        _sweep_dead_orphans(dest, skip=tmp)
+                    print(f"check_preview: failed to remove txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+            if rollback_errors:
+                raise OSError(f"rollback failed (persisted backups kept in {txn_dir}): {'; '.join(rollback_errors)}")
+            raise
+        # Transaction committed cleanly: remove persisted backups and sweep dead-PID orphans.
+        if txn_dir.is_dir():
+            for child in list(txn_dir.iterdir()):
+                try:
+                    child.unlink()
+                except OSError as cleanup_exc:
+                    print(f"check_preview: failed to remove txn file {child}: {cleanup_exc}", file=sys.stderr)
+            try:
+                txn_dir.rmdir()
+            except OSError as cleanup_exc:
+                print(f"check_preview: failed to remove txn dir {txn_dir}: {cleanup_exc}", file=sys.stderr)
+        for dest, tmp in staged:
+            _sweep_dead_orphans(dest, skip=tmp)
 
 
 PNG_IEND = b"\x00\x00\x00\x00IEND\xaeB`\x82"

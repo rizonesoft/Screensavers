@@ -603,9 +603,11 @@ function drift(t){
 }
 
 // ---------------------------------------------------------------- Aurora: curtains in space, over a fjord that mirrors them
-let peaks,peaksBase,skyMesh
+let peaks,peaksBase,peaksData,skyMesh
 function makePeaks(){
- const N=320,W=20,D=14,Z0=1.4,dx=W/(N-1),dz=D/(N-1),dd=Math.hypot(dx,dz)
+ const N=192
+ if(!peaksData){
+ const W=20,D=14,Z0=1.4,dx=W/(N-1),dz=D/(N-1),dd=Math.hypot(dx,dz)
  const h=new Float32Array(N*N),flow=new Float32Array(N*N),talus=new Float32Array(N*N),ao=new Float32Array(N*N)
  const h2=(ix,iz)=>{let n=(Math.imul(ix,1597334677)^Math.imul(iz,3812015801))>>>0;n=Math.imul(n,1597334677)>>>0;n^=n>>>15;n=Math.imul(n,2246822519)>>>0;n^=n>>>13;return(n>>>8)/16777216}
  const vn2=(x,z)=>{const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,ux=fx*fx*fx*(fx*(fx*6-15)+10),uz=fz*fz*fz*(fz*(fz*6-15)+10)
@@ -624,14 +626,12 @@ function makePeaks(){
   for(let i=0;i<N;i++){const x=-10+i*dx
    const wx=x+.45*(fbm2(x*.75,z*.75,3)-.5),wz=z+.45*(fbm2(x*.75+7.1,z*.75+3.3,3)-.5)
    const rg=ridge(wx*.48+3.1,wz*.48+1.7)
-   // Irregular rocky coves & headlands along the fjord shoreline so the water edge is never a ruled straight line.
    const cove=.30*(fbm2(x*1.15,z*1.15,3)-.5)+.12*(fbm2(x*3.4+4.1,z*3.4+2.7,2)-.5)
    const away=(Math.abs(x-mid)+cove)/halfW
    const wall=sm(.54,1.38,away)
    const endWall=sm(10.4,13.6,z)*.82
    const landMask=Math.max(wall,endWall)
    let y=(rg*1.48*rangeGain+.16*rangeGain)*landMask-.19*(1-landMask)
-   // Crisp U-shaped hanging side valleys carved into the visible left and right fjord walls, ending above the water (y ~ 0.22..0.34).
    const hv1=Math.exp(-Math.pow((z-(5.75-.12*(x+1.5)))/.52,2))*sm(-1.1,-2.2,x)*sm(3.2,1.1,away)
    const hv2=Math.exp(-Math.pow((z-(7.55+.12*(x-1.6)))/.58,2))*sm(1.3,2.5,x)*sm(3.4,1.1,away)
    const hv=Math.max(hv1,hv2)
@@ -640,30 +640,28 @@ function makePeaks(){
    h[j*N+i]=y
   }
  }
- // 2. Iterative D8 hydraulic flow-accumulation + stream-power incision and thermal talus relaxation (30-40 deg scree).
- const order=new Int32Array(N*N),head=new Int32Array(512),next=new Int32Array(N*N)
+ // 2. Iterative exact-topological D8 hydraulic flow-accumulation (Kahn's order: 0 late contributions) + thermal talus relaxation.
+ const recv=new Int32Array(N*N),indeg=new Uint8Array(N*N),queue=new Int32Array(N*N),slopeArr=new Float32Array(N*N)
  const offs=[-1,1,-N,N,-N-1,-N+1,N-1,N+1],dists=[dx,dx,dz,dz,dd,dd,dd,dd]
  const dh=new Float32Array(N*N)
- for(let pass=0;pass<9;pass++){
-  head.fill(-1);flow.fill(1);dh.fill(0)
-  for(let idx=0;idx<N*N;idx++){
-   const b=Math.max(0,Math.min(511,((h[idx]+.3)/2.5*511)|0))
-   next[idx]=head[b];head[b]=idx
-  }
-  let p=0
-  for(let b=511;b>=0;b--){for(let idx=head[b];idx>=0;idx=next[idx])order[p++]=idx}
-  for(let k=0;k<N*N;k++){
-   const idx=order[k],i=idx%N,j=(idx/N)|0
-   if(i===0||i===N-1||j===0||j===N-1)continue
-   const hi=h[idx];if(hi<=.01)continue
+ for(let pass=0;pass<5;pass++){
+  recv.fill(-1);indeg.fill(0);flow.fill(1);dh.fill(0);slopeArr.fill(0)
+  for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+   const idx=j*N+i,hi=h[idx];if(hi<=.01)continue
    let best=-1,bestS=0
    for(let d=0;d<8;d++){const ni=idx+offs[d],s=(hi-h[ni])/dists[d];if(s>bestS){bestS=s;best=ni}}
+   if(best>=0){recv[idx]=best;slopeArr[idx]=bestS;indeg[best]++}
+  }
+  let qh=0,qt=0
+  for(let idx=0;idx<N*N;idx++)if(indeg[idx]===0)queue[qt++]=idx
+  while(qh<qt){
+   const idx=queue[qh++],best=recv[idx]
    if(best>=0){
     flow[best]+=flow[idx]
-    const strataResist=.74+.26*Math.sin(hi*18+i*.08)
-    const inc=Math.min(.030,.0038*Math.sqrt(flow[idx])*bestS*strataResist)
-    const drop=Math.min(inc,Math.max(0,(hi-h[best])*.45))
-    dh[idx]-=drop
+    const hi=h[idx],strataResist=.74+.26*Math.sin(hi*18+(idx%N)*.08)
+    const inc=Math.min(.032,.0042*Math.sqrt(flow[idx])*slopeArr[idx]*strataResist)
+    dh[idx]-=Math.min(inc,Math.max(0,(hi-h[best])*.45))
+    if(--indeg[best]===0)queue[qt++]=best
    }
   }
   for(let idx=0;idx<N*N;idx++)h[idx]+=dh[idx]
@@ -674,21 +672,21 @@ function makePeaks(){
    let maxS=0,sumEx=0
    for(let d=0;d<8;d++){const s=(hi-h[idx+offs[d]])/dists[d];if(s>maxS)maxS=s;if(s>repose&&s<1.38)sumEx+=s-repose}
    if(sumEx>0&&maxS<1.38){
-    const move=.22*(maxS-repose)*dx
+    const move=.24*(maxS-repose)*dx
     dh[idx]-=move
     for(let d=0;d<8;d++){const ni=idx+offs[d],s=(hi-h[ni])/dists[d];if(s>repose&&s<1.38){const share=move*(s-repose)/sumEx;dh[ni]+=share;talus[ni]+=share*2.4}}
    }
   }
   for(let idx=0;idx<N*N;idx++)h[idx]+=dh[idx]
  }
- // 3. Multi-direction horizon sky-visibility AO (8 directions, 12 steps) so valleys darken under an even sky.
+ // 3. Multi-direction horizon sky-visibility AO (8 directions, 8 steps) so valleys darken under an even sky.
  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
   const idx=j*N+i,hi=h[idx];let vis=0
   for(let d=0;d<8;d++){
    const sx=dirs[d][0],sz=dirs[d][1],stepD=Math.hypot(sx*dx,sz*dz)
    let maxTan=0
-   for(let s=1;s<=12;s++){
+   for(let s=1;s<=6;s++){
     const ni=i+sx*s,nj=j+sz*s
     if(ni<0||ni>=N||nj<0||nj>=N)break
     const t=(h[nj*N+ni]-hi)/(s*stepD)
@@ -698,29 +696,18 @@ function makePeaks(){
   }
   ao[idx]=clamp01(vis/8)
  }
- // Pack normalized [0, 1] texture: Float32Array on float-capable WebGL 2 (zero stair-stepping), RGBA8 fallback otherwise.
- const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex)
- if(FMT[0]!==gl.RGBA8){
-  const fdata=new Float32Array(N*N*4)
-  for(let idx=0;idx<N*N;idx++){
-   const o=idx*4
-   fdata[o]=clamp01((h[idx]+.30)/2.50)
-   fdata[o+1]=clamp01(Math.log1p(flow[idx])/6.2)
-   fdata[o+2]=clamp01(talus[idx]*3.8)
-   fdata[o+3]=clamp01(ao[idx])
-  }
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,N,N,0,gl.RGBA,gl.FLOAT,fdata)
- }else{
-  const data=new Uint8Array(N*N*4)
-  for(let idx=0;idx<N*N;idx++){
-   const o=idx*4
-   data[o]=Math.round(clamp01((h[idx]+.30)/2.50)*255)
-   data[o+1]=Math.round(clamp01(Math.log1p(flow[idx])/6.2)*255)
-   data[o+2]=Math.round(clamp01(talus[idx]*3.8)*255)
-   data[o+3]=Math.round(clamp01(ao[idx])*255)
-  }
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+ // Cache normalized [0, 1] terrain arrays so context restoration only re-uploads the texture.
+ const fdata=new Float32Array(N*N*4),bdata=new Uint8Array(N*N*4)
+ for(let idx=0;idx<N*N;idx++){
+  const o=idx*4
+  const r=clamp01((h[idx]+.30)/2.50),g=clamp01(Math.log1p(flow[idx])/6.2),b=clamp01(talus[idx]*3.8),a=clamp01(ao[idx])
+  fdata[o]=r;fdata[o+1]=g;fdata[o+2]=b;fdata[o+3]=a
+  bdata[o]=Math.round(r*255);bdata[o+1]=Math.round(g*255);bdata[o+2]=Math.round(b*255);bdata[o+3]=Math.round(a*255)
  }
+ peaksData={fdata,bdata}}
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex)
+ if(FMT[0]!==gl.RGBA8)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,N,N,0,gl.RGBA,gl.FLOAT,peaksData.fdata)
+ else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,peaksData.bdata)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  return tex
@@ -736,8 +723,8 @@ function aurora(t){present((w,h)=>{
   float B(vec2 u){return texture(base,u).r*2.50-.30;}
   void main(){vec2 p=vec2(uv.x*20.-10.,1.4+uv.y*14.);vec4 b=texture(base,uv);
    float y=b.r*2.50-.30;float mask=smoothstep(-.04,.07,y);
-   vec2 e=vec2(1./320.,0.);
-   vec2 grad=vec2((B(uv+e.xy)-B(uv-e.xy))/(2.*20./320.),(B(uv+e.yx)-B(uv-e.yx))/(2.*14./320.));
+   vec2 e=vec2(1./192.,0.);
+   vec2 grad=vec2((B(uv+e.xy)-B(uv-e.xy))/(2.*20./192.),(B(uv+e.yx)-B(uv-e.yx))/(2.*14./192.));
    float sl=length(grad);vec2 down=sl>.02?grad/sl:vec2(1.,0.),across=vec2(-down.y,down.x);
    // Anisotropic downhill ribs and gullies (breaks up doughy snowfields into real alpine flutes and chutes).
    vec2 ap=vec2(dot(p,across)*6.2,dot(p,down)*1.8);
