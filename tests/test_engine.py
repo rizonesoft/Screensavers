@@ -12,12 +12,21 @@ BUILD = Path(os.environ["IMPOSSIBLE_BUILD"])
 
 
 class ReferenceTables(unittest.TestCase):
+    def test_inactive_formula_cannot_mask_changed_seed(self):
+        root = Path(__file__).resolve().parents[1]
+        generator = runpy.run_path(str(root / "tools/make_tables.py"))
+        page = (root / "design/screensavers.html").read_text(encoding="utf8")
+        original = generator["SOURCE"][0]
+        changed = "/*\n" + original + "\n*/\n" + original.replace("12345", "12346")
+        with self.assertRaisesRegex(SystemExit, "Design formulas changed"):
+            generator["check_formulas"](page.replace(original, changed))
+
     def test_tables_match_page(self):
         root = Path(__file__).resolve().parents[1]
         with contextlib.redirect_stdout(io.StringIO()) as output:
             runpy.run_path(str(root / "tools/make_tables.py"), run_name="__main__")
-        expected = (root / "tests/tables.h").read_text(encoding="ascii")
-        self.assertTrue(output.getvalue() == expected, "Regenerate tests/tables.h in scratch and compare")
+        expected = (root / "tests/tables.h").read_bytes()
+        self.assertTrue(output.getvalue().encode("ascii") == expected, "Regenerate tests/tables.h in scratch and compare")
 
 
 @unittest.skipUnless(os.name == "nt" or "microsoft" in platform.release().lower(), "needs Windows, directly or through WSL")

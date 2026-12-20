@@ -7,6 +7,7 @@ Only replace the fixture after checking a deliberate design change.
 import math
 from pathlib import Path
 import random
+import re
 import sys
 
 # Guard the independent translations below against changes in the page.
@@ -68,10 +69,27 @@ def row(*values):
     print('    {' + ','.join(map(str, values)) + '},')
 
 
+def check_formulas(page):
+    # The page has one inline script containing JS and GLSL template literals.
+    # Both languages use the same line and block comment delimiters.
+    if page.count('<script>') != 1 or page.count('</script>') != 1:
+        sys.exit('Expected a single design script')
+    script = page.split('<script>')[1].split('</script>')[0]
+    active = re.sub(r'/\*.*?(?:\*/|\Z)|//[^\n]*', ' ', script, flags=re.S)
+    if any(active.count('\n' + fragment + '\n') != 1 for fragment in SOURCE):
+        sys.exit('Design formulas changed. Review tools/make_tables.py before regeneration.')
+
+
+def reference(value):
+    # Integral answers within four units of a noninteger must be within
+    # four units of BOTH adjacent integers. Encode their midpoint doubled.
+    scaled = Q * value
+    return math.floor(scaled) + math.ceil(scaled)
+
+
 def main():
     page = (Path(__file__).resolve().parents[1] / 'design/screensavers.html').read_text(encoding='utf8')
-    if any(page.count(fragment) != 1 for fragment in SOURCE):
-        sys.exit('Design formulas changed. Review tools/make_tables.py before regeneration.')
+    check_formulas(page)
     rng = random.Random(1729)
     print('/* Regenerate with tools/make_tables.py. Test inputs and independent expectations. */')
     print('static const uint32_t words[][6] = {')
@@ -83,7 +101,7 @@ def main():
             values.append(str(state)+'u')
         row(*values)
     print('};')
-    print('static const int32_t maths[][10] = {')
+    print('static const int64_t maths[][10] = {')
     for i in range(1025):
         angle = (2**32-1)*i//1024 - 2**31 if i in (0, 1024) else rng.randrange(-2**31, 2**31)
         root = (2**31-1)*i//1024
@@ -91,7 +109,7 @@ def main():
         base = i*64
         power = rng.randint(Q, 8*Q) if i not in (0, 1024) else Q+448*i
         t = math.tau * angle / Q
-        row(angle, root, e, base, power, *(round(Q*y) for y in (
+        row(angle, root, e, base, power, *(reference(y) for y in (
             math.sin(t), math.cos(t), math.sqrt(root/Q), math.exp(e/Q), (base/Q)**(power/Q))))
     print('};')
     print('static const int32_t powers[][3] = {')
@@ -99,7 +117,7 @@ def main():
               -1, -round(Q*1.72), -2*Q):
         bases = range(0, Q+1, 512) if p > 0 else [Q//4, Q, 2**31-1, *range(Q//4, 16*Q, 8192)]
         for b in bases:
-            row(b, p, round(Q*(b/Q)**(p/Q)))
+            row(b, p, reference((b/Q)**(p/Q)))
     print('};')
     print('static const int32_t samples[][15] = {')
     edges = [-2**31, 2**31-1, -690*Q, 690*Q+123, -1, 0, 1, Q-1, Q, Q+1]

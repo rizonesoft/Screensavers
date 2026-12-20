@@ -10,9 +10,10 @@
 #include "tables.h"
 #include "engine.h"
 
-static int near(int32_t got, int32_t want) {
-    int64_t delta = (int64_t)got - want;
-    return delta >= -4 && delta <= 4;
+/* Twice the midpoint of the enclosing integer bounds, see reference(). */
+static int near(int32_t got, int64_t twice_midpoint) {
+    int64_t delta = 2LL * got - twice_midpoint;
+    return delta >= -8 && delta <= 8;
 }
 
 static int accurate(int32_t got, int32_t want) {
@@ -31,7 +32,7 @@ static int numeric_tests(void) {
         rand_next(&a) != 1196435762u || rand_next(&b) != 806866057u) return 12;
 
     for (int i = 0; i < 1025; ++i) {
-        const int32_t *r = maths[i];
+        const int64_t *r = maths[i];
         if (!near(fx_sin(r[0]), r[5])) return 13;
         if (!near(fx_cos(r[0]), r[6])) return 14;
         if (!near(fx_sqrt(r[1]), r[7])) return 15;
@@ -57,6 +58,7 @@ static int numeric_tests(void) {
     uint32_t invalid[3] = {1, 1, 1};
     h3(INT32_MIN, 1, 2, 0, 0, invalid);
     if (invalid[0] || invalid[1] || invalid[2]) return 23;
+    invalid[0] = invalid[1] = invalid[2] = 1;
     h3(0, 0, 0, INT32_MIN, INT32_MAX, invalid);
     if (invalid[0] || invalid[1] || invalid[2]) return 24;
     if (fx_sqrt(INT32_MIN) || fx_pow(INT32_MIN, INT32_MAX) ||
