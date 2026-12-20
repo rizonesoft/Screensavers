@@ -272,6 +272,10 @@ void school_resolve(population *p, school_grid *g) {
 void school_contacts(population *p, school_grid *g, const scene_seeds *seeds) {
     collect(p, g, seeds);
     school_resolve(p, g);
+    school_predict(p, g);
+}
+
+void school_predict(population *p, school_grid *g) {
     int n = g->count;
     // Scan all kinds in both directions, including behind the blind
     // cone. Stagger observations over 10 ticks. A 45 tick horizon leaves

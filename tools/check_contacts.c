@@ -11,7 +11,32 @@ static int order[CAST], n;
 static hull prior[CAST];
 static unsigned when[CAST];
 static int delta(int x, int y, int z) { return mag(x) + mag(y) + mag(z); }
+// Enumerate the design schedule independently of the collector,
+// including both yellowline lanes and the short manta visit.
+static int cast_matches(void) {
+    static const int first[SPECIES] = {0, 250, 454, 257, 456, 397, 401, 455, 449};
+    static const int count[SPECIES] = {250, 7, 1, 140, 3, 4, 48, 1, 5};
+    int step = p.tick % 3600, expected = 0;
+    for (int slot = 0; slot < 3; slot++) {
+        int kind = (p.tick / 3600 + slot) % SPECIES;
+        if (kind == MANTA && (slot != 2 || step < 16 * 60 || step > 54 * 60)) continue;
+        for (int j = 0; j < count[kind]; j++) {
+            if (expected >= g.count) return 0;
+            const hull *a = g.bodies + expected++;
+            if (a->id != first[kind] + j || a->kind != kind) return 0;
+            if (a->id < FISH_COUNT) {
+                xyz pos = p.fish[a->id].position;
+                if (a->origin.x != pos.x || a->origin.z != pos.z) return 0;
+            }
+        }
+    }
+    return expected == g.count;
+}
 static int check(void) {
+    if (!cast_matches()) {
+        fprintf(stderr, "seed %u tick %u cast mismatch\n", p.seed, p.tick);
+        return 1;
+    }
     int left[CAST], right[CAST], extent[CAST];
     if (n != g.count) {
         n = g.count;

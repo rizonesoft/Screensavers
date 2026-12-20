@@ -127,7 +127,10 @@ void school_flow_step(population *p, school_grid *g, const scene_seeds *seeds, x
             grid_near(g, p->fish, i, &near);
             xyz social = school_social(p->fish, i, &near);
             int x = a->position.x, y = a->position.y - h.height, z = a->position.z + h.distance + 2 * Q;
-            xyz v = sum(sum(social, p->current), p->avoidance[i]);
+            // Only forecasts made on the preceding tick still apply.
+            // Returning lanes last saw a different cast six minutes ago.
+            xyz v = sum(social, p->current);
+            if (g->present[i] == t) v = sum(v, p->avoidance[i]);
             // Pressure rises near the lateral edge of a portrait
             // field of view. Inside the band only the eddy steers.
             int side = x + times(yaw, a->position.z);
@@ -149,8 +152,9 @@ void school_flow_step(population *p, school_grid *g, const scene_seeds *seeds, x
         habitat h = lanes[j];
         xyz mean = {0};
         if (h.count < 10) {
-            for (int i=h.first;i<h.first+h.count;i++) mean=sum(mean,g->velocity[i]);
-            mean=direction((xyz){mean.x,0,mean.z/3},p->fish[h.first].heading);
+            for (int i = h.first; i < h.first + h.count; i++)
+                mean = sum(mean, g->velocity[i]);
+            mean = direction((xyz){mean.x, 0, mean.z / 3}, p->fish[h.first].heading);
         }
         for (int i = lanes[j].first; i < lanes[j].first + lanes[j].count; i++) {
             agent *a = p->fish + i;
@@ -164,14 +168,14 @@ void school_flow_step(population *p, school_grid *g, const scene_seeds *seeds, x
             // When the current reverses, yaw through the turn. Diving
             // through vertical would flip the bank and the tail axis.
             int horizontal = high(mag(course.x), mag(course.z));
-            course.y = low(horizontal/3, high(-horizontal/3,course.y));
-            if (inner(course,a->heading)<0) {
+            course.y = low(horizontal / 3, high(-horizontal / 3, course.y));
+            if (inner(course, a->heading) < 0) {
                 int turn = a->lane % 2 ? Q : -Q;
-                course = sum(course,gain((xyz){-a->heading.z,0,a->heading.x},turn));
+                course = sum(course, gain((xyz){-a->heading.z, 0, a->heading.x}, turn));
             }
             xyz next = sum(gain(a->heading, 7 * Q), direction(course, a->heading));
-            int pitch = high(mag(next.x),mag(next.z))/2;
-            next.y = low(pitch, high(-pitch,next.y));
+            int pitch = high(mag(next.x), mag(next.z)) / 2;
+            next.y = low(pitch, high(-pitch, next.y));
             a->heading = direction(next, a->heading);
             a->position = sum(a->position, (xyz){a->velocity.x / 60, a->velocity.y / 60, a->velocity.z / 60});
         }

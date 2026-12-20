@@ -229,12 +229,56 @@ static bool crossings(void) {
         }
         xyz x = school_avoid(&a, &b), y = school_avoid(&b, &a);
         if (!x.z || x.z != -y.z || x.x || y.x) return false;
+        // Advance the real staggered forecast from outside the
+        // horizon. Seven closer, non-closing fish travel alongside.
+        grid.count = 9;
+        grid.bodies[0] = a;
+        for (int j = 1; j <= 7; j++) {
+            hull *guard = &grid.bodies[j];
+            *guard = a;
+            guard->id = 2 + j;
+            guard->origin.z = Q / 2 + j * Q / 16;
+            for (int u = 0; u < 3; u++)
+                guard->center[u].z = guard->origin.z;
+        }
+        int impact = 60 + k % 30;
+        current.avoidance[a.id] = (xyz){0};
+        int warning = 0;
+        for (int tick = 0; tick < impact; tick++) {
+            current.tick = 120 + tick;
+            b.origin.x = 2 * r + (2 * Q * (impact - tick) + 59) / 60;
+            for (int u = 0; u < 3; u++)
+                b.center[u].x = b.origin.x;
+            grid.bodies[8] = b;
+            school_predict(&current, &grid);
+            if (current.avoidance[a.id].z) {
+                warning = impact - tick;
+                if (grid.bodies[7].origin.z >= b.origin.x) return false;
+                break;
+            }
+        }
+        if (warning < 30 || warning > 45) return false;
         b.origin.z = 2 * r + 1;
         for (int j = 0; j < 3; j++)
             b.center[j].z = b.origin.z;
         if (distance2(school_avoid(&a, &b), (xyz){0})) return false;
     }
     return true;
+}
+
+static bool returning(void) {
+    scene_init(&streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
+    // Yellowlines return as slot two in minute seven.
+    current.tick = 7 * 3600 - 1;
+    for (int i = 0; i < 250; i++)
+        current.avoidance[i] = (xyz){0};
+    copy = current;
+    other = grid;
+    copy.avoidance[42] = (xyz){0, Q, -Q};
+    school_step(&current, &grid, &streams);
+    school_step(&copy, &other, &streams);
+    return !memcmp(&current, &copy, sizeof current);
 }
 
 static bool handovers(void) {
@@ -341,6 +385,15 @@ static bool swept_pair(void) {
         }
         if (!clear_cast(&grid)) return false;
         school_resolve(&current, &grid);
+        // Project the fixed visitor onto the corrected segment. Both
+        // endpoints are outside, so checking endpoints alone is vacuous.
+        xyz start = grid.prior[0][0], end = grid.bodies[0].center[0];
+        xyz center = grid.bodies[1].center[0];
+        int64_t dx = end.x - start.x, dy = end.y - start.y, dz = end.z - start.z;
+        int64_t dot = dx * (center.x - start.x) + dy * (center.y - start.y) + dz * (center.z - start.z);
+        int64_t vv = distance2(end, start);
+        int64_t clearance = distance2(start, center) - (int64_t)(Q / 4) * (Q / 4);
+        if (dot <= 0 || dot >= vv || (__int128)clearance * vv < (__int128)dot * dot) return false;
         if (!clear_cast(&grid) || !!distance2(origin, current.fish[0].position) == miss ||
             current.fish[0].velocity.x != Q || current.fish[0].heading.x != Q)
             return false;
@@ -402,6 +455,7 @@ static bool kind_pairs(void) {
 }
 
 int school_tests(void) {
+    if (!returning()) return 89;
     if (!cruising()) return 88;
     if (!handovers()) return 87;
     if (!swept_pair()) return 85;

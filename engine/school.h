@@ -54,6 +54,7 @@ xyz school_social(const agent *fish, int i, const neighbours *near);
 int school_drop(real age);
 void school_form(int lane, const scene_seeds *seeds, unsigned index, uint64_t ms, swimmer *body);
 void school_body(hull *b, const swimmer *form);
+void school_predict(population *p, school_grid *g);
 void school_resolve(population *p, school_grid *g);
 void school_contacts(population *p, school_grid *g, const scene_seeds *seeds);
 xyz school_avoid(const hull *a, const hull *b);
