@@ -49,7 +49,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 11 | §11 | Choices kept between runs | §4 | [ ] |
 | 12 | §12 | Dark screens, battery and sleep | §9, §10 | [ ] |
 | 13 | §13 | Scene state of stars, sky and sea | §1, T03 §12, T03 §13, T03 §14 | [x] |
-| 14 | §14 | Starfield on the CPU | §6, §8, §13 | [ ] |
+| 14 | §14 | Starfield on the CPU | §6, §8, §13 | [x] |
 | 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
 | 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
 | 17 | §17 | Native symlink and junction refusal in saver-frames | §8 | [ ] |
@@ -520,9 +520,12 @@ The same stars in the same places, with clouds at a size the processor can carry
 - [x] Hide far stars behind clouds in `engine/starfield.c`. Done when: controlled near stars keep their light and far ones follow transmission through clear sky, a veil and an opaque core. Cheaper substitute: all stars on top.
 - [x] Light the clouds from one side with three shadow steps in `engine/clouds.c`. Done when: the lit side is at least twice as bright as the far side. Cheaper substitute: one tone.
 - [x] Pass the tile check in `tools/check_frames.py --tiles starfield`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
-- [ ] Commit: `engine: starfield on the CPU`
+- [x] Commit: `engine: starfield on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py --tiles starfield` exits 0, and fails on a frame of another moment.
+
+> **Verified:** 2026-12-20 | §14 | f4759da38f36edbc7701bd23c8efb22501fad43d
+> **Review:** `docs/reviews/d01-t01-s14.json`
 
 ## 15. Aurora on the CPU
 
