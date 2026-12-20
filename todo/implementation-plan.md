@@ -31,7 +31,7 @@ Sections: 11 | Checklist items: 70
 | [x]    | D01 T01 §7  | Clock on the CPU                                    | none        | 7     |
 | [x]    | D01 T01 §13 | Scene state of stars, sky and sea                   | none        | 8     |
 | [x]    | D01 T01 §14 | Starfield on the CPU                                | none        | 6     |
-| [ ]    | D01 T01 §15 | Aurora on the CPU                                   | none        | 7     |
+| [x]    | D01 T01 §15 | Aurora on the CPU                                   | none        | 7     |
 | [ ]    | D01 T01 §16 | Drift on the CPU                                    | none        | 8     |
 | [ ]    | D01 T01 §17 | Native symlink and junction refusal in saver-frames | third-party | 4     |
 | [x]    | D01 T01 §18 | Align 22-state wording in frame checker tests       | none        | 2     |
@@ -109,6 +109,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 13/54 verified sections, 5 ready to run now.
+Progress: 14/54 verified sections, 4 ready to run now.
 
-Checklist: 100/336 items completed (includes Commit items).
+Checklist: 101/336 items completed (includes Commit items).

@@ -50,7 +50,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 12 | §12 | Dark screens, battery and sleep | §9, §10 | [ ] |
 | 13 | §13 | Scene state of stars, sky and sea | §1, T03 §12, T03 §13, T03 §14 | [x] |
 | 14 | §14 | Starfield on the CPU | §6, §8, §13 | [x] |
-| 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
+| 15 | §15 | Aurora on the CPU | §6, §8, §13 | [x] |
 | 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
 | 17 | §17 | Native symlink and junction refusal in saver-frames | §8 | [ ] |
 | 18 | §18 | Align 22-state wording in frame checker tests | §8 | [x] |
@@ -555,9 +555,12 @@ The land is traced once. The curtains are worked out per azimuth column, where t
 - [x] Use §13 camera, sheets, sky stars and sea. Done when: 2,600 stars rotate and dim towards the horizon behind land, and water mirrors land, sky and curtains under their sources through seven wave-dependent slopes, checked against independent positions and motion. Cheaper substitute: a flipped picture.
 - [x] Light dark stationary land with broad sky patches. Done when: no narrow streak or black shore wedge appears, the Aurora bloom, exposure and sub-step dither are present and successive frames including startup pass flash checks. Cheaper substitute: the pixel above.
 - [x] Pass the tile and composition checks in `tools/check_frames.py --tiles aurora`. Done when: all three states at 960 x 540, 1080p and 4K stay within 12 steps in every tile, a wrong moment fails and 120 live 1080p frames after 60 warm at 60 Hz have median cost including enlargement at most 16.67 ms at scale >= 50 percent with elapsed motion preserved. Sustained resource accounting stays in §12. Cheaper substitute: a look.
-- [ ] Commit: `engine: aurora on the CPU`
+- [x] Commit: `engine: aurora on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py --tiles aurora` exits 0 and fails on a different moment. Check the larger independent references, feature controls and timings above. Run guarded live and stateless determinism at singleton, odd, extreme aspect and maximum dimensions with varied seeds, settings and extreme times, bounded work and storage, UBSan, freestanding dependency and instruction checks and `python3 ../SDK/tools/app_build.py .`.
+
+> **Verified:** 2026-12-20 | §15 | 9a5adaa65d6b6e0142450e8928f2e662ec317799
+> **Review:** `docs/reviews/d01-t01-s15.json`
 
 ## 16. Drift on the CPU
 
