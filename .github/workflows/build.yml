@@ -12,8 +12,10 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces an older run of the same pull request. On main every commit keeps its own run:
+# runners push every few minutes and the Windows job takes about 40, so cancelling there left main with no result.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
