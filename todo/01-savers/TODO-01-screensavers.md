@@ -269,6 +269,7 @@ One loop for all savers. The time decides the picture; a late frame costs size, 
 > **Review:** `docs/reviews/d01-t01-s6.json`
 
 ## 7. Clock on the CPU
+> **Started:** 2026-12-20T07:48Z
 
 Clock is approved. It is flat drawing, so this painter is the only one and gives the design's picture.
 
@@ -280,6 +281,14 @@ Clock is approved. It is flat drawing, so this painter is the only one and gives
 **Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Corrected 2026-12-20:** Use the approved page equations, unchanged pixel limits and the following checks for every item.
+
+- Register stateless and live Clock in the engine, CMake and native tests. Preserve patterns. Validate milliseconds from 0 through 999 in the supplied wall time separately from animation time. Preserve existing whole-second inputs. Test smooth sweep across second boundaries, pause and edits.
+- Compare the actual labels and their placement with an independent calendar for all 1440 minutes in both formats. Include noon, midnight, year changes, leap dates, both daylight saving adjustments and resume. Use the page's embedded Selenium faces with the pinned SDK's portable text and font routines at generation time. Ship their notice.
+- Give each live instance bounded dial storage. Test construction counts across frames, scale and resize, interleaved instances, insufficient capacity, teardown and reinitialization. Guard output and state from singleton axes to maximum dimensions with arbitrary seeds and invalid settings.
+- Compare radius, combined motion, figure offsets and clipping with the page in both orientations and at the 1.25 breakpoint. Sample each second of an hour in landscape and portrait. Measure bright highlights at 90 percent luminance against the tenth-hour limit, and half-light against the separate third-hour limit in D01 T04 §2.
+- Check deterministic sub-step grain in the dark gradients and the 24-pixel band limit on active 4K ramps. A constant field outside both glows has no bands. Verify faults for translation, time, movement and dither. Measure warm playback with enlargement.
 
 **Build order:**
 
@@ -294,7 +303,7 @@ Clock is approved. It is flat drawing, so this painter is the only one and gives
 - [ ] Dither the dark field in `engine/clock.c`. Done when: no visible step: neighbouring bands are never wider than 24 pixels at 3840 x 2160. Cheaper substitute: no dither.
 - [ ] Commit: `engine: clock`
 
-**Test checkpoint:** `python3 tools/check_frames.py clock` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
+**Test checkpoint:** Run `python3 tools/check_frames.py clock` on the built program and require all four states to pass and a one-pixel translation to fail. Compare 1080p, 4K and portrait native frames with independent page references via `design/check_preview.py` using `--size`, `--out`, `--frames` and `--candidate`. Run the host comparisons in `tools/check_clock.py`, UBSan, freestanding checks and `python3 ../SDK/tools/app_build.py .`.
 
 ## 8. Reference frames and their comparison
 
