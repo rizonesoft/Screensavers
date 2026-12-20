@@ -1,3 +1,4 @@
+#include "glyphfall.h"
 #include "silk.h"
 #include "engine.h"
 #include <stddef.h>
@@ -100,10 +101,12 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
         case IM_SAVER_SILK:
             silk_render(cfg,rgba_pixels);
             return true;
+        case IM_SAVER_GLYPHFALL:
+            glyphfall_render(cfg,rgba_pixels);
+            return true;
         case IM_SAVER_AURORA:
         case IM_SAVER_DRIFT:
         case IM_SAVER_STARFIELD:
-        case IM_SAVER_GLYPHFALL:
         case IM_SAVER_CLOCK:
             return render_test_pattern(cfg, rgba_pixels);
         default:

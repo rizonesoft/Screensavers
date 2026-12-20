@@ -7,7 +7,7 @@
    target and must not retain the borrowed config or canvas. */
 typedef struct {
     size_t bytes, alignment;
-    bool (*init)(void *state, const im_saver_config *cfg);
+    bool (*init)(void *state, size_t capacity, const im_saver_config *cfg);
     void (*step)(void *state);
     void (*paint)(const void *state, const im_saver_config *cfg, canvas target);
     void (*end)(void *state);

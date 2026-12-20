@@ -196,7 +196,8 @@ typedef struct {
     field rows[IM_SAVER_MAX_HEIGHT];
 } silk_state;
 
-static bool init(void *state, const im_saver_config *cfg) {
+static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
+    (void)capacity;
     silk_state *s=state;
     s->work=s->rows;
     return cfg->saver==IM_SAVER_SILK;

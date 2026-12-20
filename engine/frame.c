@@ -18,7 +18,7 @@ bool saver_init(saver *s, saver_ops ops, void *state, size_t capacity,
         !canvas_disjoint(storage(s,sizeof *s),storage(state,capacity)) ||
         !refresh_hz || !im_engine_validate_config(&cfg)) return false;
     cfg.time_ms = 0;
-    if (!ops.init(state, &cfg)) {
+    if (!ops.init(state, capacity, &cfg)) {
         ops.end(state);
         return false;
     }

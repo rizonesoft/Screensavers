@@ -67,7 +67,8 @@ typedef struct {
     im_saver_config *seen;
 } probe;
 
-static bool begin(void *memory, const im_saver_config *cfg) {
+static bool begin(void *memory, size_t capacity, const im_saver_config *cfg) {
+    (void)capacity;
     probe *p = memory;
     *p = (probe){.seed=cfg->seed};
     return cfg->seed != 0;
