@@ -53,7 +53,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
 | 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
 | 17 | §17 | Native symlink and junction refusal in saver-frames | §8 | [ ] |
-| 18 | §18 | Align 22-state wording in frame checker tests | §8 | [ ] |
+| 18 | §18 | Align 22-state wording in frame checker tests | §8 | [x] |
 
 ## 1. Fixed-point maths, random numbers and noise
 > **Started:** 2026-12-20T00:11Z
@@ -548,9 +548,12 @@ Once Impossible SDK exposes `bool im_is_link(const char *path)` in Tier 0 `<impo
 1. Rename remaining "20 states" test labels/comments in `tests/test_check_frames.py` to match the 22-state contract in `design/SPEC.md` and `design/check_preview.py`. Done when: `python3 -m unittest tests.test_check_frames.CheckFramesTests.test_all_22_states_mapping` passes, `git grep -niE "20[ _-]states?" tests/test_check_frames.py` returns 1, `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
 
 - [x] Rename `test_all_20_states_mapping` and remaining "20 states" comments in `tests/test_check_frames.py` to 22 states matching `design/SPEC.md:145`. Done when: `python3 -m unittest tests.test_check_frames.CheckFramesTests.test_all_22_states_mapping` passes, `git grep -niE "20[ _-]states?" tests/test_check_frames.py` returns 1, `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`. Cheaper substitute: leaving stale 20-state labels in tests.
-- [ ] Commit: `tests: align 22-state wording in test_check_frames`
+- [x] Commit: `tests: align 22-state wording in test_check_frames`
 
 **Test checkpoint:** `python3 -m unittest tests.test_check_frames.CheckFramesTests.test_all_22_states_mapping` passes, `git grep -niE "20[ _-]states?" tests/test_check_frames.py` returns 1, `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
+
+> **Verified:** 2026-12-20 | §18 | 16c2777fd963c7398701afbeb009ec7ae522e29a
+> **Review:** `docs/reviews/d01-t01-s18.json`
 
 ## Verification
 

@@ -34,7 +34,7 @@ Sections: 11 | Checklist items: 70
 | [ ]    | D01 T01 §15 | Aurora on the CPU                                   | none        | 7     |
 | [ ]    | D01 T01 §16 | Drift on the CPU                                    | none        | 8     |
 | [ ]    | D01 T01 §17 | Native symlink and junction refusal in saver-frames | third-party | 4     |
-| [ ]    | D01 T01 §18 | Align 22-state wording in frame checker tests       | none        | 2     |
+| [x]    | D01 T01 §18 | Align 22-state wording in frame checker tests       | none        | 2     |
 
 ### Phase 2: Windows programs
 
@@ -109,6 +109,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 6/54 verified sections, 3 ready to run now.
+Progress: 7/54 verified sections, 2 ready to run now.
 
-Checklist: 52/336 items completed (includes Commit items).
+Checklist: 53/336 items completed (includes Commit items).
