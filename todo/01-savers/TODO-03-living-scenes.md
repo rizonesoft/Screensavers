@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it.
 
 ## Inputs
 
@@ -39,7 +39,7 @@ title: "TODO-03 -- Living scenes"
 | 4 | §4 | A school that answers | §3 | [ ] |
 | 5 | §5 | Light on moving fish | §3, T02 §13 | [ ] |
 | 6 | §6 | Water that feels the fish | §3, T02 §14, T01 §16 | [ ] |
-| 7 | §7 | Silk that hangs and catches air | T01 §2, T02 §4 | [ ] |
+| 7 | §7 | Living Silk on the GPU | §20, T02 §4 | [ ] |
 | 8 | §8 | A night of northern lights | T02 §11 | [ ] |
 | 9 | §9 | Places to fly through | T02 §7 | [ ] |
 | 10 | §10 | Rain that comes in showers | T01 §3, T02 §5 | [ ] |
@@ -49,6 +49,10 @@ title: "TODO-03 -- Living scenes"
 | 14 | §14 | More kinds of life in Drift | -- | [x] |
 | 15 | §15 | Schools that behave like real schools | §4, §14 | [ ] |
 | 16 | §16 | A slow glide through the fjord | T02 §11 | [ ] |
+| 17 | §17 | Living Silk proved in the design page | -- | [ ] |
+| 18 | §18 | Silk in its true shape on every screen | §17, T01 §2 | [ ] |
+| 19 | §19 | Gusts of air through Silk on the CPU | §18 | [ ] |
+| 20 | §20 | Shade and slope light on the living Silk | §17, §19 | [ ] |
 
 ## 1. A simulated school
 > **Started:** 2026-12-20T15:57Z
@@ -222,31 +226,36 @@ Specks are carried by what swims past them.
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
-## 7. Silk that hangs and catches air
+## 7. Living Silk on the GPU
 
-The approved folds, moved by something. At rest the picture is the approved one.
+The living Silk of `design/SPEC.md` "The living Silk", drawn by the GPU painter. Strength 0 is the approved picture. §17 proves the design in a browser and writes its reference frames, §18 to §20 draw it on the CPU, and this section ports the same shader to HLSL. Re-planned 2026-12-20 from the operator's review of the living Silk video ("Yes, bring it in"): the gusts, the shade and the light that this section once described in four items are now specified in the contract and owned by §17 to §20, and only the GPU painter is left here.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
 **Surface:** yes
-**Fidelity:** `design/SPEC.md` "Silk" and "Pixel acceptance", `design/frames/`.
+**Fidelity:** `design/SPEC.md` "Silk", "The living Silk" and "Pixel acceptance", `design/frames/` and the living frames of §17.
 **Job:** rest the eyes, and go away at a touch.
 **Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
 **Chrome:** none while running.
-**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320; no shader compiler on the machine.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the pinned `vkd3d-compiler 2.2` unrolls constant loops unless told not to.
 
 **Build order:**
 
-1. Write `engine/cloth.c`. Done when: a breath of air runs through a ribbon.
-2. Set it to zero. Done when: the approved frames pass.
+1. Port the page's `gust`, `ribbon`, `wide`, `top` and the living `main` to `src/gpu/silk.hlsl`. Done when: `python3 tools/build_shaders.py --shader silk` compiles it.
+2. Hold both pictures. Done when: strength 0 passes the approved frames and strength 1 the living ones.
 
-- [ ] Send slow gusts along the ribbons in `engine/cloth.c`. Done when: a gust enters at one side, runs through and fades. Cheaper substitute: a faster sine.
-- [ ] Let the front ribbon shade those behind it in both Silk painters. Done when: where they cross the far one is darker by 5 to 20 percent. Cheaper substitute: nothing.
-- [ ] Keep the ribbons' size and colours within the design in `engine/cloth.c`. Done when: the mean of each of 16 x 9 tiles over ten minutes is within 12 steps of the approved design's. Cheaper substitute: a new look.
-- [ ] Keep strength zero as the approved picture in `tools/check_frames.py`. Done when: the three silk states pass with it. Cheaper substitute: new frames.
-- [ ] Commit: `silk: gusts and shade`
+- [ ] Add `live` to `SilkParams` in `src/gpu/silk.hlsl` in place of `_pad`. Done when: the constant buffer is still 16 bytes and the painter sets it from the same strength the CPU painter uses. Cheaper substitute: a second shader.
+- [ ] Port `gust` from the `silk` program of `design/screensavers.html` to `src/gpu/silk.hlsl`, with `[loop]` on its two-slot loop and `h1` from `src/gpu/common.hlsl`. Done when: `python3 tools/build_shaders.py --shader silk` compiles in under 10 seconds. Cheaper substitute: a sine in place of the slots.
+- [ ] Port `ribbon`, `wide` and `top` to `src/gpu/silk.hlsl`. Done when: each returns what the page's returns, with `glsl_mod` wherever the page uses `mod`. Cheaper substitute: the approved centre alone.
+- [ ] Port the box (`U`, `K`, `bx`, `by`) and the row `y = ce + (by - ce + lift) / widening` to `main` of `src/gpu/silk.hlsl`, leaving the approved equations as they are. Done when: a 16:9 target at strength 0 gives the bytes it gave before. Cheaper substitute: screen fractions.
+- [ ] Port the shade, the light on the slopes, the sheen and the glow's drift to `main` of `src/gpu/silk.hlsl`, with `[loop]` on the loop over nearer ribbons. Done when: the compiled shader has real loops and no texture read. Cheaper substitute: the gusts alone.
+- [ ] Prove strength 0 in `tools/check_frames.py`. Done when: `python3 tools/check_frames.py silk` passes the three approved states on the GPU painter at 960 x 540, 1920 x 1080 and 3840 x 2160. Cheaper substitute: one size.
+- [ ] Prove strength 1 in `tools/check_frames.py`. Done when: the living states of §17 pass inside `LIMITS["silk"]` on the GPU painter at the same three sizes and at 540 x 960 and 1720 x 720. Cheaper substitute: a look.
+- [ ] Measure the living states on a graphics card and on the software renderer and record them in `design/SPEC.md` "Pixel acceptance". Done when: the table has a living Silk row and `LIMITS` is unchanged, or changed only by that measurement. Cheaper substitute: the approved row.
+- [ ] Record the port in `docs/shaders.md`. Done when: the Silk row names `live` and every compiler refusal met is listed with its file and line. Cheaper substitute: nothing.
+- [ ] Commit: `silk: living on the GPU`
 
-**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py silk` passes the approved and the living states on the GPU painter, and the living states fail when `live` is forced to 0 in `src/gpu/silk.hlsl`.
 
 ## 8. A night of northern lights
 
@@ -535,8 +544,152 @@ Mountains are seen to be solid when the eye moves. Today the viewer stands still
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
+## 17. Living Silk proved in the design page
+
+The living Silk is in `design/screensavers.html` since 2026-12-20, behind `silkLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living Silk" is its contract. It was drawn and measured with the page's shader source on Mesa llvmpipe, never in a browser, and its pictures in `docs/design-log/silk-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. It changes no look: a difference from the mockups is a finding, not a new design.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Silk", "The living Silk" and "Pixel acceptance", `design/frames/`, `docs/design-log/silk-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00 in current Chromium and Firefox, checked through headless Chromium's software renderer on Linux, WSL and Windows; concurrent or interrupted writes of reference frames; a page whose script fails must fail the check, never draw the approved picture in silence; `STATES` and its 22 frames are read by `tools/check_frames.py` and `tests/test_check_frames.py` and must not change here.
+
+**Build order:**
+
+1. Draw the page at both strengths in `design/check_preview.py`. Done when: strength 0 passes the approved frames and strength 1 draws without a WebGL error.
+2. Write the living frames and their tests. Done when: `tests/test_silk_living.py` fails with the living code switched off.
+
+- [ ] Draw the approved states with the page as it is in `design/check_preview.py`. Done when: `python3 design/check_preview.py --savers silk` exits 0 with `LIMITS` unchanged and `gl.getError()` is 0. Cheaper substitute: the Mesa numbers of `docs/design-log.md`.
+- [ ] Add `LIVING`, a mapping apart from `STATES`, to `design/check_preview.py`: `silk-living-12`, `silk-living-38`, `silk-living-70` and `silk-living-140`, each `("silk", t, "silkLive=1")`, kept in `design/frames/living/` and chosen by `--living`. Done when: `STATES` still has 22 entries and `--living` reads and writes only the living set. Cheaper substitute: four more entries in `STATES`.
+- [ ] Write the living frames with `python3 design/check_preview.py --living --write --savers silk`. Done when: four 960 x 540 PNGs are in `design/frames/living/`, written whole or not at all, and `python3 design/check_preview.py --living` passes with every planted difference caught. Cheaper substitute: copying the mockups.
+- [ ] Compare each living frame with its mockup in `tests/test_silk_living.py`, using `compare("silk", ...)`. Done when: `silk-living-12`, `-38`, `-70` and `-140` are inside `LIMITS["silk"]` of `docs/design-log/silk-living/`, or the difference is recorded in `docs/design-log.md` with both pictures. Cheaper substitute: a raised limit.
+- [ ] Compare the other screens with their mockups in `tests/test_silk_living.py`. Done when: the page at strength 1 and 38 seconds, drawn at 540 x 960, 720 x 720 and 1720 x 720, is inside `LIMITS["silk"]` of `silk-living-38-tall.png`, `-square.png` and `-wide.png`. Cheaper substitute: 16:9 alone.
+- [ ] Prove in `tests/test_silk_living.py` that strength 1 is not the approved picture. Done when: at 12, 38 and 70 seconds the worst-channel difference from strength 0 has a mean over 4 steps (Mesa measured 10.2, 8.1 and 8.0), and the test fails when `live` is forced to 0. Cheaper substitute: a test that cannot fail.
+- [ ] Prove the gusts' times in `tests/test_silk_living.py`. Done when: the half of the picture a gust is in differs more from strength 0 than the other half at 12 seconds (right, Mesa 13.2 against 7.2) and no slot before 0 is read at 0 seconds. Cheaper substitute: one moment.
+- [ ] Prove the bounds in `tests/test_silk_living.py` over ten minutes of frames two seconds apart. Done when: the ten-minute mean of each of 16 x 9 tiles is within 12 steps of strength 0 (Mesa 5.05) and the blue channel is at 255 in under 1 percent of pixels on average (Mesa 0.45). Cheaper substitute: one frame.
+- [ ] Prove the flash rule in `tests/test_silk_living.py` over 40 seconds at 60 frames a second from 5 seconds. Done when: no quarter of the screen changes its mean by more than 1 step between two frames (Mesa 0.113). Cheaper substitute: the whole-frame mean.
+- [ ] Prove the L key and `#living` in `tests/test_silk_living.py`. Done when: each sets `silkLive` to 1, L pressed again sets it to 0, and the page then equals the approved frame again. Cheaper substitute: reading the script.
+- [ ] Draw the living Silk in Firefox in `tests/test_silk_living.py`. Done when: all four states draw with zero WebGL errors. Cheaper substitute: Chromium alone.
+- [ ] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry of 2026-12-20 names the browser, its renderer and each number above. Cheaper substitute: a sentence.
+- [ ] Commit: `design: living Silk proved in the page`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with 4, and `python3 -m unittest tests.test_silk_living` passes and fails when `live` is forced to 0 in `design/screensavers.html`.
+
+## 18. Silk in its true shape on every screen
+
+The page before 2026-12-20 laid Silk out in fractions of the screen, so a tall screen squeezed the folds and an ultrawide one stretched them flat (`docs/design-log/silk-living/silk-38-tall-before.png`, `silk-38-wide-before.png`). The contract now lays the cloth out in a 16:9 box (`design/SPEC.md` "The living Silk", "The box"), at every strength, and `engine/silk.c` still uses screen fractions. A 16:9 screen is unchanged, so the three approved frames and D01 T01 §2 hold.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "The living Silk" ("The box") and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape, where `K` runs from 1/8640 to 4320 and `bx` to 2160 box widths either way; seeds and settings are any bytes; one thread per saver.
+
+**Build order:**
+
+1. Work out the box in `geometry` of `engine/silk.c`. Done when: a 16:9 size gives the bytes it gave before.
+2. Prove the other shapes against the page. Done when: `tools/check_silk.py` passes them.
+
+- [ ] Compute `U`, `K`, `bx` and `by` in whole numbers in `engine/silk.c`, as `design/SPEC.md` "The box" gives them. Done when: 960 x 540, 1920 x 1080, 3840 x 2160 and 7680 x 4320 give `K` exactly 1 and the same bytes as before the change. Cheaper substitute: a floating-point ratio.
+- [ ] Read `bx` for the column and `U` for the height in `geometry` of `engine/silk.c`. Done when: centre, width, curl and shine are those of the box at 540 x 960 and 1720 x 720. Cheaper substitute: scaling the finished picture.
+- [ ] Read `by` for the row in `render` of `engine/silk.c`. Done when: the ribbons sit in the middle band of a tall screen with field above and below. Cheaper substitute: stretching the rows.
+- [ ] Keep the field's gradient and glow in screen fractions in `gradient` and `render` of `engine/silk.c`. Done when: the top and bottom rows of a 540 x 960 frame have the colours of the same rows of the page. Cheaper substitute: the box's fractions.
+- [ ] Give the probe the box in `shader` of `tools/check_silk.py` (`x` is `bx`, `H` is `U`, `y` is `by`). Done when: `columns` passes at 540 x 960, 720 x 720, 1720 x 720, 2560 x 1080 and 5120 x 1440 beside the sizes it has, with every error under 1/4096. Cheaper substitute: 16:9 sizes only.
+- [ ] Compare frames at the new shapes in `frames` of `tools/check_silk.py`, the page drawn with `silkLive=0`. Done when: 540 x 960, 720 x 720 and 1720 x 720 at 3, 38 and 140 seconds are inside `LIMITS["silk"]`, and a frame from the code before the change fails. Cheaper substitute: a look.
+- [ ] Draw the extreme shapes in `tests/silk_tests.c`. Done when: 1 x 1, 7 x 3, 1 x 4320 and 7680 x 1 paint whole frames with no overflow under the build's sanitizer and the guard bytes intact. Cheaper substitute: common sizes.
+- [ ] Commit: `silk: its true shape on every screen`
+
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0, `python3 tools/check_silk.py "$scratch/probe.so"` passes with the new shapes, and its 540 x 960 case fails when `geometry` reads screen fractions again.
+
+## 19. Gusts of air through Silk on the CPU
+
+The gusts of `design/SPEC.md` "The living Silk" ("Gusts", "The front", "What a gust does", "The field") in the CPU painter. As D01 T03 §11 did for Clock, the seekable picture stays the approved one: `im_engine_render`, `silk_render` and `silk_ops` draw strength 0, and a new `silk_live_ops` draws strength 1 with the same painter, chosen by the player. A gust is a formula of the saver's time, never a stepped state, so `step` stays idle. The shade and the light on the slopes are §20; until then the living painter is proved through the probe, column by column.
+
+The gusts of the design's seed, for the tests (from `h1(k, j)`, `j` 0 to 4 and 6 to 9):
+
+| Slot | Gust | Strength | Delay, s | Dir | Speed | Shares of ribbons 0 to 3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | yes | 0.7523 | 6.6534 | -1 | 0.1292 | 0.8904, 0.7054, 0.8374, 0.8882 |
+| 1 | yes | 0.6371 | 3.9098 | -1 | 0.1682 | 0.7319, 0.7233, 0.5643, 0.9981 |
+| 2 | yes | 0.7199 | 3.8397 | +1 | 0.1135 | 0.8993, 0.8906, 0.9460, 0.5898 |
+| 3 | yes | 0.7129 | 1.9405 | -1 | 0.1398 | 0.6752, 0.6260, 0.7247, 0.7733 |
+| 4 | yes | 0.6616 | 2.0860 | -1 | 0.1123 | 0.8143, 0.6676, 0.7907, 0.6026 |
+| 5 | yes | 0.7851 | 5.3295 | -1 | 0.1530 | 0.7656, 0.7949, 0.7595, 0.5927 |
+| 6 | yes | 0.5939 | 6.6963 | +1 | 0.1182 | 0.6000, 0.8431, 0.7829, 0.7689 |
+| 13 | yes | 0.9177 | 4.0884 | +1 | 0.1294 | 0.5776, 0.5688, 0.9752, 0.6560 |
+| 14 | no | (0.9394) | (5.0484) | (-1) | (0.1439) | none: `h1(14,0)` is 0.866991 |
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "The living Silk" and "Pixel acceptance", `design/frames/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; saver time up to ten hours and more without overflow in the slot or the age; one thread per saver.
+
+**Build order:**
+
+1. Add `silk_live_ops` to `engine/silk.c` and choose it in `src/saver.c`. Done when: the player draws strength 1 and `im_engine_render` strength 0.
+2. Work the gust out per column in `engine/silk.c`. Done when: the probe agrees with the page's `gust` and `ribbon`.
+
+- [ ] Declare `silk_live_ops` in `engine/silk.h` and define it in `engine/silk.c`, sharing `init`, `idle` and the painter with `silk_ops`. Done when: `silk_ops` and `silk_render` give the bytes they gave before. Cheaper substitute: a flag in `im_saver_config`.
+- [ ] Choose `&silk_live_ops` for Silk in `painters` of `src/saver.c`. Done when: `tests/host_tests.c` shows the player's Silk differing from `im_engine_render` at 12 seconds and equal to nothing stale after a resize. Cheaper substitute: the test painter alone.
+- [ ] Find the slot and its gust in `engine/silk.c` with `h1` of `engine/random.h`, reading slots `k` and `k - 1` and none below 0, with `k + seed - IM_SAVER_DEFAULT_SEED` in place of `k` in the hash. Done when: `tests/silk_tests.c` gets the nine rows of the table above to four places for the design's seed, and other gusts for seed 1. Cheaper substitute: a table of the first slots.
+- [ ] Work out `d`, `en`, the ripple and the sag for a column and a ribbon in `engine/silk.c`, with `shader_sin` and a whole-number `smoothstep`. Done when: the probe's values agree with the page's `gust` within 1/4096 at 200 columns, 3 sizes, 4 ribbons and 12, 17, 38, 50, 70 and 140 seconds. Cheaper substitute: a lookup by pixel.
+- [ ] Hold the sum of `en` to 1 and read `min(hw, 1.5)` for the front's start in `engine/silk.c`. Done when: 5120 x 1440 and 7680 x 1 agree with the page as the item above does. Cheaper substitute: 16:9 alone.
+- [ ] Lift and widen the ribbon by asking the approved equations about the row `y = ce + (by - ce + lift) / widening` in `engine/silk.c`. Done when: the probe's living upper edge and width agree with the page's `top` and `wide` within 1/4096, and strength 0 is untouched. Cheaper substitute: moving the finished rows.
+- [ ] Multiply the ribbon's light by `1 + 0.10 * en + 0.20 * ripple` in `engine/silk.c`. Done when: the probe's light factor agrees with the page's within 1/1024. Cheaper substitute: a fixed gain.
+- [ ] Move the glow's centre by `(0.05 * sin(0.021 * t), 0.03 * sin(0.017 * t + 1.3))` in `engine/silk.c` at strength 1. Done when: the field of a living frame at 140 seconds is inside `LIMITS["silk"]` of the page's above the ribbons. Cheaper substitute: the fixed centre.
+- [ ] Expose the living values in `tests/silk_probe.c` (`gust_sample` for `en`, ripple and sag; `living_sample` for upper edge, width and light) and read the page's through a second probe in `tools/check_silk.py` built from the page's `gust`, `ribbon`, `wide` and `top`. Done when: `python3 tools/check_silk.py "$scratch/probe.so"` prints the largest errors and passes. Cheaper substitute: comparing pictures only.
+- [ ] Prove in `tests/silk_tests.c` that time alone decides. Done when: a player taken to 70 seconds in one frame and one taken there in 4,200 frames paint the same bytes, and ten hours of saver time overflow nothing. Cheaper substitute: a stepped gust.
+- [ ] Measure the cost with `tools/measure_silk.c`. Done when: a living 1920 x 1080 frame costs at most one and a half times an approved one on the same machine, both numbers recorded in the section. Cheaper substitute: any cost.
+- [ ] Commit: `silk: gusts of air on the CPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0, `python3 tools/check_silk.py "$scratch/probe.so"` passes its gust and living-edge comparisons, and both fail when the lift is set to zero in `engine/silk.c`.
+
+## 20. Shade and slope light on the living Silk
+
+The last of the living Silk on the CPU: `design/SPEC.md` "The living Silk" ("Shade", "Light on the slopes"). With it the CPU painter draws the whole living picture, so this section also holds it to the living reference frames of §17, makes the living Silk what the page shows, and keeps every check of the approved picture alive by setting strength 0 where it draws one.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "The living Silk" and "Pixel acceptance", `design/frames/` and `design/frames/living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; one thread per saver; `saver-frames` is run by hand and by scripts with any arguments; a check of the approved picture must not start drawing the living one unnoticed.
+
+**Build order:**
+
+1. Add the shade and the light on the slopes in `engine/silk.c`. Done when: the probe agrees with the page.
+2. Hold the living painter to the living frames, then make the page show it. Done when: every check passes with `silkLive` 1 in the page.
+
+- [ ] Darken ribbon `m` under each nearer ribbon `n` in `engine/silk.c` by `1 - 0.17 * smoothstep(0, 0.10, vs) * (1 - smoothstep(1.7, 2.3, vs))`, `vs = (by - 0.014 - top_n) / width_n`. Done when: the probe's shade agrees with the page's within 1/1024 at 100 rows of 200 columns. Cheaper substitute: one darkening for the whole ribbon.
+- [ ] Work out the slope of the living upper edge between `bx + 0.004` and `bx - 0.004` in `engine/silk.c`. Done when: the probe's slope agrees with the page's within 1/1024, at 960 x 540 and at 3840 x 2160. Cheaper substitute: the neighbouring pixels, which change with the size.
+- [ ] Multiply the ribbon's light by `1 - 0.22 * clamp(1.6 * slope, -1, 1)` in `engine/silk.c`. Done when: a column where the edge climbs to the right is lighter than the same column at strength 0. Cheaper substitute: a sine of the column.
+- [ ] Draw living states with `saver-frames` through a `--living` option in `tools/saver_frames.c`, which paints with `silk_live_ops` at the given time. Done when: `saver-frames --saver silk --living --time 12` writes the living picture and refuses `--living` for a saver that has none. Cheaper substitute: a new field in `im_saver_config`.
+- [ ] Hold the living CPU painter to `design/frames/living/` in `tools/check_frames.py` with `--living`. Done when: `python3 tools/check_frames.py --living silk` passes the four living states at 960 x 540 inside `LIMITS["silk"]`, and fails on the approved painter. Cheaper substitute: the tile measure.
+- [ ] Hold it at 1920 x 1080, 3840 x 2160, 540 x 960 and 1720 x 720 in `tools/check_silk.py`, the page drawn with `silkLive=1`. Done when: each is inside `LIMITS["silk"]` at 12, 38, 70 and 140 seconds. Cheaper substitute: one size.
+- [ ] Make `silkLive` 1 in `design/screensavers.html` unless the page is opened with `#approved`. Done when: the page shows the living Silk when opened and L still changes it. Cheaper substitute: leaving it at 0.
+- [ ] Set `silkLive=0` for the three approved Silk states in `STATES` of `design/check_preview.py`, in `motion` of `tools/check_silk.py`, and wherever `tools/check_frames.py` and `tests/` draw the page's Silk. Done when: `python3 design/check_preview.py` and `python3 -m unittest discover tests` pass with the living page, and `state_to_native_args` gives the approved painter for those states. Cheaper substitute: new approved frames.
+- [ ] Prove the flash rule on the living painter in `tests/silk_tests.c` with its `strobes` check over ten minutes of saver time. Done when: it finds none, and finds a planted one. Cheaper substitute: a minute.
+- [ ] Prove the bounds in `tools/check_silk.py`. Done when: over ten minutes the mean of each of 16 x 9 tiles of the living painter is within 12 steps of the approved painter's. Cheaper substitute: one frame.
+- [ ] Correct `design/SPEC.md` "The living Silk" and `README.md` to say the painters draw it. Done when: neither says the page's strength is 0 or that the living Silk is still to be built on the CPU. Cheaper substitute: leaving the note.
+- [ ] Commit: `silk: shade and light on the folds`
+
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0, `python3 tools/check_frames.py silk` and `python3 tools/check_frames.py --living silk` pass, and the living check fails when the shade is set to zero in `engine/silk.c`.
+
 ## Verification
 
 - `python3 tools/soak.py --engine drift` runs ten hours with no overlap.
 - Every state of `design/frames/` still passes.
+- Every living state of `design/frames/living/` passes on both Silk painters.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.
