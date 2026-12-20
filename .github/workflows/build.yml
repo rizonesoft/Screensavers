@@ -66,6 +66,10 @@ jobs:
             sudo update-alternatives --install /usr/bin/cc cc /usr/bin/gcc-14 100
             sudo update-alternatives --set cc /usr/bin/gcc-14
           fi
+      - name: The Python packages the frame and preview tests use
+        run: python -m pip install --disable-pip-version-check "numpy==2.3.5" "pillow==13.0.0"
+      - name: The pinned shader compiler
+        run: python SDK/tools/shaders.py ensure-compiler
       - name: Build and test
         run: python SDK/tools/app_build.py Screensavers
 
