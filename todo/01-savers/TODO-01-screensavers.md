@@ -42,7 +42,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 4 | §4 | Windows screensaver contract | §2, §3, §7 | [ ] |
 | 5 | §5 | Settings windows | §4, §11, §14, §15, §16 | [ ] |
 | 6 | §6 | Frame loop, paint and pace | §1 | [x] |
-| 7 | §7 | Clock on the CPU | §6, §8 | [ ] |
+| 7 | §7 | Clock on the CPU | §6, §8 | [x] |
 | 8 | §8 | Reference frames and their comparison | -- | [x] |
 | 9 | §9 | Six screensaver programs from one source | §4, §5 | [ ] |
 | 10 | §10 | Every monitor at its own size | §4 | [ ] |
@@ -301,9 +301,12 @@ Clock is approved. It is flat drawing, so this painter is the only one and gives
 - [x] Move dial and figures together in `engine/clock.c`, wide and tall. Done when: over an hour no pixel is bright for more than a tenth of it. Cheaper substitute: a bounce.
 - [x] Read the time anew for every frame from the value given to `paint`. Done when: a change of clock, sleep, the turn of the year and both summer-time changes show the right time in the next frame. Cheaper substitute: counting seconds.
 - [x] Dither the dark field in `engine/clock.c`. Done when: no visible step: neighbouring bands are never wider than 24 pixels at 3840 x 2160. Cheaper substitute: no dither.
-- [ ] Commit: `engine: clock`
+- [x] Commit: `engine: clock`
 
 **Test checkpoint:** Run `python3 tools/check_frames.py clock` on the built program and require all four states to pass and a one-pixel translation to fail. Compare 1080p, 4K and portrait native frames with independent page references via `design/check_preview.py` using `--size`, `--out`, `--frames` and `--candidate`. Run the host comparisons in `tools/check_clock.py`, UBSan, freestanding checks and `python3 ../SDK/tools/app_build.py .`.
+
+> **Verified:** 2026-12-20 | §7 | 7593690c48c6139f9cf9312d24876359fe5cf626
+> **Review:** `docs/reviews/d01-t01-s7.json`
 
 ## 8. Reference frames and their comparison
 
