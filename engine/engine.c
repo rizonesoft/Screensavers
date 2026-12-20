@@ -97,6 +97,10 @@ static bool render_test_pattern(const im_saver_config *cfg, uint8_t *rgba_pixels
     return true;
 }
 
+size_t im_engine_workspace_bytes(const im_saver_config *cfg) {
+    return cfg && cfg->saver == IM_SAVER_AURORA && !cfg->use_test_pattern ? aurora_bytes() : 0;
+}
+
 bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
     if (!im_engine_validate_config(cfg) || rgba_pixels == NULL) return false;
     if (cfg->use_test_pattern) return render_test_pattern(cfg, rgba_pixels);
@@ -115,8 +119,7 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
             starfield_render(cfg, rgba_pixels);
             return true;
         case IM_SAVER_AURORA:
-            aurora_render(cfg, rgba_pixels);
-            return true;
+            return aurora_render(cfg, rgba_pixels);
         case IM_SAVER_DRIFT:
             return render_test_pattern(cfg, rgba_pixels);
         default:

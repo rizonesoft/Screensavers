@@ -1,3 +1,4 @@
+#include <math.h>
 /* Expose the actual Aurora kernels to the host checks only. */
 #include "aurora.c"
 
@@ -14,11 +15,14 @@ static im_saver_config config(unsigned w, unsigned h, uint64_t ms, unsigned seed
 
 int capture(uint8_t *pixels, int w, int h, uint64_t ms, unsigned seed, int mode) {
     im_saver_config cfg = config(w, h, ms, seed);
+    static night work;
+    cfg.workspace = &work;
+    cfg.workspace_bytes = sizeof work;
     if (!mode) return im_engine_render(&cfg, pixels);
-    static instance stars[2600];
-    if (!init(stars, sizeof stars, &cfg)) return 0;
+    static playback player;
+    if (!init(&player, sizeof player, &cfg)) return 0;
     canvas out = {pixels, 4u * w * h, w, h};
-    paint(stars, &cfg, out, w, h);
+    paint(&player, &cfg, out, w, h);
     return 1;
 }
 
@@ -53,24 +57,77 @@ void compose(uint8_t *pixels, int ms, int omit) {
     landscape(&n, 960, 540, pixels, ms);
     if (omit != 4) stars(&s, &cfg, NULL, pixels);
 }
-void profile(int *out, int ms, int k, int az) {
-    im_saver_config cfg = config(960, 540, ms, 12345);
-    sky s;
-    aurora_at(&cfg, &s);
-    int z[26 * 64 + 2];
-    for (int i = 0; i <= 26 * 64; i++) {
-        real h;
-        curtain_z(&s, k, (i - 13 * 64) * (ONE / 64), &h);
-        z[i] = narrow(h);
+int profile(int *out, int *hits, int ms, int k, int az) {
+    static night n;
+    static int built = -1;
+    if (ms != built) {
+        im_saver_config cfg = config(960, 540, ms, 12345);
+        sky s;
+        aurora_at(&cfg, &s);
+        build_sheets(&n, &s);
+        built = ms;
     }
-    z[26 * 64 + 1] = z[26 * 64];
+    crossing list[56];
+    int count = intersections(list, n.sheet_z[k], k, az, seconds(ms));
     xyz col[H] = {0};
-    crossings(col, z, k, az, seconds(ms));
+    accumulate(col, list, count);
     for (int j = 0; j < H; j++) {
         *out++ = col[j].x;
         *out++ = col[j].y;
         *out++ = col[j].z;
     }
+    for (int i = 0; i < count; i++) {
+        *hits++ = list[i].hit;
+        *hits++ = list[i].width;
+        *hits++ = list[i].light.base;
+        *hits++ = list[i].light.height;
+        *hits++ = list[i].light.light;
+        *hits++ = list[i].light.foot;
+    }
+    return count;
+}
+int reflection(int *out, int ms, int a, int b, int jitter) {
+    static night n;
+    im_saver_config cfg = config(960, 540, ms, 12345);
+    sky s;
+    aurora_at(&cfg, &s);
+    n.cs = narrow(cosine_r(s.pitch));
+    n.sn = narrow(sine_r(s.pitch));
+    n.lens = narrow(s.lens_x);
+    ocean(&n, ms);
+    source_pixel sources[7];
+    slope gradient;
+    int phase = (int)((cfg.time_ms % 360000) * Q / 20000);
+    int count = reflected_sources(&n, a, b, jitter, phase, sources, &gradient);
+    *out++ = gradient.x;
+    *out++ = gradient.y;
+    for (int i = 0; i < count; i++) {
+        *out++ = sources[i].x;
+        *out++ = sources[i].y + SHORE - MIRROR;
+    }
+    /* Encode a single source at a time to measure each ray's actual
+       contribution independently of the coordinate report. */
+    for (int i = 0; i < count; i++) {
+        radiance *p = &n.mirror[sources[i].y][sources[i].x];
+        *p = (radiance){8192, 0, 0};
+        *out++ = water(&n, a, b, Q / 2, jitter, phase).x;
+        *p = (radiance){0};
+    }
+    return count;
+}
+
+/* Place a single bright star exactly across a known ridge. */
+void ridge(uint8_t *pixels, int x, int y) {
+    static instance seeds[2600];
+    im_saver_config cfg = config(960, 540, 0, 12345);
+    sky s;
+    aurora_at(&cfg, &s);
+    double v = (270 - y - .5) * .56 / 270;
+    double dx = (x + .5 - 480) * .56 / 270, dy = sin(.235) + v * cos(.235), dz = cos(.235) - v * sin(.235);
+    seeds[0].v[0] = (real)((1 + dy / sqrt(dx * dx + dy * dy + dz * dz)) * ONE / 2);
+    seeds[0].v[1] = (real)((atan2(dz, dx))*ONE / 6.283185307179586);
+    seeds[0].v[2] = ONE;
+    stars(&s, &cfg, seeds, pixels);
 }
 void components(int *out) {
     for (int i = 0; i < 3; i++) {

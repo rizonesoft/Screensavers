@@ -29,6 +29,10 @@ typedef struct {
     slope waves[SIDE][SIDE];
     xyz patches[BANDS], west, east;
     int span, cs, sn, lens;
+    int sheet_z[3][26 * 64 + 2];
+    xyz column[H], raw[WIDTH], halo[WIDTH + 4];
+    uint64_t lines[2][WIDTH];
+    sea spectrum;
 } night;
 static int divq(int a, int b) { return (int)((int64_t)a * Q / b); }
 static int mag(int x) { return x < 0 ? -x : x; }
@@ -86,7 +90,12 @@ static int sheet(const int *z, int x) {
     int u = x + 13 * Q;
     return mix(z[u >> 10], z[(u >> 10) + 1], (u & 1023) << 6);
 }
-static void crossings(xyz *col, const int *z, int k, int az, extended t) {
+typedef struct {
+    int hit, width;
+    ray light;
+} crossing;
+static int intersections(crossing *out, const int *z, int k, int az, extended t) {
+    int count = 0;
     int length = fx_sqrt(Q + sq(az));
     int start_z = divq(K(800), length), prev = start_z, end = divq(13 * Q, length);
     int ga = prev - sheet(z, times(prev, az));
@@ -107,22 +116,29 @@ static void crossings(xyz *col, const int *z, int k, int az, extended t) {
             }
             int hit = mix(a, b, divq(l, l - r));
             int slope_z = divq(mag(r - l), times(b - a, length));
-            ray s = bands(times(hit, az), k, times(length, hit), slope_z, t);
-            if (s.light) {
-                int start = high(0, (s.base - K(12)) * H / hit);
-
-                for (int j = start; j < H; j++) {
-                    int y = hit * (2 * j + 1) / (2 * H) - s.base;
-                    col[j] = sum(col[j], emission(s, y));
-                }
-            }
+            out[count++] = (crossing){hit, b - a, bands(times(hit, az), k, times(length, hit), slope_z, t)};
         }
         prev = next;
         ga = gb;
     }
+    return count;
 }
-static void curtains(night *n, const sky *s, extended t) {
-    int z[3][26 * 64 + 2];
+static void accumulate(xyz *col, const crossing *hits, int count) {
+    for (int i = 0; i < count; i++) {
+        int hit = hits[i].hit;
+        ray s = hits[i].light;
+        if (s.light) {
+            int start = high(0, (s.base - K(12)) * H / hit);
+
+            for (int j = start; j < H; j++) {
+                int y = hit * (2 * j + 1) / (2 * H) - s.base;
+                col[j] = sum(col[j], emission(s, y));
+            }
+        }
+    }
+}
+static void build_sheets(night *n, const sky *s) {
+    int(*z)[26 * 64 + 2] = n->sheet_z;
     for (int k = 0; k < 3; k++) {
         for (int i = 0; i <= 26 * 64; i += 2) {
             real h;
@@ -136,14 +152,18 @@ static void curtains(night *n, const sky *s, extended t) {
         }
         z[k][26 * 64 + 1] = z[k][26 * 64];
     }
+}
+static void curtains(night *n, const sky *s, extended t) {
+    build_sheets(n, s);
+    crossing hits[56];
     for (int i = 0; i < W; i++) {
-        xyz col[H];
+        xyz *col = n->column;
         for (int j = 0; j < H; j++)
             col[j] = (xyz){0};
         for (int b = 0; b < 4; b++) {
             int az = (8 * i + 2 * b + 1 - 4 * W) * n->span / (4 * W);
             for (int k = 0; k < 3; k++)
-                crossings(col, z[k], k, az, t);
+                accumulate(col, hits, intersections(hits, n->sheet_z[k], k, az, t));
         }
         int az = (2 * i + 1 - W) * n->span / W, len = fx_sqrt(Q + sq(az));
         for (int j = 0; j < H; j++) {
@@ -160,8 +180,8 @@ static xyz glow_at(const night *n, int a, int b) {
     int y = high(0, low((H - 1) * Q - 1, b * H - Q / 2));
     const radiance *p = &n->field[x >> 16][y >> 16];
     const radiance *q = &n->field[(x >> 16) + 1][y >> 16];
-    return blend(blend(unpack(p[0]), unpack(p[1]), y & 65535),
-                 blend(unpack(q[0]), unpack(q[1]), y & 65535), x & 65535);
+    return blend(blend(unpack(p[0]), unpack(p[1]), y & 65535), blend(unpack(q[0]), unpack(q[1]), y & 65535),
+                 x & 65535);
 }
 static xyz patch(const night *n, int u, int v) {
     xyz total = {0};
@@ -206,13 +226,12 @@ static xyz scene(const night *n, int a, int b, int u) {
 /* The periodic sea is shared by all seven reflection rays.
    Each spectral component fits inside the 64-square Nyquist limit. */
 static void ocean(night *n, uint64_t ms) {
-    sea s;
-    sea_at(ms, true, &s);
+    sea_at(ms, true, &n->spectrum);
     for (int i = 0; i < SIDE; i++)
         for (int j = 0; j < SIDE; j++)
             n->waves[i][j] = (slope){0};
     for (int k = 0; k < 46; k++) {
-        wave w = s.waves[k];
+        wave w = n->spectrum.waves[k];
         int p = (int)(w.phase * 2048 / TAU);
         int m = narrow(mul(TAU / 18, w.amplitude));
         int dx = m * w.kx, dy = m * w.kz;
@@ -237,7 +256,11 @@ static int ign(int x, int y) {
     unsigned phase = (unsigned)(2 * x + 1) * 1125928u + (unsigned)(2 * y + 1) * 97931u;
     return (int)(((uint64_t)(phase & 33554431u) * 3472289u) >> 25) & 65535;
 }
-static xyz water(const night *n, int a, int b, int u, int jitter, int phase) {
+typedef struct {
+    int x, y;
+} source_pixel;
+static int reflected_sources(const night *n, int a, int b, int jitter, int phase, source_pixel *sources,
+                             slope *gradient) {
     int inv = inv_length(a, b);
     int dy = times(b, inv), d = low(14 * Q, divq(K(20), high(1, -dy)));
     int z = times(inv, d), x = times(z, a);
@@ -246,7 +269,8 @@ static xyz water(const night *n, int a, int b, int u, int jitter, int phase) {
     int amp = times(K(170), mix(K(450), Q, divq(Q, Q + times(K(1100), d))));
     int gx = times(times(amp, K(450)), h.x / 2 + times(K(600), i.x) + times(K(350), j.x));
     int gy = times(amp, h.y / 2 + times(K(600), i.y) + times(K(350), j.y));
-    xyz c = {0};
+    *gradient = (slope){gx, gy};
+    int count = 0;
     for (int r = -3; r <= 3; r++) {
         int f = (r * Q + jitter - Q / 2) / 3;
         int sx = gx + times(f, K(4)), sy = gy + times(f, K(30));
@@ -261,8 +285,18 @@ static xyz water(const night *n, int a, int b, int u, int jitter, int phase) {
         int ry = times(rb, n->cs) - times(rz, n->sn);
         int row = high(0, low(MIRROR - 1, ROWS / 2 - (int)((int64_t)ry * (ROWS / 2) / times(depth, K(560))) -
                                               (SHORE - MIRROR)));
-        c = sum(c, unpack(n->mirror[row][col]));
+        sources[count++] = (source_pixel){col, row};
     }
+    return count;
+}
+static xyz water(const night *n, int a, int b, int u, int jitter, int phase) {
+    source_pixel sources[7];
+    slope gradient;
+    int count = reflected_sources(n, a, b, jitter, phase, sources, &gradient);
+    int gy = gradient.y, dy = times(b, inv_length(a, b));
+    xyz c = {0};
+    for (int i = 0; i < count; i++)
+        c = sum(c, unpack(n->mirror[sources[i].y][sources[i].x]));
     int edge = Q - sat(-dy + gy / 4);
     int fresnel = K(100) + times(K(900), fresnel_curve[edge >> 6]);
     c = sum(gain(c, times(fresnel, K(920)) / 7), (xyz){39, 210, 341});
@@ -282,7 +316,7 @@ static void line(night *n, uint64_t *row, int count, int j, int rows, int phase)
     int v = sea_pixel ? (SHORE + 2 * (j - SHORE) + 1) * Q / ROWS : (2 * j + 1) * Q / (2 * ROWS),
         y = times(Q - 2 * v, K(560));
     int z = n->cs - times(y, n->sn), b = divq(n->sn + times(y, n->cs), z);
-    xyz raw[WIDTH], halo[WIDTH + 4];
+    xyz *raw = n->raw, *halo = n->halo;
     for (int i = 0; i < WIDTH + 4; i++)
         halo[i] = (xyz){0};
     int exposure = narrow(finish[IM_SAVER_AURORA].exposure);
@@ -317,7 +351,7 @@ static void line(night *n, uint64_t *row, int count, int j, int rows, int phase)
     }
 }
 static void landscape(night *n, int w, int h, uint8_t *pixels, uint64_t ms) {
-    uint64_t rows[2][WIDTH];
+    uint64_t(*rows)[WIDTH] = n->lines;
     int nx = WIDTH, ny = SHORE + SEA_ROWS;
     int phase = (int)((ms % 360000) * Q / 20000);
     int last = -1;
@@ -351,6 +385,15 @@ static void landscape(night *n, int w, int h, uint8_t *pixels, uint64_t ms) {
         }
     }
 }
+/* Ground is composited over each star fragment, including mixed
+   shoreline and ridge cells. The lower hemisphere reflects no stars. */
+static int sky_coverage(const sky *s, int w, int h, int px, int py) {
+    int x = (int)((int64_t)(2 * px + 1 - w) * narrow(s->lens_x) / w);
+    int y = (h - 2 * py - 1) * K(560) / h;
+    int sn = narrow(sine_r(s->pitch)), cs = narrow(cosine_r(s->pitch));
+    int z = cs - times(y, sn), b = divq(sn + times(y, cs), z);
+    return b < 0 ? 0 : 4 - fjord(divq(x, z), b).coverage;
+}
 static void stars(const sky *s, const im_saver_config *cfg, const instance *stars, uint8_t *pixels) {
     int w = cfg->width, h = cfg->height;
     real cs = cosine_r(s->pitch), sn = sine_r(s->pitch);
@@ -365,9 +408,7 @@ static void stars(const sky *s, const im_saver_config *cfg, const instance *star
         if (d.y <= 0 || z <= 0 || d.z <= 0 || d.x > mul(z, s->lens_x) || d.x < -mul(z, s->lens_x) ||
             y > mul(z, s->lens_y) || y < -mul(z, s->lens_y))
             continue;
-        int a = divq(narrow(d.x), high(1, narrow(d.z))), b = divq(narrow(d.y), high(1, narrow(d.z)));
-        if (mag(a) < 8 * Q && b < 2 * Q && fjord(a, b).air) continue;
-        int cx = w * 128 + (int)(d.x * h * 128 / mul(z, s->lens_y)),
+        int cx = w * 128 + (int)(d.x * w * 128 / mul(z, s->lens_x)),
             cy = h * 128 - (int)(y * h * 128 / mul(z, s->lens_y));
         const real *r = star->v;
         int value = narrow(r[2]), m = times(value, sq(sq(sq(value))));
@@ -389,42 +430,64 @@ static void stars(const sky *s, const im_saver_config *cfg, const instance *star
                 int dx = px * 256 + 128 - cx, dy = py * 256 + 128 - cy;
                 if (mag(dx) > radius || mag(dy) > radius) continue;
                 int power = times(energy, fall(times(K(3200), divq(dx * dx + dy * dy, radius * radius))));
+                power = power * sky_coverage(s, w, h, px, py) / 4;
+                if (!power) continue;
                 uint8_t *p = pixels + 4 * (py * w + px);
                 for (int k = 0; k < 3; k++)
                     p[k] = (film(8 * linear[p[k]] + times(power, tint[k])) + 128) >> 8;
             }
     }
 }
-static void draw(const im_saver_config *cfg, uint8_t *pixels, const instance *seeds) {
+static void draw(const im_saver_config *cfg, uint8_t *pixels, const instance *seeds, night *n, unsigned w,
+                 unsigned h) {
+    im_saver_config display = *cfg;
+    display.width = w;
+    display.height = h;
     sky s;
-    if (!aurora_at(cfg, &s)) return;
-    night n;
-    n.cs = narrow(cosine_r(s.pitch));
-    n.sn = narrow(sine_r(s.pitch));
-    n.lens = narrow(s.lens_x);
-    n.span = high(64, low(4 * Q, n.lens * 6 / 5));
+    if (!aurora_at(&display, &s)) return;
+    n->cs = narrow(cosine_r(s.pitch));
+    n->sn = narrow(sine_r(s.pitch));
+    n->lens = narrow(s.lens_x);
+    n->span = high(64, low(4 * Q, n->lens * 6 / 5));
     extended t = seconds(cfg->time_ms);
-    curtains(&n, &s, t);
-    lighting(&n);
-    ocean(&n, cfg->time_ms);
-    landscape(&n, cfg->width, cfg->height, pixels, cfg->time_ms);
+    curtains(n, &s, t);
+    lighting(n);
+    ocean(n, cfg->time_ms);
+    landscape(n, cfg->width, cfg->height, pixels, cfg->time_ms);
     stars(&s, cfg, seeds, pixels);
 }
-void aurora_render(const im_saver_config *cfg, uint8_t *pixels) { draw(cfg, pixels, 0); }
+size_t aurora_bytes(void) { return sizeof(night); }
+bool aurora_render(const im_saver_config *cfg, uint8_t *pixels) {
+    canvas work = {cfg->workspace, cfg->workspace_bytes, 0, 0};
+    if (!work.data || work.bytes < sizeof(night) || (uintptr_t)work.data % _Alignof(night) ||
+        work.bytes - 1 > UINTPTR_MAX - (uintptr_t)work.data ||
+        !canvas_disjoint(work, (canvas){pixels, 4u * cfg->width * cfg->height, 0, 0}) ||
+        !canvas_disjoint(work, (canvas){(uint8_t *)cfg, sizeof *cfg, 0, 0}))
+        return false;
+    draw(cfg, pixels, 0, cfg->workspace, cfg->width, cfg->height);
+    return true;
+}
+
+typedef struct {
+    instance seeds[2600];
+    night *work;
+    night storage;
+} playback;
 static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
-    if (capacity < 2600 * sizeof(instance) || cfg->saver != IM_SAVER_AURORA) return false;
+    if (capacity < sizeof(playback) || cfg->saver != IM_SAVER_AURORA) return false;
+    playback *s = state;
+    s->work = &s->storage;
     uint32_t seed = sky_stream(cfg->seed);
     for (int i = 0; i < 2600; ++i)
-        star_next((instance *)state + i, &seed);
+        star_next(s->seeds + i, &seed);
     return true;
 }
 static void paint(const void *state, const im_saver_config *cfg, canvas target, unsigned w, unsigned h) {
-    (void)w;
-    (void)h;
+    const playback *s = state;
     if (cfg->use_test_pattern)
         im_engine_render(cfg, target.data);
     else
-        draw(cfg, target.data, state);
+        draw(cfg, target.data, s->seeds, s->work, w, h);
 }
 static void idle(void *state) { (void)state; }
-const saver_ops aurora_ops = {2600 * sizeof(instance), _Alignof(instance), init, idle, paint, idle};
+const saver_ops aurora_ops = {sizeof(playback), _Alignof(playback), init, idle, paint, idle};

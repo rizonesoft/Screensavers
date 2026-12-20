@@ -4,8 +4,11 @@
 #include "fjord_data.h"
 
 facet fjord(int horizontal, int vertical) {
+    /* Floor the coordinate including its positive centre offset. */
+    if (horizontal < -8 * Q || horizontal > 8 * Q) return (facet){0};
     int a = horizontal < 0 ? -horizontal : horizontal;
-    int col = LAND_X / 2 + (int)((int64_t)horizontal * 700 / (Q + a / 2));
+    int scale = 2 * Q + a;
+    int col = (int)(((int64_t)scale * (LAND_X / 2) + (int64_t)horizontal * 1400) / scale);
     if (vertical < 0 || vertical > 2 * Q) return (facet){0};
     int row = vertical * 900 / (Q + 2 * vertical);
     if ((unsigned)col >= LAND_X || (unsigned)row >= LAND_Y) return (facet){0};

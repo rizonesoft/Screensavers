@@ -355,7 +355,11 @@ int im_main(void) {
         return 2;
     }
 
-    if (!im_engine_render(&cfg, pixels)) {
+    cfg.workspace_bytes = im_engine_workspace_bytes(&cfg);
+    if (cfg.workspace_bytes) cfg.workspace = im_alloc(cfg.workspace_bytes);
+    bool rendered = im_engine_render(&cfg, pixels);
+    if (cfg.workspace) im_free(cfg.workspace);
+    if (!rendered) {
         im_print("saver-frames: engine render failed\n");
         im_free(pixels);
         im_args_free(argv);

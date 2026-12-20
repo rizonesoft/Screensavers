@@ -1,6 +1,6 @@
 """Host checks for the Aurora painter.
 
-cc -O3 -shared -fPIC -Iengine tests/aurora_probe.c engine/{engine,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,clock,starfield_state,starfield,clouds}.c -o "$scratch/aurora.so"
+cc -O3 -shared -fPIC -Iengine tests/aurora_probe.c engine/{engine,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,clock,starfield_state,starfield,clouds}.c -lm -o "$scratch/aurora.so"
 python3 tools/check_aurora.py "$scratch/aurora.so"
 """
 
@@ -9,7 +9,7 @@ import math
 import sys
 
 import numpy as np
-from check_starfield import ROOT, ptr, render, strobe
+from check_starfield import ROOT, ptr, render, smooth, strobe
 from PIL import Image
 
 
@@ -91,7 +91,47 @@ def sheets(lib):
                     lo = np.where(side, mid, lo)
                     hi = np.where(side, hi, mid)
                 col = np.zeros((96, 3), np.int32)
-                lib.profile(ptr(col), 1000 * t, k, round(a * 65536))
+                crossings = np.zeros((56, 6), np.int32)
+                count = lib.profile(
+                    ptr(col), ptr(crossings), 1000 * t, k, round(a * 65536)
+                )
+                assert count == len(lo), (count, len(lo), k, t, a)
+                actual = crossings[:count] / 65536
+                assert np.allclose(actual[:, 0], lo, atol=0.0015), (
+                    actual[:, 0],
+                    lo,
+                    k,
+                    t,
+                    a,
+                )
+                width = 12.2 / np.hypot(1, a) / 56 / 32
+                assert np.allclose(actual[:, 1], width, atol=2 / 65536)
+                # Recover the sum independently at every altitude. The finite
+                # exponential grid has 1/256 spacing in the engine.
+                expected = np.zeros(len(col))
+                contributions = 0
+                for hit, _, base, height, light, foot in actual:
+                    y = hit * (np.arange(len(col)) + 0.5) / len(col) - base
+                    v = np.maximum(0, y)
+                    f = smooth(-0.012, 0.055, y)
+                    body = f * np.exp(-v / height)
+                    top = (
+                        f
+                        * smooth(0.05, 0.50, y)
+                        * np.exp(-v / (height * 2.1))
+                        * (1 - smooth(1.2, 2.6, y))
+                    )
+                    green = light * (
+                        0.62 * body
+                        + 0.03 * foot * f * np.exp(-((v / 0.045) ** 2))
+                        + 0.006 * top
+                    )
+                    expected += green
+                    contributions += int(green.max() > 0.003)
+                assert np.allclose(
+                    expected, col[:, 1] / 65536, rtol=0.006, atol=0.0005
+                ), (a, t, k, abs(expected - col[:, 1] / 65536).max())
+                hits += int(contributions > 1)
                 bright = np.flatnonzero(col[:, 1] > 100)
                 if bright.size:
                     # First luminous samples lie at or just above a sheet foot.
@@ -100,9 +140,63 @@ def sheets(lib):
                         (alt > 0.91) & (alt < 1.03 + 0.055 + lo / len(col))
                     ).any(), (k, t, a, alt)
                     active += 1
-                    hits += int(len(lo) > 1)
         assert active > 40 and (k == 0 or hits > 0), (k, active, hits)
         print("sheet", k, "active", active, "multiple crossings", hits)
+
+
+def reflection(lib):
+    # Reconstruct normal reflection and camera projection independently
+    # from the sampled gradient. Isolating each lit source also detects
+    # missing rays when the set of projected cells is unchanged.
+    sn, cs = math.sin(0.235), math.cos(0.235)
+    for a, b in [(0.2, -0.23), (-0.75, -0.11), (0.58, -0.17)]:
+        positions = []
+        for ms in (3000, 38000, 140000):
+            result = np.zeros(23, np.int32)
+            assert (
+                lib.reflection(
+                    ptr(result), ms, round(a * 65536), round(b * 65536), 32768
+                )
+                == 7
+            )
+            gradient = result[:2] / 65536
+            coords = result[2:16].reshape(7, 2)
+            positions.append(coords.copy())
+            d = np.array([a, b, 1.0])
+            d /= np.linalg.norm(d)
+            for i in range(7):
+                x, y = gradient + np.array([0.004, 0.03]) * (i - 3) / 3
+                normal = np.array([-x, 1.0, -y])
+                r = d - 2 * normal * d.dot(normal) / normal.dot(normal)
+                r[1] = abs(r[1]) + 0.002
+                z = r[2] * cs + r[1] * sn
+                expected = [
+                    224 * (1 + r[0] / z / (0.56 * 16 / 9)),
+                    126 * (1 - (r[1] * cs - r[2] * sn) / z / 0.56),
+                ]
+                assert np.allclose(coords[i], expected, atol=1.1), (coords[i], expected)
+                repeats = (coords == coords[i]).all(1).sum()
+                fresnel = (
+                    0.1 + 0.9 * (1 - np.clip(-d[1] + gradient[1] / 4, 0, 1)) ** 4.5
+                )
+                energy = repeats / 7 * fresnel * 0.92 + 0.0006
+                assert abs(result[16 + i] / 65536 - energy) < 0.001, (
+                    result[16 + i] / 65536,
+                    energy,
+                )
+        assert not np.array_equal(positions[0], positions[-1])
+    print("Seven reflected directions, projected source positions and weights passed")
+
+
+def occlusion(lib):
+    image = np.zeros((540, 960, 4), np.uint8)
+    lib.ridge(ptr(image), 273, 239)
+    # On this edge the three pixels above the star are open sky,
+    # the side pixels have 1/4 and 3/4 land and the row below is rock.
+    r = image[238:241, 272:275, 0]
+    assert (
+        r[0].min() > 0 and r[1, 0] > r[1, 2] > 0 and r[1, 1] > 0 and not r[2].any()
+    ), r
 
 
 def detail(ref, frame, t):
@@ -195,5 +289,7 @@ def motion(lib):
 if __name__ == "__main__":
     lib = ct.CDLL(sys.argv[1])
     sheets(lib)
+    reflection(lib)
+    occlusion(lib)
     frames(lib)
     motion(lib)

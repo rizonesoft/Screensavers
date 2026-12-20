@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define IM_SAVER_MAX_WIDTH 7680u
@@ -33,10 +34,17 @@ typedef struct im_saver_config {
     uint8_t second;
     uint8_t use_test_pattern;
     uint16_t millisecond; /* Fraction of wall-clock second, independent of time_ms. */
+    /* Single-frame host storage, separate from config and pixels, aligned
+       for uint64_t. Live painters use their own instance storage. */
+    void *workspace;
+    size_t workspace_bytes;
 } im_saver_config;
 
 int32_t engine_version(void);
 bool im_engine_valid_date_time(uint16_t year, uint8_t month, uint8_t day,
                                uint8_t hour, uint8_t minute, uint8_t second);
 bool im_engine_validate_config(const im_saver_config *cfg);
+/* Before rendering, supply this many writable bytes in cfg->workspace.
+   A zero result needs no storage. Nothing is retained across requests. */
+size_t im_engine_workspace_bytes(const im_saver_config *cfg);
 bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels);
