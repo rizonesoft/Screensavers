@@ -31,7 +31,12 @@ static bool oracle(int i, int n) {
         int64_t dot = (int64_t)(v.x - p.x) * h.x + (int64_t)(v.y - p.y) * h.y + (int64_t)(v.z - p.z) * h.z;
         int64_t r = distance2(p, v);
         int limit = f[i].kind == TUNA || f[i].kind == BARRACUDA || f[i].kind == JACK ? 25 : 4;
-        bool visible = dot >= 0 || 4 * (__int128)dot * dot <= 3 * (__int128)r * Q * Q;
+        // tan(30 degrees)^2 = 1/3. Measure perpendicular distance
+        // by the cross product, independent of the grid cosine test.
+        int64_t x = v.x - p.x, y = v.y - p.y, z = v.z - p.z;
+        int64_t a = y * h.z - z * h.y, b = z * h.x - x * h.z, c = x * h.y - y * h.x;
+        __int128 side = (__int128)a * a + (__int128)b * b + (__int128)c * c;
+        bool visible = dot >= 0 || (__int128)dot * dot <= 3 * side;
         distances[j] =
             (i != j && f[i].kind == f[j].kind && r <= limit * (int64_t)Q * Q && visible) ? r : INT64_MAX;
     }
@@ -48,12 +53,20 @@ static bool oracle(int i, int n) {
 static bool neighbourhoods(void) {
     uint32_t r = 817;
     agent *f = current.fish;
+    scene_init(&streams, 5);
+    school_init(&current, &streams, 5);
+    grid_start(&grid);
+    for (int i = 0; i < 257; i++)
+        grid_add(&grid, f, i);
+    if (!oracle(42, 257)) return false;
     for (int test = 0; test < 1000; test++) {
         grid_start(&grid);
         int n = 1 + (int)(rand_next(&r) % 92);
         int spread = test % 2 ? 15 : 2;
         for (int i = 0; i < n; i++) {
-            f[i] = (agent){.kind = (int)(rand_next(&r) >> 30), .heading = {(i & 1) ? Q : -Q, 0, 0}};
+            f[i] = (agent){.kind = (int)(rand_next(&r) >> 30),
+                           .heading = {(int)(rand_next(&r) >> 15) - Q, (int)(rand_next(&r) >> 15) - Q,
+                                       (int)(rand_next(&r) >> 15) - Q}};
             f[i].position.x = ((int)(rand_next(&r) >> 15) - Q) * spread;
             f[i].position.y = (int)(rand_next(&r) >> 14) - 12 * Q;
             f[i].position.z = ((int)(rand_next(&r) >> 15) - Q) * spread - 16 * Q;
@@ -157,7 +170,23 @@ static bool turns(void) {
         }
     return true;
 }
+static bool light_order(void) {
+    company group;
+    if (!company_at(0, 0, &group)) return false;
+    for (int i = 0; i < 120; i++)
+        current.fish[i].position = (xyz){10 * Q, -10 * Q, -27 * Q};
+    for (int swap = 0; swap < 2; swap++) {
+        current.fish[swap].position = (xyz){0, -9 * Q, -27 * Q};
+        current.fish[1 - swap].position = (xyz){0, -10 * Q, -27 * Q};
+        swimmer top = {0}, bottom = {0};
+        school_place(&current, &group, swap, &top);
+        school_place(&current, &group, 1 - swap, &bottom);
+        if (top.cover <= bottom.cover) return false;
+    }
+    return true;
+}
 int school_tests(void) {
+    if (!light_order()) return 82;
     if (!neighbourhoods()) return 70;
     uint32_t seeds[] = {0, UINT32_MAX, 0xa53520bc, 12345};
     xyz previous = {0};

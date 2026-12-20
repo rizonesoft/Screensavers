@@ -303,8 +303,7 @@ static int gather(shoal *pool, const water *s, const scene_seeds *seeds, uint64_
         company_at(ms, slot, &group);
         for (unsigned i = 0; i < group.count; i++) {
             animal a = {.kind = group.kind, .index = i};
-            swimmer_at(seeds, ms, slot, i, &a.body);
-            if (live) school_place(live, &group, i, &a.body);
+            school_swimmer(live, seeds, ms, slot, i, &a.body);
             screen_point p = project(s, small(a.body.position), w, h);
             if (!p.z) continue;
             int margin = high(16, divq(narrow(a.body.size), high(Q / 2, p.z / 2)) * h / 4096);

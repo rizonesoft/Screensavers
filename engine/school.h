@@ -31,6 +31,8 @@ void school_init(population *p, const scene_seeds *seeds, uint32_t seed);
 void school_step(population *p, school_grid *g);
 /* Advance with a supplied flow in metres per second, at most 0.5 per axis. */
 void school_flow_step(population *p, school_grid *g, xyz current);
+bool school_swimmer(const population *live, const scene_seeds *seeds, uint64_t ms,
+                    unsigned slot, unsigned index, swimmer *out);
 void school_place(const population *p, const company *group, unsigned index, swimmer *body);
 void grid_start(school_grid *g);
 void grid_add(school_grid *g, const agent *fish, int i);

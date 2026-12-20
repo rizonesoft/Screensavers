@@ -22,6 +22,7 @@ void grid_near(const school_grid *g, const agent *fish, int i, neighbours *out) 
     const agent *a = fish + i;
     xyz v = a->position, f = a->heading;
     int center = box(v);
+    int64_t norm = (int64_t)f.x * f.x + (int64_t)f.y * f.y + (int64_t)f.z * f.z;
     out->n = out->examined = 0;
     int reach = (a->kind == JACK || a->kind == TUNA || a->kind == BARRACUDA) ? 5 : 2;
     int span = (reach + 1) / 2;
@@ -41,7 +42,7 @@ void grid_near(const school_grid *g, const agent *fish, int i, neighbours *out) 
                     if (n == NEAREST && r > out->distance[n - 1]) continue;
                     // Blind cone extends 30 degrees either side of directly aft.
                     int64_t dot = dx * f.x + dy * f.y + dz * f.z;
-                    if (dot < 0 && (__int128)dot * dot * 4 > (__int128)3 * r * Q * Q) continue;
+                    if (dot < 0 && (__int128)dot * dot * 4 > (__int128)3 * r * norm) continue;
                     int k = n;
                     while (k && (r < out->distance[k - 1] ||
                                  (r == out->distance[k - 1] && j < out->index[k - 1]))) {

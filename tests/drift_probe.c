@@ -318,6 +318,7 @@ int rotation(void) {
         for (int k = 0; k < 8; k++) {
             if (minute == 9 && k > 1) break;
             unsigned ms = minute * 60000 + moments[k];
+            population before = run.living;
             while (run.living.tick < ms * 60 / 1000)
                 advance_reef(&run);
             if (!setup(ms)) return 0;
@@ -352,6 +353,16 @@ int rotation(void) {
                 for (int i = 0; i < h.count; i++) {
                     int index = i + (j == 1 ? 120 : 0);
                     agent *a = &run.living.fish[h.first + i];
+                    if (minute && !k && slot < 2) {
+                        agent prev = before.fish[h.first + i];
+                        xyz v = a->velocity;
+                        if (before.tick + 1 != run.living.tick || a->tone != prev.tone ||
+                            a->position.x - prev.position.x != v.x / 60 ||
+                            a->position.y - prev.position.y != v.y / 60 ||
+                            a->position.z - prev.position.z != v.z / 60 ||
+                            inner(a->heading, prev.heading) < K(980))
+                            return 0;
+                    }
                     swimmer body = {0};
                     school_place(&run.living, &group, index, &body);
                     xyz p = small(body.position), dir = small(body.direction);

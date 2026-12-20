@@ -1,5 +1,6 @@
 #include "scene_math.h"
 #include "school.h"
+#include "ocean.h"
 
 typedef struct {
     unsigned kind, count;
@@ -72,6 +73,19 @@ void school_place(const population *p, const company *group, unsigned index, swi
         body->position=(vec){a->position.x*unit,a->position.y*unit-26*hidden(group->age,12),a->position.z*unit};
         body->direction=(vec){a->heading.x*unit,a->heading.y*unit,a->heading.z*unit};
         body->tone=a->tone*unit;
+        // Estimate overhead occlusion from the other bodies in this
+        // lane. Every member shares the same entry and exit offset.
+        int shade=0;
+        for (int k=h.first;k<h.first+h.count;k++) {
+            xyz b=p->fish[k].position;
+            int rise=b.y-a->position.y;
+            if (rise<=0 || rise>=2*Q) continue;
+            int dx=mag(b.x-a->position.x), dz=mag(b.z-a->position.z);
+            if (dx>=Q || dz>=Q) continue;
+            int footprint=high(0,Q-times(dx,dx)-times(dz,dz));
+            shade+=times(footprint, times(low(Q,4*rise),Q-rise/2));
+        }
+        body->cover=(real)divq(Q,Q+shade)*unit;
         return;
     }
 }
@@ -117,6 +131,9 @@ static void fish_at(const school *s, const real *r, extended t, real age, swimme
     out->position = plus(plus(center,scale(side,dx)),scale(front,mul(r[3]-ONE/2,s->crowd[3])));
     out->direction = unit(plus(plus(front,scale(side,sine_r(product(t,D(600))+30*e[1])/10)),
                                scale(up,sine_r(t/2+50*e[0])/20)));
+}
+
+static void attributes(const school *s, const real *e, extended t, swimmer *out) {
     out->size = mul(s->form[0],D(860)+mul(D(280),e[0]));
     out->depth = mul(s->form[2],D(910)+mul(D(180),e[1]));
     out->bank = mul(D(160),sine_r(product(t,D(830))+44*e[1])) + sine_r(product(t,D(1700))+31*e[0])/10;
@@ -126,7 +143,8 @@ static void fish_at(const school *s, const real *r, extended t, real age, swimme
     out->id = e[3];
 }
 
-bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned index, swimmer *out) {
+bool school_swimmer(const population *live, const scene_seeds *seeds, uint64_t ms,
+                    unsigned slot, unsigned index, swimmer *out) {
     company group;
     if (!seeds || !out || !company_at(ms,slot,&group) || index >= group.count) return false;
     extended t = seconds(ms);
@@ -161,10 +179,12 @@ bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned i
         const instance *streams[SPECIES] = {seeds->yellow,seeds->jack,0,seeds->sardine,0,
                                             seeds->barracuda,seeds->banner,0,seeds->tuna};
         const real *r = streams[group.kind][index].v;
+        if (live) school_place(live,&group,index,out);
         for (unsigned i=0; i<sizeof schools/sizeof schools[0]; ++i) {
             if (schools[i].kind != (unsigned)group.kind) continue;
             if (index < schools[i].count) {
-                fish_at(&schools[i],r,t,age,out);
+                if (!live) fish_at(&schools[i],r,t,age,out);
+                attributes(&schools[i],r+4,t,out);
                 return true;
             }
             index -= schools[i].count;
@@ -172,4 +192,8 @@ bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned i
         return false;
     }
     return true;
+}
+
+bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned index, swimmer *out) {
+    return school_swimmer(NULL,seeds,ms,slot,index,out);
 }
