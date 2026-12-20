@@ -437,7 +437,7 @@ class DriftLiveWebGLTests(unittest.TestCase):
             fpage.set_default_timeout(180000)
             ff_errors = []
             fpage.on("pageerror", lambda e: ff_errors.append(str(e)))
-            fpage.goto(HTML_PATH.as_uri())
+            fpage.set_content(HTML_PATH.read_text(encoding="utf-8"))
             fpage.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
             fpage.evaluate("() => { frame = () => {}; return new Promise(d => requestAnimationFrame(() => requestAnimationFrame(d))) }")
             ff_info = fpage.evaluate("""() => {
