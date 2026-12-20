@@ -1,6 +1,6 @@
 """Host Starfield checks with independent page projections.
 
-cc -O3 -shared -fPIC -Iengine tests/starfield_probe.c engine/{engine,clock_light,school,school_grid,drift_state,drift,sea,fish,fish_mesh,aurora,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,clock,starfield_state}.c -o "$scratch/starprobe.so"
+cc -O3 -shared -fPIC -Iengine tests/starfield_probe.c engine/{engine,clock_light,school,school_grid,school_touch,drift_state,drift,sea,fish,fish_mesh,aurora,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,clock,starfield_state}.c -o "$scratch/starprobe.so"
 python3 tools/check_starfield.py "$scratch/starprobe.so"
 """
 

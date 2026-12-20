@@ -206,7 +206,10 @@ xyz surface(const water *s, int u, int v) {
             int delta = low(4 * Q, divq(times(x, K(300)), s->h * d.y));
             xyz far = gradient(s, times(d.x, x + delta), times(d.z, x + delta));
             xyz near = gradient(s, times(d.x, x - delta), times(d.z, x - delta));
-            a = blend(a, blend(window(s, d, near), window(s, d, far), Q / 2), Q / 2);
+            // Preserve a narrow crest where the ray resolves it.
+            // Only the longest grazing footprints need equal weighting.
+            int spread = mix(K(240), Q / 2, Q - smooth(K(380), K(760), d.y));
+            a = blend(a, blend(window(s, d, near), window(s, d, far), Q / 2), spread);
         }
         int f = smooth(K(15), K(100), d.y);
         c.x = mix(c.x, a.x, times(f, fall(times(x, K(150)))));

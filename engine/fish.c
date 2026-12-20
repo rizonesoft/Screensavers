@@ -111,13 +111,17 @@ static xyz deform(const pose *a, const fish_vertex *v) {
 static xyz pigment(const pose *a, int part, int x, int y) {
     const anatomy *m = kinds + a->kind;
     xyz back = {m->back[0], m->back[1], m->back[2]}, accent = {m->accent[0], m->accent[1], m->accent[2]};
+    if (a->kind == BANNER && part == 3) return blend(back, accent, smooth(K(130), K(410), y));
     if (part)
         return blend(sum(back, (xyz){K(60), K(60), K(60)}), accent,
                      part == 2 ? high(K(95), m->look[0]) : high(K(60), m->look[0] / 3));
     int eye = sq(x - K(77)) + sq(y - K(16));
     if (eye < sq(K(18))) return eye < sq(K(10)) ? (xyz){K(2), K(5), K(9)} : (xyz){Q, K(760), K(400)};
     xyz silver = {K(660) + a->tint / 6, K(740), K(800) - a->tint / 8};
-    xyz c = blend(silver, back, smooth(K(1), K(58), y));
+    // Round the shoulder over a larger part of the deep hunters'
+    // flanks. The narrow sardine retains a short silver transition.
+    int shoulder = a->kind == JACK || a->kind == TUNA ? K(94) : K(58);
+    xyz c = blend(silver, back, smooth(K(59) - shoulder, shoulder, y));
     c = blend(c, (xyz){K(930), K(950), K(940)}, Q - smooth(-K(96), -K(30), y));
     int line = mag(y - K(20) - times(K(26), sinus(times(x, K(3200)))));
     if (m->look[3])
@@ -149,7 +153,7 @@ static xyz shade(const pose *a, int part, int x, int y) {
                  : blend((xyz){K(7), K(26), K(32)}, (xyz){K(21), K(48), K(43)},
                          (Q + times(sinus(x * 22), sinus(y * 44))) / 2);
         if (!part) c = blend(c, (xyz){K(230), K(326), K(208)}, Q - smooth(-K(45), -K(20), y));
-        if (part == 2) c = blend(c, (xyz){K(85), K(166), K(140)}, smooth(-K(90), K(60), y));
+        if (part == 2) c = blend(c, (xyz){K(115), K(212), K(187)}, smooth(-K(90), K(60), y));
         if (part == 1 && sq(x - K(630)) + sq(y - K(35)) < sq(K(28))) c = (xyz){K(2), K(5), K(9)};
     } else if (a->kind == JELLY) {
         int rim = high(smooth(K(235), K(410), mag(x)), Q - smooth(-K(170), -K(70), y));
@@ -160,7 +164,7 @@ static xyz shade(const pose *a, int part, int x, int y) {
         int under = part ? K(940) : mix(K(300), K(1120), smooth(-K(150), K(50), y));
         // Even outside a direct shaft, scattered skylight reaches thin fins
         // and the reflective side bands.
-        int diffuse = part ? K(230) : (a->kind == BANNER ? K(320) : K(70));
+        int diffuse = part ? (a->kind == BANNER ? K(420) : K(330)) : (a->kind == BANNER ? K(320) : K(70));
         int brightness = times(times(high(diffuse, a->lit), under), Q - times(K(740), a->against));
         // The visible silver flank narrows when a swimmer turns into the view.
         if (!part) brightness = times(brightness, Q - times(K(360), sq(a->incidence)));
@@ -186,7 +190,8 @@ static xyz shade(const pose *a, int part, int x, int y) {
         if (!part && x > K(230)) {
             // Scale rows have a bright trailing edge, broken at each half pitch.
             int row = (y * 104) >> 16, phase = (92 * x + (row & 1) * Q / 2) & 65535;
-            c = gain(c, K(968) + times(K(87), smooth(K(410), K(900), phase)));
+            int patches = times(sinus(x * 49 + a->id * 6), sinus(83 * y + x * 11));
+            c = gain(c, K(952) + times(K(126), smooth(K(410), K(900), phase)) + patches / 11);
         }
         if (a->kind == BANNER) c = blend(c, a->fog, K(220));
     }

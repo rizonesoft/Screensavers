@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.0)
 project(Screensavers LANGUAGES C)
 include("${IMPOSSIBLE_SDK_DIR}/cmake/ImpossibleSDK.cmake")
 include_directories(engine)
-set(ENGINE engine/school.c engine/school_grid.c engine/drift.c engine/sea.c engine/fish.c engine/fish_mesh.c engine/aurora.c engine/fjord.c engine/starfield.c engine/clouds.c engine/clock.c engine/clock_light.c engine/glyphfall.c engine/silk.c engine/engine.c engine/maths.c engine/random.c engine/noise.c engine/frame.c engine/paint.c
+set(ENGINE engine/school.c engine/school_grid.c engine/school_touch.c engine/drift.c engine/sea.c engine/fish.c engine/fish_mesh.c engine/aurora.c engine/fjord.c engine/starfield.c engine/clouds.c engine/clock.c engine/clock_light.c engine/glyphfall.c engine/silk.c engine/engine.c engine/maths.c engine/random.c engine/noise.c engine/frame.c engine/paint.c
     engine/starfield_state.c engine/sea_state.c engine/drift_state.c engine/aurora_state.c)
 set_source_files_properties(${ENGINE} PROPERTIES COMPILE_OPTIONS "-mno-mmx;-mno-sse;-mno-sse2;-mno-80387")
 

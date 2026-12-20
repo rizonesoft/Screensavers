@@ -11,8 +11,8 @@
 
 static scene_seeds streams;
 static population current, copy;
-static school_grid grid;
-_Static_assert(sizeof(population) == 32 + FISH_COUNT * 48, "State snapshots must have no padding");
+static school_grid grid, other;
+_Static_assert(sizeof(population) == 32 + FISH_COUNT * 60, "State snapshots must have no padding");
 
 static int64_t distance2(xyz v, xyz w) {
     int64_t x = v.x - w.x, y = v.y - w.y, z = v.z - w.z;
@@ -54,7 +54,7 @@ static bool neighbourhoods(void) {
     uint32_t r = 817;
     agent *f = current.fish;
     scene_init(&streams, 5);
-    school_init(&current, &streams, 5);
+    school_init(&current, &grid, &streams, 5);
     grid_start(&grid);
     for (int i = 0; i < 257; i++)
         grid_add(&grid, f, i);
@@ -118,14 +118,14 @@ static bool connected(const agent *f, int n, int distance) {
 static int assemble(void) {
     for (unsigned seed = 0; seed < 100; seed++) {
         scene_init(&streams, seed);
-        school_init(&current, &streams, seed);
+        school_init(&current, &grid, &streams, seed);
         unsigned reached = 0;
         // Keep advancing through the rotation, including the first
         // scheduled minute of each newly introduced kind.
         for (int minute = 0; minute < SPECIES; minute++) {
             bool together = false;
             for (int t = 1; t <= 3600; t++) {
-                school_step(&current, &grid);
+                school_step(&current, &grid, &streams);
                 if (together || t % 60 || t == 3600) continue;
                 together = true;
                 for (int j = 0; j < LANES_COUNT; j++) {
@@ -146,7 +146,7 @@ static int assemble(void) {
 static bool turns(void) {
     for (int axis = 0; axis < 3; axis++)
         for (int sign = -1; sign <= 1; sign += 2) {
-            school_init(&current, &streams, 12345);
+            school_init(&current, &grid, &streams, 12345);
             habitat h = school_lane(0);
             agent *a = current.fish;
             int bound = axis ? 2 * Q : h.spread;
@@ -167,7 +167,7 @@ static bool turns(void) {
             }
             bool inward = false;
             for (int t = 0; t < 240; t++) {
-                school_step(&current, &grid);
+                school_step(&current, &grid, &streams);
                 xyz p = a->position, v = a->velocity;
                 int offset = axis == 0 ? p.x : axis == 1 ? p.y - origin.y : p.z - origin.z;
                 if (mag(offset) >= bound) return false;
@@ -195,30 +195,242 @@ static bool light_order(void) {
     }
     return true;
 }
+static bool clear_cast(const school_grid *g) {
+    for (int i = 0; i < g->count; i++)
+        for (int j = 0; j < i; j++) {
+            const hull *a = &g->bodies[i], *b = &g->bodies[j];
+            for (int u = 0; u < 3; u++)
+                for (int v = 0; v < 3; v++) {
+                    int64_t r = a->radius[u] + b->radius[v];
+                    if (distance2(a->center[u], b->center[v]) < r * r) return false;
+                }
+        }
+    return true;
+}
+
+static bool crossings(void) {
+    // Identical longitudinal projections, moving across one another
+    // at two metres per second. Contact is 30 to 41 ticks away.
+    for (int k = 0; k < 1000; k++) {
+        int lead = 30 + k % 12;
+        int r = K(90) + k * 7;
+        hull a = {.kind = k % SPECIES, .id = 1, .reach = r + Q / 2, .velocity = {Q, 0, 0}};
+        hull b = {.kind = k / SPECIES % SPECIES, .id = 2, .reach = r + Q / 2, .velocity = {-Q, 0, 0}};
+        b.origin.x = 2 * r + (2 * Q * lead + 59) / 60;
+        if (k & 1) {
+            // Overtake from behind with the same closing speed.
+            a.velocity.x = 2 * Q;
+            b.velocity.x = 0;
+        }
+        for (int j = 0; j < 3; j++) {
+            a.radius[j] = b.radius[j] = r;
+            a.center[j].y = b.center[j].y = (j - 1) * Q / 3;
+            b.center[j].x = b.origin.x;
+        }
+        xyz x = school_avoid(&a, &b), y = school_avoid(&b, &a);
+        if (!x.z || x.z != -y.z || x.x || y.x) return false;
+        b.origin.z = 2 * r + 1;
+        for (int j = 0; j < 3; j++)
+            b.center[j].z = b.origin.z;
+        if (distance2(school_avoid(&a, &b), (xyz){0})) return false;
+    }
+    return true;
+}
+
+static bool handovers(void) {
+    scene_init(&streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
+    int visitors = 0, continuing = 0;
+    for (int minute = 1; minute <= SPECIES; minute++) {
+        current.tick = minute * 3600 - 1;
+        school_contacts(&current, &grid, &streams);
+        for (int i = 0; i < grid.count; i++) {
+            const hull *b = grid.bodies + i;
+            if (b->id < FISH_COUNT) continue;
+            visitors++;
+            if (distance2(b->velocity, (xyz){0})) continuing++;
+            if (mag(b->velocity.x) > 2 * Q || mag(b->velocity.y) > 2 * Q || mag(b->velocity.z) > 2 * Q)
+                return false;
+        }
+    }
+    return visitors == 12 && continuing == 8;
+}
+
+static bool cruising(void) {
+    scene_init(&streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
+    for (int tick = 1; tick <= 180; tick++) {
+        school_step(&current, &grid, &streams);
+        for (int i = 0; i < 257; i++)
+            if (mag(current.fish[i].heading.y) > Q / 2) return false;
+    }
+    xyz course = {0};
+    for (int i = 250; i < 257; i++) course = sum(course, current.fish[i].heading);
+    return length_q(course) > 7 * K(850);
+}
+
+static bool contacts(void) {
+    scene_init(&streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
+    if (grid.count != 257 || !clear_cast(&grid)) return false;
+    hull saved = grid.bodies[0];
+    grid.bodies[0] = grid.bodies[1];
+    if (clear_cast(&grid)) return false;
+    grid.bodies[0] = saved;
+    // Prediction is computed from the whole cast, then consumed on
+    // the following integration. A control keeps only the social force.
+    copy = current;
+    other = grid;
+    for (int i = 0; i < FISH_COUNT; i++)
+        copy.avoidance[i] = (xyz){0};
+    school_step(&current, &grid, &streams);
+    school_step(&copy, &other, &streams);
+    if (!memcmp(current.fish, copy.fish, sizeof current.fish)) return false;
+    for (int i = 1; i < 6; i++) {
+        current.fish[i].position = current.fish[0].position;
+        current.fish[i].heading = current.fish[0].heading;
+        current.fish[i].velocity = current.fish[0].velocity;
+    }
+    current.tick = 0;
+    school_contacts(&current, &grid, &streams);
+    if (!clear_cast(&grid)) return false;
+    for (int i = 0; i < 6; i++) {
+        if (distance2(current.fish[i].velocity, current.fish[0].velocity) ||
+            distance2(current.fish[i].heading, current.fish[0].heading))
+            return false;
+    }
+    for (int t = 0; t < 120; t++) {
+        copy = current;
+        school_step(&current, &grid, &streams);
+        if (!clear_cast(&grid)) return false;
+        for (int i = 0; i < 257; i++) {
+            const agent *a = current.fish + i, *b = copy.fish + i;
+            xyz delta = grid.correction[i], v = a->velocity;
+            if (inner(a->heading, b->heading) < K(980) || length_q(delta) > Q / 4 ||
+                !distance2(a->position, b->position) || !distance2(v, (xyz){0}) ||
+                a->position.x != b->position.x + v.x / 60 + delta.x ||
+                a->position.y != b->position.y + v.y / 60 + delta.y ||
+                a->position.z != b->position.z + v.z / 60 + delta.z)
+                return false;
+        }
+    }
+    return true;
+}
+
+// Replay a crossing where both samples are clear, and a grazing miss.
+// A stationary visitor has right of way, including on a rear approach.
+static bool swept_pair(void) {
+    habitat h = school_lane(0);
+    xyz origin = {0, h.height, -h.distance - 2 * Q};
+    for (int miss = 0; miss < 2; miss++) {
+        current.tick = 1;
+        current.fish[0] = (agent){.position = origin, .heading = {Q, 0, 0}, .velocity = {Q, 0, 0}};
+        grid.count = 2;
+        for (int i = 0; i < 2; i++) {
+            int id = i ? FISH_COUNT : 0;
+            grid.order[i] = i;
+            hull *a = grid.bodies + i;
+            *a = (hull){.id = id, .origin = origin, .reach = Q};
+            for (int k = 0; k < 3; k++) {
+                a->radius[k] = Q / 8;
+                a->center[k] =
+                    sum(origin, (xyz){i ? 0 : Q / 2, k * Q / 8, i ? Q / 4 + (miss ? 1 : -300) : 0});
+                grid.prior[id][k] = a->center[k];
+                if (!i) grid.prior[id][k].x -= Q;
+            }
+        }
+        if (!clear_cast(&grid)) return false;
+        school_resolve(&current, &grid);
+        if (!clear_cast(&grid) || !!distance2(origin, current.fish[0].position) == miss ||
+            current.fish[0].velocity.x != Q || current.fish[0].heading.x != Q)
+            return false;
+    }
+    return true;
+}
+
+static bool kind_pairs(void) {
+    // Exercise every lane against every other lane and against the
+    // three visitors, including combinations outside the minute table.
+    scene_init(&streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
+    for (int j = 0; j < LANES_COUNT; j++)
+        for (int k = 0; k < LANES_COUNT + 3; k++) {
+            habitat h = school_lane(j);
+            xyz origin = {0, h.height, -h.distance - 2 * Q};
+            grid.count = 2;
+            for (int t = 0; t < 2; t++) {
+                int lane = t ? k : j;
+                swimmer form;
+                int kind, id;
+                if (lane < LANES_COUNT) {
+                    habitat v = school_lane(lane);
+                    kind = v.kind;
+                    id = v.first + t;
+                    swimmer_at(&streams, kind * 60000, 0, t + (lane == 1 ? 120 : 0), &form);
+                    current.fish[id].position = (xyz){0, v.height, -v.distance - 2 * Q};
+                } else {
+                    kind = (int[]){MANTA, TURTLE, JELLY}[lane - LANES_COUNT];
+                    id = FISH_COUNT;
+                    if (!swimmer_at(&streams, kind == MANTA ? 18000 : kind * 60000, kind == MANTA ? 2 : 0, 0,
+                                    &form))
+                        return false;
+                }
+                form.position = (vec){0, origin.y * (ONE / Q), origin.z * (ONE / Q)};
+                hull *b = grid.bodies + t;
+                b->kind = kind;
+                b->id = id;
+                grid.order[t] = t;
+                if (id < FISH_COUNT) grid.correction[id] = (xyz){0};
+                school_body(b, &form);
+                for (int u = 0; u < 3; u++)
+                    grid.prior[id][u] = b->center[u];
+            }
+            if (clear_cast(&grid)) return false;
+            copy = current;
+            school_resolve(&current, &grid);
+            if (!clear_cast(&grid)) return false;
+            for (int t = 0; t < 2; t++) {
+                int id = grid.bodies[t].id;
+                if (id >= FISH_COUNT) {
+                    if (distance2(origin, grid.bodies[t].origin)) return false;
+                } else if (distance2(current.fish[id].velocity, copy.fish[id].velocity) ||
+                           distance2(current.fish[id].heading, copy.fish[id].heading))
+                    return false;
+            }
+        }
+    return true;
+}
+
 int school_tests(void) {
+    if (!cruising()) return 88;
+    if (!handovers()) return 87;
+    if (!swept_pair()) return 85;
+    if (!kind_pairs()) return 86;
+    if (!crossings()) return 83;
+    if (!contacts()) return 84;
     if (!light_order()) return 82;
     if (!neighbourhoods()) return 70;
     uint32_t seeds[] = {0, UINT32_MAX, 0xa53520bc, 12345};
     xyz previous = {0};
     for (unsigned i = 0; i < 4; i++) {
         scene_init(&streams, seeds[i]);
-        school_init(&current, &streams, seeds[i]);
-        school_init(&copy, &streams, seeds[i]);
+        school_init(&current, &grid, &streams, seeds[i]);
+        school_init(&copy, &other, &streams, seeds[i]);
         if (memcmp(&current, &copy, sizeof copy)) return 72;
         xyz start = current.fish[0].position;
         for (int j = 0; j < 60; j++) {
-            school_step(&current, &grid);
+            school_step(&current, &grid, &streams);
             for (int k = 0; k < 257; k++)
                 if (inner(current.fish[k].heading, copy.fish[k].heading) < K(980)) return 81;
-            school_step(&copy, &grid);
+            school_step(&copy, &other, &streams);
         }
         if (memcmp(&current, &copy, sizeof copy) || !distance2(start, current.fish[0].position) ||
             !distance2(previous, current.fish[0].position))
             return 73;
         previous = current.fish[0].position;
     }
-    school_flow_step(&current, &grid, (xyz){Q / 3, 0, 0});
-    school_flow_step(&copy, &grid, (xyz){-Q / 3, 0, 0});
+    school_flow_step(&current, &grid, &streams, (xyz){Q / 3, 0, 0});
+    school_flow_step(&copy, &other, &streams, (xyz){-Q / 3, 0, 0});
     int response = 0;
     for (int i = 0; i < 257; i++)
         response += current.fish[i].position.x - copy.fish[i].position.x;
@@ -281,9 +493,9 @@ static bool observe(unsigned ms, int *absent) {
 int school_run(unsigned hours) {
     int absent[LANES_COUNT] = {0};
     scene_init(&streams, 12345);
-    school_init(&current, &streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
     for (unsigned t = 1; t <= hours * 216000; t++) {
-        school_step(&current, &grid);
+        school_step(&current, &grid, &streams);
         unsigned ms = (uint64_t)t * 1000 / 60;
         if (!observe(ms, absent)) return 76;
         int count = 0;

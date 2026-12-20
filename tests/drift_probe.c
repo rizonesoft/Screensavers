@@ -355,11 +355,12 @@ int rotation(void) {
                     agent *a = &run.living.fish[h.first + i];
                     if (minute && !k && slot < 2) {
                         agent prev = before.fish[h.first + i];
-                        xyz v = a->velocity;
+                        xyz v = a->velocity, correction = run.grid.correction[h.first + i];
+                        if (length_q(correction) > Q / 4) return 0;
                         if (before.tick + 1 != run.living.tick || a->tone != prev.tone ||
-                            a->position.x - prev.position.x != v.x / 60 ||
-                            a->position.y - prev.position.y != v.y / 60 ||
-                            a->position.z - prev.position.z != v.z / 60 ||
+                            a->position.x - prev.position.x != v.x / 60 + correction.x ||
+                            a->position.y - prev.position.y != v.y / 60 + correction.y ||
+                            a->position.z - prev.position.z != v.z / 60 + correction.z ||
                             inner(a->heading, prev.heading) < K(980))
                             return 0;
                     }
@@ -390,6 +391,66 @@ int details(void) {
     if (shade(&a, 2, 0, 0).y <= shade(&a, 1, 0, 0).y) return 0;
     a.kind = BANNER;
     if (shade(&a, 0, K(45), 0).y <= shade(&a, 0, K(190), 0).y) return 0;
+    if (shade(&a, 3, K(280), K(420)).y < K(15)) return 0;
+    a.kind = JACK;
+    a.lit = Q;
+    a.light = (xyz){Q, Q, Q};
+    if (pigment(&a, 0, K(720), K(85)).y <= kinds[JACK].back[1]) return 0;
     a.kind = YELLOWLINE;
     return shade(&a, 2, 0, 0).y > 0;
+}
+
+// Compare the two real meshes with the protective volumes using the
+// painter's own bends, bank and world transform across the beat cycle.
+int containment(void) {
+    if (!setup(18000)) return -1;
+    for (int kind = 0; kind < SPECIES; kind++) {
+        unsigned ms = kind * 60000 + 18000;
+        company group;
+        company_at(ms, 0, &group);
+        if (kind == MANTA) ms = 18000;
+        for (int sample = 0; sample < 1024; sample++) {
+            unsigned index = kind == MANTA ? 0 : sample % group.count;
+            animal a = {.kind = kind, .index = index, .z = 12 * Q};
+            if (!swimmer_at(&lab.seeds, ms, kind == MANTA ? 2 : 0, index, &a.body)) return -2;
+            if (kind != JELLY && kind != MANTA && kind != TURTLE) {
+                a.body.depth = mul(kind == JACK     ? D(1320)
+                                   : kind == BANNER ? D(1120)
+                                   : kind == TUNA   ? D(1020)
+                                                    : D(950),
+                                   D(1090));
+                a.body.direction = unit((vec){ONE, (sample % 5 - 2) * ONE / 3, (sample % 7 - 3) * ONE / 4});
+            }
+            a.body.beat = sample * (kind == JELLY ? ONE : TAU) / 1024;
+            hull b = {.kind = kind};
+            school_body(&b, &a.body);
+            pose o = orient(&a, &lab.ocean, seconds(ms + sample * 97));
+            for (int cpu = 0; cpu < 2; cpu++) {
+                const fish_mesh *mesh = cpu ? &kinds[kind].cpu : &kinds[kind].full;
+                for (unsigned i = 0; i < mesh->count; i++) {
+                    const fish_vertex *v = mesh->vertices + i;
+                    int part = mag(v->part >> 8);
+                    if (kind == MANTA) {
+                        // The outer pectoral fins are excluded, the
+                        // central disc, horns and tail are protected.
+                        if (part == Q && mag(v->p[0] >> 8) > K(350)) continue;
+                    } else if (kind == TURTLE) {
+                        if (part >= 2 * Q) continue;
+                    } else if (kind != JELLY && part)
+                        continue;
+                    xyz p = deform(&o, v);
+                    xyz local = sum(gain(o.fw, p.x), sum(gain(o.up, p.y), gain(o.side, p.z)));
+                    xyz point = sum(small(a.body.position), gain(local, o.size));
+                    int k = 0;
+                    for (; k < 3; k++) {
+                        int64_t x = point.x - b.center[k].x, y = point.y - b.center[k].y,
+                                z = point.z - b.center[k].z;
+                        if (x * x + y * y + z * z <= (int64_t)b.radius[k] * b.radius[k]) break;
+                    }
+                    if (k == 3) return (kind + 1) * 10000000 + sample * 10000 + i;
+                }
+            }
+        }
+    }
+    return 0;
 }

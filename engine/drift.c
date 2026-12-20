@@ -240,18 +240,20 @@ typedef struct {
 static bool begin_reef(void *state, size_t capacity, const im_saver_config *cfg) {
     reef *r = state;
     if (capacity < sizeof *r || !init(&r->reference, sizeof r->reference, cfg)) return false;
-    school_init(&r->living, &r->reference.storage.seeds, cfg->seed);
+    school_init(&r->living, &r->grid, &r->reference.storage.seeds, cfg->seed);
     return true;
 }
 static void advance_reef(void *state) {
     reef *r = state;
-    school_step(&r->living, &r->grid);
+    school_step(&r->living, &r->grid, &r->reference.storage.seeds);
 }
 static void paint_reef(const void *state, const im_saver_config *cfg, canvas target, unsigned w, unsigned h) {
     const reef *r = state;
+    im_saver_config sample = *cfg;
+    sample.time_ms = (uint64_t)r->living.tick * 1000 / 60;
     if (cfg->use_test_pattern)
         im_engine_render(cfg, target.data);
     else
-        draw(cfg, target.data, r->reference.work, w, h, &r->living);
+        draw(&sample, target.data, r->reference.work, w, h, &r->living);
 }
 const saver_ops drift_live_ops = {sizeof(reef), _Alignof(reef), begin_reef, advance_reef, paint_reef, idle};

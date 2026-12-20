@@ -99,7 +99,7 @@ Bodies, not points. The operator asked for collision detection by name.
 **Chrome:** none while running.
 **Threat model:** no system call and no floating point; seeds are any bytes; a run lasts ten hours; fixed capacity, changing cast, fixed sea; steps come late and in bursts.
 
-**Corrected 2026-12-20:** Test the actual live 60 Hz path from initialization through every change of cast. Include both yellowline lanes, the other five bony kinds and the scheduled manta, turtle and jellyfish in world space including dives. Slow visitors keep their authored paths and have right of way. Require zero intersection of the three protective spheres after correction, stricter than 2 percent of the smaller diameter. Bound radii by the mesh sections they cover with clearance for bend and rounding. Retain transformed mesh containment as swimming changes in §3.
+**Corrected 2026-12-20:** Test the actual live 60 Hz path from initialization through every change of cast. Include both yellowline lanes, the other five bony kinds and the scheduled manta, turtle and jellyfish in world space including dives. Slow visitors keep their authored paths and have right of way. Require zero intersection of the three protective spheres after correction, stricter than 2 percent of the smaller diameter. Bound radii by the mesh sections they cover with clearance for bend and rounding. Retain transformed mesh containment as swimming changes in §3. Include the bony trunk, the central 35 percent of the manta disc with its tail and horns, the turtle shell and head and the jelly bell and tentacles. Exclude fins, including the outer pectoral wings and rowing flippers. Use world positions from one simulation tick for prediction, separation and painting. A projected crossing at distinct depths is permitted.
 
 **Build order:**
 
@@ -107,14 +107,14 @@ Bodies, not points. The operator asked for collision detection by name.
 2. Register in CMake and integrate into initialization and the live simulation before paint. Done when: tests cover overlapping and clear controls independently, including coincident clusters, grazing, head-on, rear, eighth-neighbour and mixed crossings. Guard motion between steps by swept tests or a measured bound, including burst delivery. Check the live player and demonstrate failures with the calls, prediction, a pair and separation disabled.
 3. Compare independent sphere distances after each step including initialization and rotation boundaries. Done when: prediction starts at least 30 ticks before independently computed contact with misses as controls. Separate within lane bounds, preserve integrated speed and heading during correction, and check continued displacement and correction size in moving encounters. Retain the §1 heading dot minimum of 0.98.
 
-- [ ] Give each fish a body of three balls along its bent spine in `engine/school_touch.c`. Done when: the body holds every point of the mesh but the fins, at every bend. Cheaper substitute: one ball.
-- [ ] See a meeting before it happens in `engine/school.c`. Done when: a fish steers round another at least half a second ahead in 1,000 crossing cases. Cheaper substitute: pushing apart after.
-- [ ] Part two bodies that still touch in `engine/school_touch.c`. Done when: after each step no overlap is deeper than 2 percent of a body's width, in an hour for each of 100 seeds. Cheaper substitute: a random jump.
-- [ ] Keep both moving on in `engine/school_touch.c`. Done when: no fish stops, spins or gains speed from a touch. Cheaper substitute: stopping both.
-- [ ] Keep fish and manta, and the two kinds of fish, apart in `engine/school_touch.c`. Done when: the same test passes for all pairs of kinds. Cheaper substitute: the school alone.
+- [x] Give each fish a body of three balls along its bent spine in `engine/school_touch.c`. Done when: the body holds every point of the mesh but the fins, at every bend. Cheaper substitute: one ball.
+- [x] See a meeting before it happens in `engine/school.c`. Done when: a fish steers round another at least half a second ahead in 1,000 crossing cases. Cheaper substitute: pushing apart after.
+- [x] Part two bodies that still touch in `engine/school_touch.c`. Done when: after each step no overlap is deeper than 2 percent of a body's width, in an hour for each of 100 seeds. Cheaper substitute: a random jump.
+- [x] Keep both moving on in `engine/school_touch.c`. Done when: no fish stops, spins or gains speed from a touch. Cheaper substitute: stopping both.
+- [x] Keep fish and manta, and the two kinds of fish, apart in `engine/school_touch.c`. Done when: the same test passes for all pairs of kinds. Cheaper substitute: the school alone.
 - [ ] Commit: `engine: fish never overlap`
 
-**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted. Run the 100 hourly seeds and ten-hour soak separately, plus §1 native and Windows hour comparison, warmed timing and all 15 Drift reference captures.
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted. Link `tools/check_contacts.c` against the freestanding engine objects. Run it with `0 100` for the hourly seeds and `12345 12346 10` for the ten-hour swept soak. Also run the §1 native and Windows hour comparison, warmed timing, `tools/check_school.py` and all 15 Drift reference captures.
 
 ## 3. Swimming as a fish swims
 

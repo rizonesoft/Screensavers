@@ -32,11 +32,11 @@ static int measure(int count) {
         samples[i] = 500000LL * 120;
     if (within(samples)) return 1;
     for (int i = 0; i < 300; i++)
-        school_step(&p, &g);
+        school_step(&p, &g, &streams);
     for (int i = 0; i < 21; i++) {
         int64_t start = cpu();
         for (int j = 0; j < 120; j++)
-            school_step(&p, &g);
+            school_step(&p, &g, &streams);
         samples[i] = cpu() - start;
     }
     bool ok = within(samples);
@@ -53,9 +53,9 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     puts("1000 grids, 100 seeds across all seven lanes and nine minutes, steering and current checks passed");
     scene_init(&streams, 12345);
-    school_init(&p, &streams, 12345);
+    school_init(&p, &g, &streams, 12345);
     if (measure(257)) return 3;
     while (p.tick < 8 * 3600)
-        school_step(&p, &g);
+        school_step(&p, &g, &streams);
     return measure(262);
 }

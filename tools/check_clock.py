@@ -1,6 +1,6 @@
 """Host checks for Clock. Put page references in scratch/crefWxH with design/check_preview.py --savers clock --size WxH --out DIR.
 
-cc -O3 -Iengine -shared -fPIC tests/clock_probe.c engine/{engine,clock_light,school,school_grid,drift_state,drift,sea,fish,fish_mesh,aurora,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,starfield_state,starfield,clouds}.c -o "$scratch/clock.so"
+cc -O3 -Iengine -shared -fPIC tests/clock_probe.c engine/{engine,clock_light,school,school_grid,school_touch,drift_state,drift,sea,fish,fish_mesh,aurora,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,starfield_state,starfield,clouds}.c -o "$scratch/clock.so"
 python3 tools/check_clock.py "$scratch/clock.so"
 """
 

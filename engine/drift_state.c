@@ -60,6 +60,8 @@ static real hidden(real age, int duration) {
     return x >= ONE ? 0 : ONE-mul(mul(x,x),3*ONE-2*x);
 }
 
+int school_drop(real age) { return narrow(26 * hidden(age, 12)); }
+
 void school_place(const population *p, const company *group, unsigned index, swimmer *body) {
     for (int j=0; j<LANES_COUNT; ++j) {
         habitat h=school_lane(j);
@@ -70,7 +72,7 @@ void school_place(const population *p, const company *group, unsigned index, swi
         }
         const agent *a=&p->fish[h.first+index];
         const real unit=ONE/65536;
-        body->position=(vec){a->position.x*unit,a->position.y*unit-26*hidden(group->age,12),a->position.z*unit};
+        body->position=(vec){a->position.x*unit,(a->position.y-school_drop(group->age))*unit,a->position.z*unit};
         body->direction=(vec){a->heading.x*unit,a->heading.y*unit,a->heading.z*unit};
         body->tone=a->tone*unit;
         // Estimate overhead occlusion from the other bodies in this
@@ -141,6 +143,12 @@ static void attributes(const school *s, const real *e, extended t, swimmer *out)
     out->tint = e[2];
     out->scar = e[1];
     out->id = e[3];
+}
+
+void school_form(int lane, const scene_seeds *seeds, unsigned index, uint64_t ms, swimmer *body) {
+    const instance *streams[LANES_COUNT] = {seeds->yellow, seeds->yellow + 120, seeds->jack,
+                                           seeds->sardine, seeds->barracuda, seeds->banner, seeds->tuna};
+    attributes(&schools[lane], streams[lane][index].v + 4, seconds(ms), body);
 }
 
 bool school_swimmer(const population *live, const scene_seeds *seeds, uint64_t ms,

@@ -9,6 +9,7 @@ from PIL import Image
 probe = ctypes.CDLL(sys.argv[1])
 folder = Path(sys.argv[2])
 folder.mkdir(exist_ok=True)
+assert probe.containment() == 0, "body mesh escaped its collision spheres"
 assert probe.details(), "lost gills, flippers, stripes or tail in shade"
 assert probe.replay(), "regular and burst playback differ"
 assert probe.rotation(), "identity or schedule changed across the rotation"
