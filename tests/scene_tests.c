@@ -102,8 +102,10 @@ static int view_tests(void) {
         TEST(aurora_at(&cfg,&s) && curtain_z(&s,r[1],r[2],&z),137);
         TEST(close_to(s.fold[r[1]],r[3]) && close_to(z,r[4]),138);
     }
-    for (int k=0; k<2; ++k) {
-        cfg.time_ms = k ? 36000000 : 3000;
+    TEST(COUNT(rotations) == COUNT(cameras) && COUNT(rotations) >= 20,172);
+    for (unsigned k=0; k<COUNT(rotations); ++k) {
+        const real *matrix = rotations[k]+1;
+        cfg.time_ms = rotations[k][0];
         TEST(aurora_at(&cfg,&s),139);
         TEST(close_to(s.pole.x,274193278466) && close_to(s.pole.y,877418491092) &&
              close_to(s.pole.z,603225212626),140);
@@ -111,7 +113,12 @@ static int view_tests(void) {
             vec p;
             TEST(sky_star(&s,&seeds,i,&p),141);
             real values[] = {XYZ(p)};
-            TEST(matches(values,sky_vectors[i]+k*3,3),142);
+            for (unsigned j=0; j<3; ++j) {
+                extended expected = 0;
+                for (unsigned l=0; l<3; ++l)
+                    expected += (extended)sky_vectors[i][l]*matrix[3*l+j];
+                TEST(close_to(values[j],expected/ONE),142);
+            }
         }
     }
     return 0;
@@ -119,6 +126,7 @@ static int view_tests(void) {
 
 static int sea_tests(void) {
     static sea state;
+    TEST(COUNT(water) >= 20*46 && COUNT(water)%46 == 0,173);
     for (unsigned i=0; i<COUNT(water); i+=46) {
         for (int k=0; k<2; ++k) {
             TEST(sea_at(water[i][0],k,&state),143);
@@ -156,19 +164,85 @@ static int drift_tests(void) {
     return 0;
 }
 
+/* Compare fields, excluding any compiler padding. */
+typedef struct {
+    flight f;
+    camera c;
+    sky s;
+    sea water[2];
+    company groups[3];
+    swimmer fish[3][420];
+    real z[3];
+    vec stars[2600];
+} observation;
+
+static bool observe(observation *o) {
+    uint64_t ms = cfg.time_ms;
+    if (!starfield_at(&cfg,&o->f) || !drift_at(&cfg,&o->c) || !aurora_at(&cfg,&o->s) ||
+        !sea_at(ms,false,&o->water[0]) || !sea_at(ms,true,&o->water[1])) return false;
+    for (unsigned k=0; k<3; ++k) {
+        if (!curtain_z(&o->s,k,ONE,&o->z[k]) || !company_at(ms,k,&o->groups[k]) ||
+            o->groups[k].count > COUNT(o->fish[k])) return false;
+        for (unsigned j=0; j<o->groups[k].count; ++j)
+            if (!swimmer_at(&seeds,ms,k,j,&o->fish[k][j])) return false;
+    }
+    for (unsigned i=0; i<COUNT(o->stars); ++i)
+        if (!sky_star(&o->s,&seeds,i,&o->stars[i])) return false;
+    return true;
+}
+
+static bool equal_fields(const real *a, const real *b, unsigned n) {
+    for (unsigned i=0; i<n; ++i) if (a[i]!=b[i]) return false;
+    return true;
+}
+
+#define VIEW(o) (o)->f.speed,(o)->f.roll,(o)->f.x,(o)->f.y,(o)->f.aspect, \
+    XYZ((o)->c.eye),XYZ((o)->c.forward),XYZ((o)->c.right),XYZ((o)->c.up), \
+    XYZ((o)->c.sun),XYZ((o)->c.sun_air),(o)->c.lens_x,(o)->c.lens_y, \
+    XYZ((o)->s.pole),(o)->s.angle,(o)->s.pitch,(o)->s.lens_x,(o)->s.lens_y
+#define ANIMAL(v) XYZ((v).position),XYZ((v).direction),(v).beat,(v).size,(v).depth, \
+    (v).bank,(v).tint,(v).scar,(v).cover,(v).tone
+
+static bool identical(const observation *a, const observation *b) {
+    real left[] = {VIEW(a)}, right[] = {VIEW(b)};
+    if (a->f.distance!=b->f.distance || !equal_fields(left,right,COUNT(left))) return false;
+    for (unsigned i=0; i<COUNT(a->stars); ++i) {
+        vec x=a->stars[i], y=b->stars[i];
+        if (x.x!=y.x || x.y!=y.y || x.z!=y.z) return false;
+    }
+    for (unsigned k=0; k<2; ++k) {
+        if (a->water[k].focus!=b->water[k].focus) return false;
+        for (unsigned j=0; j<46; ++j) {
+            wave x=a->water[k].waves[j], y=b->water[k].waves[j];
+            if (x.kx!=y.kx || x.kz!=y.kz || x.k!=y.k || x.amplitude!=y.amplitude ||
+                x.speed!=y.speed || x.phase!=y.phase) return false;
+        }
+    }
+    for (unsigned k=0; k<3; ++k) {
+        company x=a->groups[k], y=b->groups[k];
+        if (a->s.fold[k]!=b->s.fold[k] || a->z[k]!=b->z[k] ||
+            x.kind!=y.kind || x.age!=y.age || x.count!=y.count) return false;
+        for (unsigned j=0; j<x.count; ++j) {
+            real u[]={ANIMAL(a->fish[k][j])}, v[]={ANIMAL(b->fish[k][j])};
+            if (!equal_fields(u,v,COUNT(u))) return false;
+        }
+    }
+    return true;
+}
+
 static int seeks(void) {
     /* Replay identical observations after dense and sparse callbacks with
        an independent second instance between them. */
     scene_init(&other,UINT32_MAX);
     cfg.width=960; cfg.height=540;
-    flight direct, stepped;
+    static observation direct, stepped;
     swimmer original, replay, alternate;
     sky s;
     vec first, second, repeated;
     for (unsigned i=0; i<COUNT(cameras); ++i) {
         uint64_t ms = cameras[i][0];
         cfg.time_ms=ms;
-        TEST(starfield_at(&cfg,&direct) && aurora_at(&cfg,&s),159);
+        TEST(observe(&direct) && aurora_at(&cfg,&s),159);
         TEST(sky_star(&s,&seeds,i,&first) && sky_star(&s,&other,i,&second),160);
         TEST(first.x != second.x && sky_star(&s,&seeds,i,&repeated),161);
         TEST(first.x==repeated.x && first.y==repeated.y && first.z==repeated.z,162);
@@ -176,12 +250,11 @@ static int seeks(void) {
             for (unsigned j=0; j<60; j+=stride) {
                 uint64_t back = 1000-(j*1000)/60;
                 cfg.time_ms=ms>back ? ms-back : 0;
-                TEST(starfield_at(&cfg,&stepped),163);
+                TEST(observe(&stepped),163);
             }
             cfg.time_ms=ms;
-            TEST(starfield_at(&cfg,&stepped),164);
-            TEST(direct.distance==stepped.distance && direct.roll==stepped.roll &&
-                 direct.x==stepped.x && direct.y==stepped.y && direct.speed==stepped.speed,165);
+            TEST(observe(&stepped),164);
+            TEST(identical(&direct,&stepped),165);
         }
         TEST(swimmer_at(&seeds,ms%60000,0,0,&original) &&
              swimmer_at(&other,ms%60000,0,0,&alternate) &&

@@ -43,7 +43,7 @@ for(const [i,ms] of times.entries()){
   row(ms,w,h,...[...ref.flight(t,w,h),...ref.view(t,w,h),.235,.56*w/h,.56,t*.0022].map(q))
 }
 table('water',9)
-for(const ms of [0,3000,38000,140000,490000,12345678,36000000]){
+for(const ms of [...times,12345678]){
   for(const e of ref.spectrum){
     row(ms,e.kx,e.kz,...[e.k,e.a,e.w,ref.spectrum.focus,(e.p+e.w*ms/1000)%TAU,(e.p+e.w*ms*.0008)%TAU].map(q))
   }
@@ -55,14 +55,18 @@ for(let k=0;k<3;k++)for(let i=0;i<=100;i++){
     +.30*sin(x*1.45-k*1.1-s*2.9+.8*sin(x*.5+s))+.105*sin(x*3.6+s*6.1+k)+.034*sin(x*8.3-s*9.7+1.3*sin(x*2.1))
   row(ms,k,q(x),q(s),q(z))
 }
-table('sky_vectors',6)
+// Rotate the basis independently so every star can be checked at every time.
+table('rotations',10)
+for(const ms of times){
+  const a=ms*.0022/1000
+  row(ms,...[[1,0,0],[0,1,0],[0,0,1]].flatMap(d=>
+    add(scale(d,cos(a)),scale(cross(axis,d),sin(a)),scale(axis,dot(axis,d)*(1-cos(a)))).map(q)))
+}
+table('sky_vectors',3)
 const stars=Float32Array.from(ref.skySeeds)
 for(let i=0;i<2600;i++){
-  const y=stars[8*i]*2-1,f=stars[8*i+1]*6.2831853,r=sqrt(1-y*y),d=[r*cos(f),y,r*sin(f)]
-  row(...[3,36000].flatMap(t=>{
-    const a=t*.0022
-    return add(scale(d,cos(a)),scale(cross(axis,d),sin(a)),scale(axis,dot(axis,d)*(1-cos(a)))).map(q)
-  }))
+  const y=stars[8*i]*2-1,f=stars[8*i+1]*6.2831853,r=sqrt(1-y*y)
+  row(...[r*cos(f),y,r*sin(f)].map(q))
 }
 function smooth(x){x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 function fish(t,age,sc,v){
