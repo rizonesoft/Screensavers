@@ -36,7 +36,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
-| 1 | §1 | Fixed-point maths, random numbers and noise | §8 | [ ] |
+| 1 | §1 | Fixed-point maths, random numbers and noise | §8 | [x] |
 | 2 | §2 | Silk on the CPU | §6, §8 | [ ] |
 | 3 | §3 | Glyphfall on the CPU | §6, §8 | [ ] |
 | 4 | §4 | Windows screensaver contract | §2, §3, §7 | [ ] |
@@ -87,9 +87,12 @@ Run `cc -Iengine -fsanitize=undefined -fno-sanitize-recover=all -Dim_main=main t
 - [x] Write value noise and five-octave noise in `engine/noise.c`. Done when: each differs from the page's `vn` and `fbm` by under 1 in 4,096 over 10,000 points. Cheaper substitute: one octave.
 - [x] Test the existing size, time and seed refusals in `engine/engine.c` and `tools/saver_frames.c` as defined by §8. Preserve all uint32 seeds and uint64 millisecond values in the engine. Test CLI seconds 0 to 86400000, seeds 0 to 4294967295 and both size limits including just outside, expecting exit 1 and no frame on invalid input. Done when: the edge table passes, valid endpoint frames match independent expected pixels, equal low words with different high words including UINT64_MAX produce distinct test patterns and no input overflows under the undefined-behaviour sanitizer. Cheaper substitute: clamping in silence.
 - [x] Exercise each new numeric function with an independent check in `tests/engine_tests.c` and temporarily fault each production function in scratch. Done when: each planted fault makes its own test fail. Cheaper substitute: one test for all.
-- [ ] Commit: `engine: maths, random numbers and noise`
+- [x] Commit: `engine: maths, random numbers and noise`
 
 **Test checkpoint:** The host sanitizer and object inspection above pass, `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+
+> **Verified:** 2026-12-20 | §1 | 4baebbf7da3e0f4d0448e623d680aa666f6fab28
+> **Review:** `docs/reviews/d01-t01-s1.json`
 
 ## 2. Silk on the CPU
 
