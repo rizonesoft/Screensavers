@@ -1,0 +1,102 @@
+{
+  "ref": "D01 T01 \u00a76",
+  "title": "Frame loop, paint and pace",
+  "implementation_sha": "efaaa69b807a2ab7b3c997b56ffef4d26a289066",
+  "date": "2026-12-20",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-savers/D01-T01-s6.md",
+      "verdict": "fixed",
+      "writer_model": "gpt-6.3-astra"
+    }
+  ],
+  "checks": [
+    "python3 ../SDK/tools/app_build.py . -> Ran 55 tests in 637.803s, OK. Host UBSan passed, 14 faults caught, refusal of replacement buffers failed check 85."
+  ],
+  "completion": {
+    "report": "docs/reviews/01-savers/D01-T01-s6.md",
+    "verdict": "reconciled",
+    "candidate": "efaaa69b807a2ab7b3c997b56ffef4d26a289066",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [],
+    "writer_model": "gpt-6.3-astra"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-savers/D01-T01-s6.md",
+    "candidate": "16c2777fd963c7398701afbeb009ec7ae522e29a",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "gpt-6.3-astra"
+  },
+  "schedule_sha": "16c2777fd963c7398701afbeb009ec7ae522e29a",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 4,
+  "pass_cap": 33,
+  "writer_model": "gpt-6.3-astra",
+  "reconciliations": [
+    {
+      "run": "2026-12-20T03:42:57Z",
+      "candidate": "efaaa69b807a2ab7b3c997b56ffef4d26a289066",
+      "writer_model": "gpt-6.3-astra"
+    }
+  ]
+}

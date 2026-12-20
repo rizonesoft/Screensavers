@@ -41,7 +41,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 3 | §3 | Glyphfall on the CPU | §6, §8 | [ ] |
 | 4 | §4 | Windows screensaver contract | §2, §3, §7 | [ ] |
 | 5 | §5 | Settings windows | §4, §11, §14, §15, §16 | [ ] |
-| 6 | §6 | Frame loop, paint and pace | §1 | [ ] |
+| 6 | §6 | Frame loop, paint and pace | §1 | [x] |
 | 7 | §7 | Clock on the CPU | §6, §8 | [ ] |
 | 8 | §8 | Reference frames and their comparison | -- | [x] |
 | 9 | §9 | Six screensaver programs from one source | §4, §5 | [ ] |
@@ -237,9 +237,12 @@ One loop for all savers. The time decides the picture; a late frame costs size, 
 - [x] Lower the render size by 15 percent when frames are late and raise it when there is time, in `engine/frame.c`. Done when: a test clock that runs slow lowers it within 10 frames, never below half, and it does not swing back and forth. Cheaper substitute: dropping to half at once.
 - [x] Draw additive lines, soft discs, glows, sprites and fades in `engine/paint.c`. Done when: each equals its reference table, clipped at all four edges. Cheaper substitute: one brush.
 - [x] Enlarge a smaller render to the screen in `engine/paint.c`. Done when: a ramp stays a ramp within 1 step and no edge pixel is lost. Cheaper substitute: nearest pixel.
-- [ ] Commit: `engine: frames, paint and pace`
+- [x] Commit: `engine: frames, paint and pace`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+
+> **Verified:** 2026-12-20 | §6 | efaaa69b807a2ab7b3c997b56ffef4d26a289066
+> **Review:** `docs/reviews/d01-t01-s6.json`
 
 ## 7. Clock on the CPU
 
