@@ -95,8 +95,9 @@ Run `cc -Iengine -fsanitize=undefined -fno-sanitize-recover=all -Dim_main=main t
 > **Review:** `docs/reviews/d01-t01-s1.json`
 
 ## 2. Silk on the CPU
+> **Started:** 2026-12-20T05:26Z
 
-Silk is approved. Every quantity but one is constant down a column, so it is worked out once per column and the pixels are cheap.
+Silk is approved. Compute ribbon geometry once per column. Curl, coverage and thread filtering vary by pixel.
 
 **Phase:** 1
 **Needs:** none
@@ -107,19 +108,27 @@ Silk is approved. Every quantity but one is constant down a column, so it is wor
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
+**Corrected 2026-12-20:** The page defines curl relative to u, filters with both derivatives and dithers in bottom-up coordinates. Horizontal equal runs can exceed 24 even in the approved page. A one-pixel fault means translating the image, as in the design checker. Prove the following on the CPU without changing design limits.
+
+- Register Silk in ENGINE, stateless dispatch and live saver_ops. Compare both paths against the same three approved states. Preserve explicit test patterns. Exercise consecutive frames, 30 and 60 Hz, skips, independent instances, resize and sleep. Compare intermediate motion with the page and verify continuous changes without flashes.
+- Check 200 uniformly spaced pixel centres at 3, 17, 38, 71 and 140 seconds across all four ribbons including the front, at multiple sizes. Use independent page equations for normalized centre and width, curl offset, pixel curl at sampled rows and shine. Require absolute error below 1/4096.
+- Compare each thread contribution to independent samples with both quad derivatives through 4320p, including full suppression. Measure the strongest non-DC Fourier bin pair over total AC energy of the isolated mesh across a two-dimensional ribbon patch. Verify bottom-up sub-step dither against page values across dark gradients and check vertical RGB runs at 4K.
+- Guard renders at 1 x 1, both extreme aspects, reduced sizes and maximum dimensions through UINT64_MAX with varied seeds and unrelated settings. Check UBSan and freestanding code. Plant separate faults including each band, fade, missing and excessive dither, geometry, blend, dispatch and motion.
+- Measure single-thread CPU time outside the engine on the i5-11600K with optimized code. Report median warm 1080p cost at the actual live scale including enlargement after feeding frame costs back to §6. The 12 ms frame target is separate from §12's sustained one-fifth-core native measurement.
+
 **Build order:**
 
 1. Write `engine/silk.c`. Done when: its frames pass the GPU limits of `design/check_preview.py`.
-2. Cover it in `tests/engine_tests.c`. Done when: the checks fail on a planted fault.
+2. Cover it in tests registered from `tests/engine_tests.c`. Done when: the checks fail on a planted fault.
 
 - [ ] Work out centre, width, curl and shine of the four ribbons per column in `engine/silk.c` (`design/SPEC.md` "Silk"). Done when: each equals the page's value within 1 in 4,096 at 200 columns and 5 times. Cheaper substitute: a looped picture.
-- [ ] Blend field, glow and ribbons per pixel in the page's order in `engine/silk.c`. Done when: the three silk states pass `design/check_preview.py --candidate` at its own limits. Cheaper substitute: a gradient.
+- [ ] Blend field, glow and ribbons per pixel in the page's order in `engine/silk.c`. Done when: the three silk states pass `python3 design/check_preview.py --candidate DIR --savers silk` at 960 x 540 and with independent `--size` and `--out` page references via `--frames` at 1080p and 4K at its own limits. Cheaper substitute: a gradient.
 - [ ] Draw the thread noise at 46, 128 and 300 cycles with its fade in `engine/silk.c`. Done when: no ring pattern: the strongest single frequency in a ribbon holds under 5 percent of its energy. Cheaper substitute: evenly spaced lines.
-- [ ] Dither below one step in `engine/silk.c`. Done when: no run of equal values longer than 24 pixels crosses the top field at 3840 x 2160. Cheaper substitute: no dither.
-- [ ] Measure the frame in `tests/engine_tests.c`. Done when: a 1920 x 1080 frame takes under 12 ms on one core of the reference machine, or the painter draws at the size that does. Cheaper substitute: an unmeasured claim.
+- [ ] Dither below one step in `engine/silk.c`. Done when: no vertical run of equal RGB values longer than 24 pixels crosses the top field at 3840 x 2160. Cheaper substitute: no dither.
+- [ ] Measure the live frame in a host benchmark. Done when: a 1920 x 1080 frame takes under 12 ms on one core of the reference machine, or the painter draws at the size that does. Cheaper substitute: an unmeasured claim.
 - [ ] Commit: `engine: silk`
 
-**Test checkpoint:** `python3 tools/check_frames.py silk` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
+**Test checkpoint:** `python3 tools/check_frames.py silk` exits 0 on frames drawn by the built program, and fails when the painter is translated by one pixel.
 
 ## 3. Glyphfall on the CPU
 
