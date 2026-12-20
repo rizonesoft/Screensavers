@@ -37,7 +37,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
 | 1 | §1 | Fixed-point maths, random numbers and noise | §8 | [x] |
-| 2 | §2 | Silk on the CPU | §6, §8 | [ ] |
+| 2 | §2 | Silk on the CPU | §6, §8 | [x] |
 | 3 | §3 | Glyphfall on the CPU | §6, §8 | [ ] |
 | 4 | §4 | Windows screensaver contract | §2, §3, §7 | [ ] |
 | 5 | §5 | Settings windows | §4, §11, §14, §15, §16 | [ ] |
@@ -126,9 +126,12 @@ Silk is approved. Compute ribbon geometry once per column. Curl, coverage and th
 - [x] Draw the thread noise at 46, 128 and 300 cycles with its fade in `engine/silk.c`. Done when: no ring pattern: the strongest single frequency in a ribbon holds under 5 percent of its energy. Cheaper substitute: evenly spaced lines.
 - [x] Dither below one step in `engine/silk.c`. Done when: no vertical run of equal RGB values longer than 24 pixels crosses the top field at 3840 x 2160. Cheaper substitute: no dither.
 - [x] Measure the live frame in a host benchmark. Done when: a 1920 x 1080 frame takes under 12 ms on one core of the reference machine, or the painter draws at the size that does. Cheaper substitute: an unmeasured claim.
-- [ ] Commit: `engine: silk`
+- [x] Commit: `engine: silk`
 
 **Test checkpoint:** `python3 tools/check_frames.py silk` exits 0 on frames drawn by the built program, and fails when the painter is translated by one pixel.
+
+> **Verified:** 2026-12-20 | §2 | e0bcdca176694edb218c0961f10522e08d297e71
+> **Review:** `docs/reviews/d01-t01-s2.json`
 
 ## 3. Glyphfall on the CPU
 
