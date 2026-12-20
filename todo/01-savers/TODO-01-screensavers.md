@@ -209,6 +209,7 @@ Each saver opens its own window, on Windows through the Settings button and in I
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
 ## 6. Frame loop, paint and pace
+> **Started:** 2026-12-20T02:00Z
 
 One loop for all savers. The time decides the picture; a late frame costs size, never speed.
 
@@ -216,6 +217,14 @@ One loop for all savers. The time decides the picture; a late frame costs size, 
 **Needs:** none
 **Surface:** no
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Corrected 2026-12-20:** The original steps omitted timing inputs, allocation failures, independent pixels and executable wiring. Use the following definitions for the checks below.
+
+- In `engine/saver.h` keep §8's `im_saver_config` and stateless `im_engine_render` for single-frame requests. A live instance uses the same configuration and RGBA layout. The host supplies aligned private state, a full output and separate reduced buffer with explicit byte capacities. Reject invalid sizes, insufficient or overlapping buffers and backwards timestamps before callbacks or state changes. Call end once including cleanup after a failed init. Test failed init and resize, retry, interleaved guarded instances against isolated output, callback order and independent shutdown. Pass current calendar fields at paint time, including after sleep.
+- At start use a zero-based simulation and monotonic microseconds. At each display callback accumulate elapsed microseconds times 60 with remainder modulo 1000000. Exclude the whole gap above 133000 microseconds, retaining the remainder. Require 3600 steps after 60 seconds at each input rate. Exercise 132999, 133000, 133001, 10 seconds, maximum carry and immediate resumption. Never step more than eight times per callback.
+- Present first at start, then at the first refresh reaching each absolute deadline at min(refresh Hz, 60). Skip missed presentations. Using ceiling-rounded refresh times assert exact deadlines and 1440, 3600 and 3600 paints after start in 60 seconds at 24, 60 and 144 Hz. Use completed paint cost against that budget, separate from callback gaps. Three consecutive overruns lower scale through 100, 85, 70, 55 and 50 percent. Thirty consecutive costs below half budget raise one level. Otherwise reset the respective streak. Round dimensions up. Verify full recovery, alternating-load stability, odd sizes and identical steps.
+- In `engine/paint.h` and `engine/paint.c` use tightly packed opaque RGBA destinations. Clip before access. Saturating additive integer lines include both endpoints. Radial coverage is max(0, 1 - squared distance / squared radius), squared again for glows. Use nearest rounding for coverage and channel operations. Blend straight-alpha sprites over RGB and fade toward black. Test hand-computed pixel tables in guarded storage before implementation, including saturation, overlap, transparency, each edge, corners and fully clipped shapes. Enlarge by bilinear interpolation aligning endpoints, singleton axes sampling the first pixel. Test high contrast ramps, odd noninteger scaling, endpoints and singleton axes.
+- Register both sources in `CMakeLists.txt` and run from `tests/engine_tests.c`. Repeat §1 host sanitizer, freestanding dependency and instruction checks. Individually break lifecycle, stepping, stall handling, scheduling, recovery, brush operations and interpolation in scratch and confirm each fails.
 
 **Build order:**
 
