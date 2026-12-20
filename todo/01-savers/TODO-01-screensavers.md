@@ -414,6 +414,7 @@ A saver that nobody sees must cost nothing.
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
 ## 13. Scene state of stars, sky and sea
+> **Started:** 2026-12-20T03:44Z
 
 Both painters read the same numbers from here: where each star, wave, curtain, fish and camera is.
 
@@ -421,6 +422,15 @@ Both painters read the same numbers from here: where each star, wave, curtain, f
 **Needs:** none
 **Surface:** no
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+
+**Corrected 2026-12-20:** The original list predates the nine-kind cast and tests seed counts without checking layer membership. It leaves phase, pole rotation, time range and independent fixtures unspecified. Apply these checks to all items below.
+
+- Expose caller-owned state in `engine/scene.h` to both painters. Initialize immutable seed words in page order (particles, grain, sky, yellowline, snow, stars) and independent species streams. Match every canonical stored binary32 seed by integer rounding. Compare exact prefix membership, far distances, gains and counts for 11700 instances. Actual draws are verified by D01 T01 §14 and D01 T02 §6.
+- Evaluate from absolute milliseconds, dimensions and initialized seed without accumulating integration error. Test repeated initialization, different and interleaved seeds, seeks, skips and regular playback against direct evaluation. Cover sizes from 1 by 1 to 7680 by 4320 including extreme aspect ratios. Use wide fixed point for distance, phases and products. Compare at 20 or more instants through 36000 seconds, with wrap boundaries, full-run sanitizer sweeps and no narrower intermediate conversions.
+- Use independent page-derived fixtures. Require exact integer identities, counts and seed values, and absolute errors below 1/4096 for continuous coordinates, unit vectors, angles (modulo a turn), speeds, gains, distances, amplitude and focus. Include each normalized wave and its wrapped phase at both time scales (Drift 1, Aurora 0.8), full camera bases and lenses, both sun vectors, all 2600 rotated sky stars at multiple times, the pole and all three Aurora folds at 100 or more space-time samples each.
+- Compare Drift company slots and ages across minute and cycle boundaries, all instances at 3, 38, 140, 345 and 490 seconds plus times covering all nine kinds. Check positions, directions, sizes, beats, school variation, offscreen entry and exit, manta pass, turtle rowing and jelly pulses.
+- Add the four sources to `ENGINE` in `CMakeLists.txt` and register comparisons in the native test executable. Run host UBSan and the Windows test, check freestanding objects, and deliberately alter each production family to show the independent comparison fails.
+- Include the per-saver finish settings from the page, all 700 snow seeds and an arbitrary-coordinate curtain evaluator.
 
 **Build order:**
 
