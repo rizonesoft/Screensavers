@@ -2,6 +2,7 @@
 import concurrent.futures
 import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -504,7 +505,16 @@ class CheckFramesTests(unittest.TestCase):
         os.chmod(non_exec, 0o644)
         res = self._run_cf("--exe", str(non_exec), "--scratch", str(self.scratch), "silk")
         self.assertEqual(res.returncode, 2)
-        self.assertIn("failed launching saver-frames", res.stderr)
+        if CF.can_run_windows_exe():
+            self.assertIn("failed launching saver-frames", res.stderr)
+        else:
+            self.assertIn("cannot execute Windows binary", res.stderr)
+            self.assertIn("--candidate", res.stderr)
+            # Native Linux rejects the host before the OS sees the file.
+            # Exercise the real launch failure on that platform as well.
+            with mock.patch.object(CF, "can_run_windows_exe", return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "failed launching saver-frames"):
+                    CF.render_native_states(non_exec, ["silk-3"], (960, 540), self.root)
 
     def test_refuses_linked_txn_dir_and_unsafe_manifest_paths(self):
         # External directory targeted by a symlinked .check_preview_txn must never be touched or unlinked.
@@ -632,7 +642,8 @@ class CheckFramesTests(unittest.TestCase):
             (cand_dir / "silk-3.png").write_bytes(good_bytes)
             return res
 
-        with mock.patch.object(CF.subprocess, "run", side_effect=republish_during_cp):
+        with mock.patch.object(CF.subprocess, "run", side_effect=republish_during_cp), \
+                contextlib.redirect_stdout(io.StringIO()) as diagnostics:
             rc = CF.main([
                 "--frames", str(ref_dir),
                 "--candidate", str(cand_dir),
@@ -640,6 +651,7 @@ class CheckFramesTests(unittest.TestCase):
                 "silk",
             ])
         self.assertEqual(rc, 1)
+        self.assertIn("FAIL silk-3 [pixel_limit]", diagnostics.getvalue())
         self.assertFalse(txn.exists())
         # Diagnostics must still emit both artifacts for the failing snapshot generation despite the live republish.
         diff_jsons = list(self.scratch.rglob("silk-3-diff.json"))
@@ -803,7 +815,8 @@ class CheckFramesTests(unittest.TestCase):
             diag_scratch = self.root / "scratch_lock_err_mismatch"
             diag_scratch.mkdir()
             with mock.patch.object(CF.subprocess, "run", side_effect=capture_for_fail), \
-                    mock.patch.object(Path, "unlink", fail_snap_lock_unlink):
+                    mock.patch.object(Path, "unlink", fail_snap_lock_unlink), \
+                    contextlib.redirect_stdout(io.StringIO()) as diagnostics:
                 rc_both = CF.main([
                     "--frames", str(ref_dir),
                     "--candidate", str(mut_cand),
@@ -811,6 +824,7 @@ class CheckFramesTests(unittest.TestCase):
                     "aurora",
                 ])
             self.assertEqual(rc_both, 2)
+            self.assertIn("FAIL aurora-3 [pixel_limit]", diagnostics.getvalue())
             self.assertEqual(len(list(diag_scratch.rglob("aurora-3-diff.json"))), 1)
             self.assertEqual(len(list(diag_scratch.rglob("aurora-3-diff.png"))), 1)
         finally:

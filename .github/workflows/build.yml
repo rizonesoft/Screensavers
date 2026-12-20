@@ -58,11 +58,12 @@ jobs:
         with:
           path: ${{ matrix.tools }}
           key: tools-${{ matrix.os }}-${{ hashFiles('SDK/toolchain.json') }}
-      - name: A C23 compiler for the Linux program
+      - name: Mesa software rendering and a C23 compiler for Linux
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dri xauth xvfb
           if ! echo 'int x;' | cc -std=gnu23 -x c -c -o /dev/null - 2>/dev/null; then
-            sudo apt-get update
             sudo apt-get install -y gcc-14
             sudo update-alternatives --install /usr/bin/cc cc /usr/bin/gcc-14 100
             sudo update-alternatives --set cc /usr/bin/gcc-14
@@ -75,7 +76,13 @@ jobs:
         run: |
           python SDK/tools/bootstrap.py
           python SDK/tools/shaders.py ensure-compiler
+      - name: Build and test with a display for Firefox WebGL
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a python SDK/tools/app_build.py Screensavers
       - name: Build and test
+        if: runner.os == 'Windows'
         run: python SDK/tools/app_build.py Screensavers
 
   sanitizers:
