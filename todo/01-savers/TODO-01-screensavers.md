@@ -528,8 +528,9 @@ The same stars in the same places, with clouds at a size the processor can carry
 > **Review:** `docs/reviews/d01-t01-s14.json`
 
 ## 15. Aurora on the CPU
+> **Started:** 2026-12-20T11:08Z
 
-The land is traced once. The curtains are worked out per column, where their folds are.
+The land is traced once. The curtains are worked out per azimuth column, where their folds are.
 
 **Phase:** 1
 **Needs:** none
@@ -540,20 +541,23 @@ The land is traced once. The curtains are worked out per column, where their fol
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
+**Corrected 2026-12-20:** The pitched camera changes azimuth down a column. Share crossings by horizontal direction. Trace static terrain into a bounded angular cache independent of resolution so even a single frame has complete land. Include both production paths, shared scene state, isolated feature checks, timing and safety.
+
 **Build order:**
 
-1. Write `engine/aurora.c`. Done when: the tile check passes.
-2. Measure it. Done when: it settles at the frame rate.
+1. Implement and verify terrain, lighting, curtains, stars, water and finish. Done when: independent probes and feature removal controls distinguish each contribution.
+2. Register sources and engine tests in CMake, update host probes and wire engine dispatch and live saver_ops. Done when: native and live frames match at the same time and explicit test patterns still work.
+3. Check frames and playback. Done when: the checkpoint passes and the 1080p frame loop settles within the refresh budget.
 
-- [ ] Make the height field in `engine/fjord.c`. Done when: it equals the page's `peaks` within 1 percent at 10,000 points. Cheaper substitute: a drawn outline.
-- [ ] Trace the land once per size, a strip each frame, in `engine/fjord.c`. Done when: the first frame is out within 100 ms and the land is whole within 2 seconds. Cheaper substitute: a wait.
-- [ ] Find each curtain's crossings per column in `engine/aurora.c`. Done when: folds overlap as in the page and no step shows in a steep fold. Cheaper substitute: filled curves.
-- [ ] Mirror land, sky and curtains in the water with the sea's slopes in `engine/aurora.c`. Done when: the mirrored light is under its source and broken by waves. Cheaper substitute: a flipped picture.
-- [ ] Light the land from broad patches of the sky in `engine/aurora.c`. Done when: no streak runs down the land below a bright ray. Cheaper substitute: the pixel above.
-- [ ] Pass the tile check in `tools/check_frames.py --tiles aurora`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
+- [ ] Make the height field in `engine/fjord.c`. Done when: all four eroded channels agree with the page and detailed signed heights agree within 1 percent of the 2.50 span at 10,000 independent points. Cheaper substitute: a drawn outline.
+- [ ] Trace the land once and reuse across sizes. Done when: the complete first 1080p frame takes at most 100 ms from init, including the whole land within 2 seconds at 30 and 60 Hz, with independent instances, resize, scaling and failed capacity retry covered. Check silhouettes, wet rock, snow, trees, ridge shadows, sky occlusion and three haze ranges. Cheaper substitute: a wait.
+- [ ] Find all three curtain sheets' crossings by azimuth in `engine/aurora.c`. Done when: independent probes verify five halvings, overlapping folds, green body, magenta foot, violet top, edge gain and fade and subpixel continuity. Cheaper substitute: filled curves.
+- [ ] Use §13 camera, sheets, sky stars and sea. Done when: 2,600 stars rotate and dim towards the horizon behind land, and water mirrors land, sky and curtains under their sources through seven wave-dependent slopes, checked against independent positions and motion. Cheaper substitute: a flipped picture.
+- [ ] Light dark stationary land with broad sky patches. Done when: no narrow streak or black shore wedge appears, the Aurora bloom, exposure and sub-step dither are present and successive frames including startup pass flash checks. Cheaper substitute: the pixel above.
+- [ ] Pass the tile and composition checks in `tools/check_frames.py --tiles aurora`. Done when: all three states at 960 x 540, 1080p and 4K stay within 12 steps in every tile, a wrong moment fails and 120 live 1080p frames after 60 warm at 60 Hz have median cost including enlargement at most 16.67 ms at scale >= 50 percent with elapsed motion preserved. Sustained resource accounting stays in §12. Cheaper substitute: a look.
 - [ ] Commit: `engine: aurora on the CPU`
 
-**Test checkpoint:** `python3 tools/check_frames.py --tiles aurora` exits 0, and fails on a frame of another moment.
+**Test checkpoint:** `python3 tools/check_frames.py --tiles aurora` exits 0 and fails on a different moment. Check the larger independent references, feature controls and timings above. Run guarded live and stateless determinism at singleton, odd, extreme aspect and maximum dimensions with varied seeds, settings and extreme times, bounded work and storage, UBSan, freestanding dependency and instruction checks and `python3 ../SDK/tools/app_build.py .`.
 
 ## 16. Drift on the CPU
 
