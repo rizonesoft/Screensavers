@@ -20,11 +20,11 @@ Sections: 5 | Checklist items: 43
 
 ### Phase 1: Engine and CPU painters
 
-Sections: 11 | Checklist items: 69
+Sections: 11 | Checklist items: 70
 
 | Status | Reference   | Deliverable                                         | Needs       | Items |
 | ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
-| [ ]    | D01 T01 §1  | Fixed-point maths, random numbers and noise         | none        | 7     |
+| [ ]    | D01 T01 §1  | Fixed-point maths, random numbers and noise         | none        | 8     |
 | [ ]    | D01 T01 §6  | Frame loop, paint and pace                          | none        | 7     |
 | [ ]    | D01 T01 §2  | Silk on the CPU                                     | none        | 6     |
 | [ ]    | D01 T01 §3  | Glyphfall on the CPU                                | none        | 7     |
@@ -111,4 +111,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 5/54 verified sections, 2 ready to run now.
 
-Checklist: 43/335 items completed (includes Commit items).
+Checklist: 43/336 items completed (includes Commit items).

@@ -56,25 +56,32 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 18 | §18 | Align 22-state wording in frame checker tests | §8 | [ ] |
 
 ## 1. Fixed-point maths, random numbers and noise
+> **Started:** 2026-12-20T00:11Z
 
 Every saver needs the same sums on every machine. The random numbers are those of the design, or no star or fish lands where the frames have it.
 
 **Phase:** 1
 **Needs:** none
 **Surface:** no
-**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver. Windows and Impossible OS consume untrusted numeric inputs. Offline Python 3 on WSL reads trusted checkout files only and emits tables to stdout without shared files, path arguments or concurrent state.
+
+**Corrected 2026-12-20:** Section 8 shipped configuration in `engine/engine.h` instead of the proposed `engine/saver.h`. Test the actual validation and parsing boundaries. The design now has 22 reference states. Specify the numeric precision before implementation.
+
+Use signed Q16.16 inputs and outputs with absolute error at most 4 units for sine and cosine (all turns), square root (nonnegative), exponential (from -10 to 10) and power (base 0 to 1, exponent 1 to 8). Test endpoints and at least 1,000 samples per function against Python math. Document behavior outside these intervals. Compare hashes as exact high 24 bits per channel, including negative cells and positive wrap periods for h3. Compare noise on signed Q16.16 coordinates spanning -128 to 128 including lattice boundaries against double precision evaluation of the page formulas. Keep all engine arithmetic defined for every bit pattern.
 
 **Build order:**
 
-1. Write `engine/maths.c`. Done when: every function is inside its stated error.
+1. Generate independent test vectors from the formulas in `design/screensavers.html` and Python math, then write `engine/maths.c`. Done when: every function is inside its stated error.
 2. Write `engine/random.c`. Done when: the first 2,800 rows equal the page's `particles`.
+3. Link all three modules through `CMakeLists.txt` and exercise them in `tests/engine_tests.c`. Done when: Windows and host sanitizer runs pass and one deliberate production mutation per function fails its corresponding check.
 
+- [ ] Generate committed test vectors with `tools/make_tables.py` using the page formulas above. Done when: regeneration matches byte for byte and missing or changed source formulas fail with a diagnostic and nonzero exit before output. Cheaper substitute: using engine results as expectations.
 - [ ] Write sine, cosine, square root, power and exponential in fixed point in `engine/maths.c`. Done when: each is within its error in `engine/maths.h` of a table made by `tools/make_tables.py`. Cheaper substitute: floating point.
 - [ ] Write `rand_next` with the seed 12345 and multiplier of `rand` in `design/screensavers.html`, in `engine/random.c`. Done when: the first 16,800 numbers equal those the page gives, from a committed table. Cheaper substitute: a generator of our own.
 - [ ] Write the hashes `h1`, `h3` and `h4` of the page in `engine/random.c`. Done when: 10,000 inputs each equal a table read from the page. Cheaper substitute: a float hash.
 - [ ] Write value noise and five-octave noise in `engine/noise.c`. Done when: each differs from the page's `vn` and `fbm` by under 1 in 4,096 over 10,000 points. Cheaper substitute: one octave.
-- [ ] Refuse a size, time or seed out of range in `engine/saver.h`'s checks. Done when: the edge table passes and no input overflows under the undefined-behaviour sanitizer. Cheaper substitute: clamping in silence.
-- [ ] Plant a fault in each function in `tests/engine_tests.c`. Done when: each planted fault makes its own test fail. Cheaper substitute: one test for all.
+- [ ] Refuse a size, time or seed out of range in `engine/engine.c` and `tools/saver_frames.c` as defined by §8. Preserve all uint32 seeds and uint64 millisecond values in the engine. Test CLI seconds 0 to 86400000, seeds 0 to 4294967295 and both size limits including just outside, expecting exit 1 and no frame on invalid input. Done when: the edge table passes and no input overflows under the undefined-behaviour sanitizer. Cheaper substitute: clamping in silence.
+- [ ] Exercise each new numeric function with an independent check in `tests/engine_tests.c` and temporarily fault each production function in scratch. Done when: each planted fault makes its own test fail. Cheaper substitute: one test for all.
 - [ ] Commit: `engine: maths, random numbers and noise`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
