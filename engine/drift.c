@@ -1,0 +1,195 @@
+#include "drift.h"
+#include "fish.h"
+
+typedef struct {
+    scene_seeds seeds;
+    shoal school;
+    water ocean;
+    xyz glow[RAYS * 2];
+    uint64_t image[WATER];
+} dive;
+
+static uint64_t hdr(xyz c) {
+    return (uint64_t)low(c.x, 2097151) | ((uint64_t)low(c.y, 2097151) << 21) |
+           ((uint64_t)low(c.z, 2097151) << 42);
+}
+static xyz unpack_hdr(uint64_t c) { return (xyz){c & 2097151, (c >> 21) & 2097151, c >> 42}; }
+static xyz glow_at(const xyz *p, int w, int h, int x, int y) {
+    x = high(0, low((w - 1) * Q, x));
+    y = high(0, low((h - 1) * Q, y));
+    p += (y >> 16) * w + (x >> 16);
+    int r = (x >> 16) + 1 < w, b = (y >> 16) + 1 < h ? w : 0;
+    return blend(blend(p[0], p[r], x & 65535), blend(p[b], p[b + r], x & 65535), y & 65535);
+}
+static void bloom(xyz *p, int w, int h, int levels) {
+    if (!levels || (w == 1 && h == 1)) return;
+    int a = (w + 1) / 2, b = (h + 1) / 2;
+    xyz *next = p + w * h;
+    for (int y = 0; y < h; y += 2)
+        for (int x = 0; x < w; x += 2) {
+            xyz *c = p + y * w + x;
+            int i = x + 1 < w, j = y + 1 < h ? w : 0;
+            next[(y / 2) * a + x / 2] = gain(sum(sum(c[0], c[i]), sum(c[j], c[j + i])), Q / 4);
+        }
+    bloom(next, a, b, levels - 1);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            xyz c = glow_at(next, a, b, x * Q / 2 - Q / 4, y * Q / 2 - Q / 4);
+            p[y * w + x] = sum(p[y * w + x], gain(c, K(800)));
+        }
+}
+static inline void emit(uint8_t *p, uint64_t c, int x, int y) {
+    c += (ign(x, y) >> 10) * LANES;
+    p[0] = c >> 6;
+    p[1] = c >> 27;
+    p[2] = c >> 48;
+    p[3] = 255;
+}
+static void sea_image(dive *n, int w, int h, uint8_t *pixels) {
+    const water *s = &n->ocean;
+    int a = s->w, b = s->h, nx = s->nx, ny = s->ny;
+    for (int y = 0; y < b; y++)
+        for (int x = 0; x < a; x++) {
+            xyz c = surface(s, (2 * x + 1) * Q / (2 * a), (2 * y + 1) * Q / (2 * b));
+            n->image[y * a + x] = hdr(c);
+            int k = (y / 2) * nx + x / 2;
+            xyz light = gain(c, smooth(K(350), K(1500), high(c.x, high(c.y, c.z))));
+            if (!(x & 1) && !(y & 1))
+                n->glow[k] = light;
+            else
+                n->glow[k] = sum(n->glow[k], light);
+        }
+    bloom(n->glow, nx, ny, 3);
+    int exposure = narrow(finish[IM_SAVER_DRIFT].exposure),
+        strength = narrow(finish[IM_SAVER_DRIFT].strength);
+    for (int y = 0; y < b; y++)
+        for (int x = 0; x < a; x++) {
+            int i = y * a + x, u = (2 * x + 1) * Q / (2 * a), v = (2 * y + 1) * Q / (2 * b);
+            xyz c = unpack_hdr(n->image[i]),
+                glow = glow_at(n->glow, nx, ny, x * Q / 2 - Q / 4, y * Q / 2 - Q / 4);
+            c = sum(c, gain(glow, strength / 4));
+            c = gain(c, times(exposure, vignette(u, v)));
+            n->image[i] =
+                (film(c.x) >> 2) | ((uint64_t)(film(c.y) >> 2) << 21) | ((uint64_t)(film(c.z) >> 2) << 42);
+        }
+    uint64_t step = ((uint64_t)a << 32) / w;
+    for (int y = 0; y < h; y++) {
+        int v = high(0, low((b - 1) * Q, (int)((int64_t)(2 * y + 1) * b * Q / (2 * h)) - Q / 2));
+        uint64_t *lo = n->image + (v >> 16) * a, *hi = lo + ((v >> 16) + 1 < b ? a : 0);
+        // Exact 4:1 centres share the same two columns for four samples.
+        if (4 * a == w) {
+            int f = (v & 65535) >> 9;
+            uint64_t left = lerp_rgb(lo[0], hi[0], f);
+            emit(pixels, left, 0, h - 1 - y);
+            emit(pixels + 4, left, 1, h - 1 - y);
+            pixels += 8;
+            for (int i = 1; i < a; i++) {
+                uint64_t right = lerp_rgb(lo[i], hi[i], f);
+                for (int j = 0; j < 4; j++)
+                    emit(pixels + 4 * j, lerp_rgb(left, right, 16 + 32 * j), 4 * i - 2 + j, h - 1 - y);
+                pixels += 16;
+                left = right;
+            }
+            emit(pixels, left, w - 2, h - 1 - y);
+            emit(pixels + 4, left, w - 1, h - 1 - y);
+            pixels += 8;
+            continue;
+        }
+        uint64_t left = 0, right = 0, pos = step / 2;
+        int last = -1;
+        for (int x = 0; x < w; x++, pos += step) {
+            int u = high(0, low((a - 1) * Q, (int)(pos >> 16) - Q / 2)), i = u >> 16;
+            if (i != last) {
+                left = last >= 0 && i == last + 1 ? right : lerp_rgb(lo[i], hi[i], (v & 65535) >> 9);
+                int r = low(a - 1, i + 1);
+                right = lerp_rgb(lo[r], hi[r], (v & 65535) >> 9);
+                last = i;
+            }
+            emit(pixels, lerp_rgb(left, right, (u & 65535) >> 9), x, h - 1 - y);
+            pixels += 4;
+        }
+    }
+}
+static int cycle(extended a, int period) {
+    // Reduce the whole part first. Its magnitude fits even at UINT64_MAX.
+    int64_t r = ((int64_t)(a >> 40) % period) * Q + ((a >> 24) & 65535);
+    return (int)(r < 0 ? r + period * Q : r);
+}
+static xyz speck(const real *r, extended t) {
+    return (xyz){cycle(22 * r[0] + product(t, D(90)) + sine_r(product(t, D(110)) + 9 * r[4]) / 2, 22) -
+                     11 * Q,
+                 cycle(12 * r[1] - product(t, mul(D(50), D(400) + r[5])), 12) - K(17500),
+                 cycle(15 * r[2] + product(t, D(40)), 15) - K(15600)};
+}
+static void snow(const dive *n, int w, int h, extended t, uint8_t *pixels) {
+    const water *s = &n->ocean;
+    for (int i = 0; i < 700; i++) {
+        const real *r = n->seeds.snow[i].v;
+        xyz p = speck(r, t);
+        screen_point a = project(s, p, w, h);
+        if (!a.z || a.x < -h / 10 || a.y < -h / 10 || a.x >= 16 * w + h / 10 || a.y >= 16 * h + h / 10)
+            continue;
+        int d = length_q((xyz){p.x, p.y - s->eye, p.z});
+        if (d <= Q) continue;
+        int size = divq(h * times(184 + times(K(6), fifth(narrow(r[6]))), K(2200)), d);
+        int radius = high(13, low(h * 16 / 540, size >> 13));
+        int alpha = size >= K(1600) ? Q : divq(sq(size), K(2560));
+        alpha = times(alpha, times(smooth(Q, K(2400), d), fall(times(d, K(160)))));
+        alpha = times(alpha, K(400) + times(K(600), narrow(r[7])));
+        int light = K(100) + times(focus_at(s, p, false) / 2, fall(-times(p.y, K(90))));
+        int beam = shaft_at(s, a.x * 4096 / w, a.y * 4096 / h);
+        int energy = times(times(alpha, light), K(550) + low(K(350), beam));
+        for (int y = high(0, (a.y - radius) >> 4); y <= low(h - 1, (a.y + radius) >> 4); y++)
+            for (int x = high(0, (a.x - radius) >> 4); x <= low(w - 1, (a.x + radius) >> 4); x++) {
+                int dx = x * 16 + 8 - a.x, dy = y * 16 + 8 - a.y;
+                int f = times(energy, Q - smooth(K(23), Q, divq(dx * dx + dy * dy, radius * radius)));
+                if (!f) continue;
+                uint8_t *pixel = pixels + 4 * (y * w + x);
+                const int tint[] = {K(280), K(620), K(680)};
+                for (int j = 0; j < 3; j++)
+                    pixel[j] = (film(8 * linear[pixel[j]] + times(f, tint[j])) + 128) >> 8;
+            }
+    }
+}
+static void draw(const im_saver_config *cfg, uint8_t *pixels, dive *n, unsigned w, unsigned h) {
+    im_saver_config view = *cfg;
+    view.width = w;
+    view.height = h;
+    water_init(&n->ocean, &view, cfg->width, cfg->height);
+    sea_image(n, cfg->width, cfg->height, pixels);
+    fish_draw(&n->school, &n->ocean, &n->seeds, cfg, pixels);
+    snow(n, cfg->width, cfg->height, seconds(cfg->time_ms), pixels);
+}
+size_t drift_bytes(void) { return sizeof(dive); }
+bool drift_render(const im_saver_config *cfg, uint8_t *pixels) {
+    canvas work = {cfg->workspace, cfg->workspace_bytes, 0, 0};
+    if (!work.data || work.bytes < sizeof(dive) || (uintptr_t)work.data % _Alignof(dive) ||
+        work.bytes - 1 > UINTPTR_MAX - (uintptr_t)work.data ||
+        !canvas_disjoint(work, (canvas){pixels, 4u * cfg->width * cfg->height, 0, 0}) ||
+        !canvas_disjoint(work, (canvas){(uint8_t *)cfg, sizeof *cfg, 0, 0}))
+        return false;
+    scene_init(&((dive *)cfg->workspace)->seeds, cfg->seed);
+    draw(cfg, pixels, cfg->workspace, cfg->width, cfg->height);
+    return true;
+}
+
+typedef struct {
+    dive *work;
+    dive storage;
+} playback;
+static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
+    if (capacity < sizeof(playback) || cfg->saver != IM_SAVER_DRIFT) return false;
+    playback *s = state;
+    s->work = &s->storage;
+    scene_init(&s->storage.seeds, cfg->seed);
+    return true;
+}
+static void paint(const void *state, const im_saver_config *cfg, canvas target, unsigned w, unsigned h) {
+    const playback *s = state;
+    if (cfg->use_test_pattern)
+        im_engine_render(cfg, target.data);
+    else
+        draw(cfg, target.data, s->work, w, h);
+}
+static void idle(void *state) { (void)state; }
+const saver_ops drift_ops = {sizeof(playback), _Alignof(playback), init, idle, paint, idle};

@@ -4,7 +4,7 @@ A program for Windows and, later, Impossible OS, built on Impossible SDK. Status
 
 ## The six
 
-Silk, Aurora, Drift, Starfield, Glyphfall and Clock. Their design is in [`design/`](design/SPEC.md): open [`design/screensavers.html`](design/screensavers.html) in a browser to see them move. The programs are not built yet.
+Silk, Aurora, Drift, Starfield, Glyphfall and Clock. Their design is in [`design/`](design/SPEC.md): open [`design/screensavers.html`](design/screensavers.html) in a browser to see them move. All six have CPU painters. The Windows program is still in development.
 
 ## Build
 

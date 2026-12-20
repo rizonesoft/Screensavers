@@ -1,3 +1,4 @@
+#include "drift.h"
 #include "aurora.h"
 #include "starfield.h"
 #include "clock.h"
@@ -49,8 +50,7 @@ static uint32_t mix32(uint32_t h, uint32_t v) {
     return h;
 }
 
-/* Deterministic reference-harness painter (used when cfg->use_test_pattern is true, and as
-   the pre-Phase-1 fallback until each saver's production painter is installed). No floats,
+/* Explicit deterministic reference-harness painter. No floats,
    no OS calls; every input field contributes to the output pixels. */
 static bool render_test_pattern(const im_saver_config *cfg, uint8_t *rgba_pixels) {
     uint32_t h = 0x811c9dc5u;
@@ -98,13 +98,16 @@ static bool render_test_pattern(const im_saver_config *cfg, uint8_t *rgba_pixels
 }
 
 size_t im_engine_workspace_bytes(const im_saver_config *cfg) {
+    if (cfg && cfg->saver == IM_SAVER_DRIFT && !cfg->use_test_pattern) return drift_bytes();
     return cfg && cfg->saver == IM_SAVER_AURORA && !cfg->use_test_pattern ? aurora_bytes() : 0;
 }
 
 bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
     if (!im_engine_validate_config(cfg) || rgba_pixels == NULL) return false;
+    canvas output = {rgba_pixels, 4u * cfg->width * cfg->height, cfg->width, cfg->height};
+    if (!canvas_valid(output) ||
+        !canvas_disjoint(output, (canvas){(uint8_t *)cfg, sizeof *cfg, 0, 0})) return false;
     if (cfg->use_test_pattern) return render_test_pattern(cfg, rgba_pixels);
-    /* Production painter dispatch: Phase 1 (§2, §3, §7, §14, §15, §16) replaces each case. */
     switch (cfg->saver) {
         case IM_SAVER_SILK:
             silk_render(cfg,rgba_pixels);
@@ -121,7 +124,7 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
         case IM_SAVER_AURORA:
             return aurora_render(cfg, rgba_pixels);
         case IM_SAVER_DRIFT:
-            return render_test_pattern(cfg, rgba_pixels);
+            return drift_render(cfg, rgba_pixels);
         default:
             return false;
     }

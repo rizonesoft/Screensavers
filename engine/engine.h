@@ -47,4 +47,5 @@ bool im_engine_validate_config(const im_saver_config *cfg);
 /* Before rendering, supply this many writable bytes in cfg->workspace.
    A zero result needs no storage. Nothing is retained across requests. */
 size_t im_engine_workspace_bytes(const im_saver_config *cfg);
+/* The tightly packed RGBA destination must be separate from cfg and workspace. */
 bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels);

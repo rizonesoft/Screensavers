@@ -2,7 +2,7 @@
 #include "fjord.h"
 #include "noise.h"
 #include "maths.h"
-#include "aurora_tables.h"
+#include "ocean.h"
 
 /* Radiance grid in ray slopes (x/z,y/z), independent of pitch.
    Four sub-rays per column, with height varying along the column. */
@@ -34,22 +34,9 @@ typedef struct {
     uint64_t lines[2][WIDTH];
     sea spectrum;
 } night;
-static int divq(int a, int b) { return (int)((int64_t)a * Q / b); }
-static int mag(int x) { return x < 0 ? -x : x; }
-static int sq(int a) { return times(a, a); }
-static int sat(int a) { return high(0, low(Q, a)); }
-static int narrow(real a) { return (int)(a >> 24); }
-static xyz sum(xyz a, xyz b) { return (xyz){a.x + b.x, a.y + b.y, a.z + b.z}; }
-static xyz gain(xyz a, int b) { return (xyz){times(a.x, b), times(a.y, b), times(a.z, b)}; }
-static xyz blend(xyz a, xyz b, int t) { return (xyz){mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)}; }
 static xyz unpack(radiance p) { return (xyz){8 * p.r, 8 * p.g, 8 * p.b}; }
 static radiance pack(xyz c) {
     return (radiance){low(65535, c.x >> 3), low(65535, c.y >> 3), low(65535, c.z >> 3)};
-}
-static int inv_length(int a, int b) {
-    unsigned r = Q + sq(a) + sq(b);
-    int shift = (15 - __builtin_clz(r)) / 2;
-    return inverse_length[(r >> (6 + shift * 2)) - 1024] >> shift;
 }
 static int hash_time(extended t, int rate) { return (int)(uint32_t)(product(t, D(rate)) >> 24); }
 static int noise(int x, int y, int u, int v) { return vn((int)((unsigned)x + u), (int)((unsigned)y + v)); }
@@ -252,10 +239,6 @@ static slope wave_at(const night *n, int x, int y) {
     return interpolate(interpolate(n->waves[j][i], n->waves[j][k], u & 65535),
                        interpolate(n->waves[m][i], n->waves[m][k], u & 65535), v & 65535);
 }
-static int ign(int x, int y) {
-    unsigned phase = (unsigned)(2 * x + 1) * 1125928u + (unsigned)(2 * y + 1) * 97931u;
-    return (int)(((uint64_t)(phase & 33554431u) * 3472289u) >> 25) & 65535;
-}
 typedef struct {
     int x, y;
 } source_pixel;
@@ -303,13 +286,6 @@ static xyz water(const night *n, int a, int b, int u, int jitter, int phase) {
     return blend(c, sum((xyz){197, 754, 1180}, horizon(n, u)), times(K(550), fall(-dy * 60)));
 }
 static int clamp_x(int a) { return high(-12 * Q, low(12 * Q, a)); }
-static int vignette(int u, int v) { return Q - times(K(420), sq(u - Q / 2) + sq(v - Q / 2)); }
-/* Three 14-bit sub-step colours in 21-bit lanes, leaving room for
-   seven bits of bilinear weights. The high lane ends at bit 62. */
-#define LANES (1ULL + (1ULL << 21) + (1ULL << 42))
-static uint64_t lerp_rgb(uint64_t a, uint64_t b, unsigned f) {
-    return ((a * 128 + (b - a) * f) >> 7) & (16383 * LANES);
-}
 static void line(night *n, uint64_t *row, int count, int j, int rows, int phase) {
     /* Below the waterline, take seven rays per wider footprint. */
     bool sea_pixel = j >= SHORE;
