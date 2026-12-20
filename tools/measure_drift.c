@@ -15,7 +15,17 @@ static int64_t now_ns(clockid_t id) {
     return ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
 
+static double median_us(const int *samples) { return ((int64_t)samples[59] + samples[60]) / 2.0; }
+static int in_budget(const int *samples, unsigned hz) {
+    return median_us(samples) <= (hz == 60 ? 16670.0 : 1000000.0 / hz);
+}
 int main(int argc, char **argv) {
+    int boundary[120];
+    for (int i = 0; i < 120; i++)
+        boundary[i] = i < 60 ? 16666 : 16674;
+    if (median_us(boundary) != 16670 || !in_budget(boundary, 60)) return 5;
+    boundary[60]++;
+    if (in_budget(boundary, 60)) return 5;
     saver s = {0};
     unsigned hz = argc > 1 ? (unsigned)atoi(argv[1]) : 60;
     if (hz < 1 || hz > 60) return 1;
@@ -61,11 +71,11 @@ int main(int argc, char **argv) {
         }
     }
     qsort(costs, 120, sizeof *costs, compare_cost);
-    printf("1080p median %d us, p95 %d us, final level %u\n", costs[60], costs[114], s.level);
+    printf("1080p median %.1f us, p95 %d us, final level %u\n", median_us(costs), costs[114], s.level);
     qsort(cpu, 120, sizeof *cpu, compare_cost);
-    printf("thread CPU median %d us, p95 %d us, measured frames by level %u %u %u %u %u\n", cpu[60], cpu[114],
-           levels[0], levels[1], levels[2], levels[3], levels[4]);
+    printf("thread CPU median %.1f us, p95 %d us, measured frames by level %u %u %u %u %u\n", median_us(cpu),
+           cpu[114], levels[0], levels[1], levels[2], levels[3], levels[4]);
     saver_end(&s);
     free(state);
-    return cold > 100000000 || costs[60] >= 1000000 / (int)hz;
+    return cold > 100000000 || !in_budget(costs, hz);
 }

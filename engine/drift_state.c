@@ -92,6 +92,7 @@ static void fish_at(const school *s, const real *r, extended t, real age, swimme
     out->beat = phase_r(product(product(t,s->form[1]),D(850)+mul(D(300),e[1]))+60*e[2]);
     out->tint = e[2];
     out->scar = e[1];
+    out->id = e[3];
 }
 
 bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned index, swimmer *out) {

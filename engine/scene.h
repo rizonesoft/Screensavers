@@ -24,7 +24,7 @@ typedef struct { vec eye, forward, right, up, sun, sun_air; real lens_x,lens_y; 
 typedef struct { enum species kind; unsigned count; real age; } company;
 typedef struct {
     vec position, direction;
-    real beat, size, depth, bank, tint, scar, cover, tone;
+    real beat, size, depth, bank, tint, scar, cover, tone, id;
 } swimmer;
 typedef struct { vec pole; real angle, pitch, lens_x, lens_y; extended fold[3]; } sky;
 

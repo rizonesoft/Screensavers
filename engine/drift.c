@@ -5,7 +5,8 @@ typedef struct {
     scene_seeds seeds;
     shoal school;
     water ocean;
-    xyz glow[RAYS * 2];
+    xyz glow[RAYS * 3 / 2];
+    uint16_t covered[WATER];
     uint64_t image[WATER];
 } dive;
 
@@ -13,7 +14,6 @@ static uint64_t hdr(xyz c) {
     return (uint64_t)low(c.x, 2097151) | ((uint64_t)low(c.y, 2097151) << 21) |
            ((uint64_t)low(c.z, 2097151) << 42);
 }
-static xyz unpack_hdr(uint64_t c) { return (xyz){c & 2097151, (c >> 21) & 2097151, c >> 42}; }
 static xyz glow_at(const xyz *p, int w, int h, int x, int y) {
     x = high(0, low((w - 1) * Q, x));
     y = high(0, low((h - 1) * Q, y));
@@ -45,15 +45,39 @@ static inline void emit(uint8_t *p, uint64_t c, int x, int y) {
     p[2] = c >> 48;
     p[3] = 255;
 }
-static void sea_image(dive *n, int w, int h, uint8_t *pixels) {
+static composition sea_image(dive *n, int w, uint8_t *pixels) {
+    const water *s = &n->ocean;
+    int a = s->w, b = s->h;
+    for (int y = 0; y < b; y++)
+        for (int x = 0; x < a; x++) {
+            n->image[y * a + x] = hdr(surface(s, (2 * x + 1) * Q / (2 * a), (2 * y + 1) * Q / (2 * b)));
+            n->covered[y * a + x] = 0;
+        }
+    return (composition){pixels, n->covered, n->image, w, a};
+}
+static xyz bright(xyz c) { return gain(c, smooth(K(350), K(1500), high(c.x, high(c.y, c.z)))); }
+static inline uint64_t grade_light(xyz c, xyz halo, int power) {
+    c = gain(sum(c, halo), power);
+    return (film(c.x) >> 2) | ((uint64_t)(film(c.y) >> 2) << 21) | ((uint64_t)(film(c.z) >> 2) << 42);
+}
+static void resolve(dive *n, int w, int h, uint8_t *pixels) {
     const water *s = &n->ocean;
     int a = s->w, b = s->h, nx = s->nx, ny = s->ny;
     for (int y = 0; y < b; y++)
         for (int x = 0; x < a; x++) {
-            xyz c = surface(s, (2 * x + 1) * Q / (2 * a), (2 * y + 1) * Q / (2 * b));
-            n->image[y * a + x] = hdr(c);
-            int k = (y / 2) * nx + x / 2;
-            xyz light = gain(c, smooth(K(350), K(1500), high(c.x, high(c.y, c.z))));
+            int i = y * a + x, k = (y / 2) * nx + x / 2;
+            xyz base = unpack_hdr(n->image[i]), light = base;
+            unsigned mask = n->covered[i];
+            if (mask) {
+                light = gain(base, 16 * Q);
+                for (; mask; mask &= mask - 1) {
+                    int j = __builtin_ctz(mask);
+                    xyz hit = fragment_at(pixels + 4 * ((4 * y + j / 4) * w + 4 * x + j % 4));
+                    light = sum(light, sum(hit, gain(base, -Q)));
+                }
+                light = gain(light, Q / 16);
+            }
+            light = bright(light);
             if (!(x & 1) && !(y & 1))
                 n->glow[k] = light;
             else
@@ -67,31 +91,39 @@ static void sea_image(dive *n, int w, int h, uint8_t *pixels) {
             int i = y * a + x, u = (2 * x + 1) * Q / (2 * a), v = (2 * y + 1) * Q / (2 * b);
             xyz c = unpack_hdr(n->image[i]),
                 glow = glow_at(n->glow, nx, ny, x * Q / 2 - Q / 4, y * Q / 2 - Q / 4);
-            c = sum(c, gain(glow, strength / 4));
-            c = gain(c, times(exposure, vignette(u, v)));
-            n->image[i] =
-                (film(c.x) >> 2) | ((uint64_t)(film(c.y) >> 2) << 21) | ((uint64_t)(film(c.z) >> 2) << 42);
+            xyz halo = gain(glow, strength / 4);
+            n->image[i] = grade_light(c, halo, times(exposure, vignette(u, v)));
+            for (unsigned mask = n->covered[i]; mask; mask &= mask - 1) {
+                int j = __builtin_ctz(mask), px = 4 * x + j % 4, py = 4 * y + j / 4;
+                uint8_t *p = pixels + 4 * (py * w + px);
+                int power = times(exposure, vignette((2 * px + 1) * Q / (2 * w), (2 * py + 1) * Q / (2 * h)));
+                emit(p, grade_light(fragment_at(p), halo, power), px, h - 1 - py);
+            }
         }
     uint64_t step = ((uint64_t)a << 32) / w;
     for (int y = 0; y < h; y++) {
         int v = high(0, low((b - 1) * Q, (int)((int64_t)(2 * y + 1) * b * Q / (2 * h)) - Q / 2));
         uint64_t *lo = n->image + (v >> 16) * a, *hi = lo + ((v >> 16) + 1 < b ? a : 0);
+        const uint16_t *mask = n->covered + (y / 4) * a;
         // Exact 4:1 centres share the same two columns for four samples.
         if (4 * a == w) {
             int f = (v & 65535) >> 9;
             uint64_t left = lerp_rgb(lo[0], hi[0], f);
-            emit(pixels, left, 0, h - 1 - y);
-            emit(pixels + 4, left, 1, h - 1 - y);
+            if (!(mask[0] & bit_at(0, y))) emit(pixels, left, 0, h - 1 - y);
+            if (!(mask[0] & bit_at(1, y))) emit(pixels + 4, left, 1, h - 1 - y);
             pixels += 8;
             for (int i = 1; i < a; i++) {
                 uint64_t right = lerp_rgb(lo[i], hi[i], f);
+                unsigned covered =
+                    ((mask[i - 1] >> ((y & 3) * 4 + 2)) & 3) | (((mask[i] >> ((y & 3) * 4)) & 3) << 2);
                 for (int j = 0; j < 4; j++)
-                    emit(pixels + 4 * j, lerp_rgb(left, right, 16 + 32 * j), 4 * i - 2 + j, h - 1 - y);
+                    if (!(covered & (1u << j)))
+                        emit(pixels + 4 * j, lerp_rgb(left, right, 16 + 32 * j), 4 * i - 2 + j, h - 1 - y);
                 pixels += 16;
                 left = right;
             }
-            emit(pixels, left, w - 2, h - 1 - y);
-            emit(pixels + 4, left, w - 1, h - 1 - y);
+            if (!(mask[a - 1] & bit_at(w - 2, y))) emit(pixels, left, w - 2, h - 1 - y);
+            if (!(mask[a - 1] & bit_at(w - 1, y))) emit(pixels + 4, left, w - 1, h - 1 - y);
             pixels += 8;
             continue;
         }
@@ -105,7 +137,8 @@ static void sea_image(dive *n, int w, int h, uint8_t *pixels) {
                 right = lerp_rgb(lo[r], hi[r], (v & 65535) >> 9);
                 last = i;
             }
-            emit(pixels, lerp_rgb(left, right, (u & 65535) >> 9), x, h - 1 - y);
+            if (!(mask[x / 4] & bit_at(x, y)))
+                emit(pixels, lerp_rgb(left, right, (u & 65535) >> 9), x, h - 1 - y);
             pixels += 4;
         }
     }
@@ -121,7 +154,7 @@ static xyz speck(const real *r, extended t) {
                  cycle(12 * r[1] - product(t, mul(D(50), D(400) + r[5])), 12) - K(17500),
                  cycle(15 * r[2] + product(t, D(40)), 15) - K(15600)};
 }
-static void snow(const dive *n, int w, int h, extended t, uint8_t *pixels) {
+static void snow(const dive *n, int w, int h, extended t, composition pixels) {
     const water *s = &n->ocean;
     for (int i = 0; i < 700; i++) {
         const real *r = n->seeds.snow[i].v;
@@ -144,10 +177,7 @@ static void snow(const dive *n, int w, int h, extended t, uint8_t *pixels) {
                 int dx = x * 16 + 8 - a.x, dy = y * 16 + 8 - a.y;
                 int f = times(energy, Q - smooth(K(23), Q, divq(dx * dx + dy * dy, radius * radius)));
                 if (!f) continue;
-                uint8_t *pixel = pixels + 4 * (y * w + x);
-                const int tint[] = {K(280), K(620), K(680)};
-                for (int j = 0; j < 3; j++)
-                    pixel[j] = (film(8 * linear[pixel[j]] + times(f, tint[j])) + 128) >> 8;
+                compose_sample(pixels, x, y, gain((xyz){K(280), K(620), K(680)}, f), -1);
             }
     }
 }
@@ -156,9 +186,10 @@ static void draw(const im_saver_config *cfg, uint8_t *pixels, dive *n, unsigned 
     view.width = w;
     view.height = h;
     water_init(&n->ocean, &view, cfg->width, cfg->height);
-    sea_image(n, cfg->width, cfg->height, pixels);
-    fish_draw(&n->school, &n->ocean, &n->seeds, cfg, pixels);
-    snow(n, cfg->width, cfg->height, seconds(cfg->time_ms), pixels);
+    composition raw = sea_image(n, cfg->width, pixels);
+    fish_draw(&n->school, &n->ocean, &n->seeds, cfg, raw);
+    snow(n, cfg->width, cfg->height, seconds(cfg->time_ms), raw);
+    resolve(n, cfg->width, cfg->height, pixels);
 }
 size_t drift_bytes(void) { return sizeof(dive); }
 bool drift_render(const im_saver_config *cfg, uint8_t *pixels) {

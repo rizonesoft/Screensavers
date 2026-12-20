@@ -201,7 +201,7 @@ static bool equal_fields(const real *a, const real *b, unsigned n) {
     XYZ((o)->c.sun),XYZ((o)->c.sun_air),(o)->c.lens_x,(o)->c.lens_y, \
     XYZ((o)->s.pole),(o)->s.angle,(o)->s.pitch,(o)->s.lens_x,(o)->s.lens_y
 #define ANIMAL(v) XYZ((v).position),XYZ((v).direction),(v).beat,(v).size,(v).depth, \
-    (v).bank,(v).tint,(v).scar,(v).cover,(v).tone
+    (v).bank,(v).tint,(v).scar,(v).cover,(v).tone,(v).id
 
 static bool identical(const observation *a, const observation *b) {
     real left[] = {VIEW(a)}, right[] = {VIEW(b)};

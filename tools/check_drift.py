@@ -300,7 +300,7 @@ def water(lib, spectrum, focal, t):
 
 
 def school(lib, t, c):
-    a = np.zeros((420, 22), np.int32)
+    a = np.zeros((420, 27), np.int32)
     n = lib.school_at(t * 1000, ptr(a))
     a = a[:n]
     assert (np.diff(a[:, 4]) <= 0).all()
@@ -330,6 +330,10 @@ def school(lib, t, c):
     assert np.max(abs(a[:, 3] / 16 - (270 - 450 * (v @ np.cross(r, f)) / z))) < 0.15
     assert np.max(abs(a[:, 4] / Q - z)) < 0.002
     assert np.max(abs(np.linalg.norm(a[:, 17:20] / Q, axis=1) - 1)) < 0.0001
+    moving = a[:, 0] != 4
+    assert np.array_equal(a[moving, 17:20], a[moving, 22:25])
+    assert np.array_equal(a[:, 25], a[:, 26])
+    assert not np.array_equal(a[moving, 25], a[moving, 14])
     distance = np.linalg.norm(v, axis=1)
     assert np.max(abs(a[:, 21] / Q - np.exp(-0.046 * distance))) < 0.005
     assert np.max(abs(a[:, 20] / Q - np.maximum(0, v @ SUN / distance) ** 3)) < 0.003
@@ -372,7 +376,7 @@ def school(lib, t, c):
 
 
 def particles(lib, t, raw):
-    data = np.zeros((700, 6), np.int32)
+    data = np.zeros((700, 9), np.int32)
     lib.particles(1000 * t, ptr(data))
     state = 12345
     random = []
@@ -395,14 +399,70 @@ def particles(lib, t, raw):
     lib.controls(t * 1000, 4, ptr(other))
     y, x = np.where((raw != other).any(axis=2))
     assert len(y) > 80
-    visible = data[data[:, 5] > 0]
-    dx = x[:, None] + 0.5 - visible[:, 3] / 16
-    dy = y[:, None] + 0.5 - visible[:, 4] / 16
-    assert np.max(np.min(dx**2 + dy**2, axis=1)) <= 1
+    # On a black linear layer even a contribution below display resolution
+    # is observable. Recompute all 700 footprints and accumulate in order.
+    samples = np.full((540, 960, 3), -1, np.int32)
+    lib.fragments(1000 * t, 1, ptr(samples))
+    expected_pixels = np.full_like(samples, -1)
+
+    def quant(n):
+        return (n * Q + 500) // 1000
+
+    def mul(x, y):
+        return x * y >> 16
+
+    def decay(x):
+        return round(65535 * np.exp(-(x >> 8) / 256))
+
+    def ramp(a, b, x):
+        u = min(Q, max(0, (x - a) * Q // (b - a)))
+        return mul(mul(u, u), 3 * Q - 2 * u)
+
+    for row, randoms in zip(data.tolist(), r):
+        _, py, _, cx, cy, z, d, focus, shaft = row
+        if (
+            not z
+            or d <= Q
+            or cx < -54
+            or cx >= 960 * 16 + 54
+            or cy < -54
+            or cy >= 540 * 16 + 54
+        ):
+            continue
+        size, variation = [int(a * Q) for a in randoms[6:]]
+        size = (
+            540
+            * mul(
+                184 + mul(quant(6), mul(mul(mul(size, size), mul(size, size)), size)),
+                quant(2200),
+            )
+            * Q
+            // d
+        )
+        radius = max(13, min(16, size >> 13))
+        alpha = Q if size >= quant(1600) else mul(size, size) * Q // quant(2560)
+        alpha = mul(alpha, mul(ramp(Q, quant(2400), d), decay(mul(d, quant(160)))))
+        alpha = mul(alpha, quant(400) + mul(quant(600), variation))
+        light = quant(100) + mul(focus // 2, decay(-mul(py, quant(90))))
+        energy = mul(mul(alpha, light), quant(550) + min(quant(350), shaft))
+        for y in range(max(0, (cy - radius) // 16), min(540, (cy + radius) // 16 + 1)):
+            for x in range(
+                max(0, (cx - radius) // 16), min(960, (cx + radius) // 16 + 1)
+            ):
+                dist = (x * 16 + 8 - cx) ** 2 + (y * 16 + 8 - cy) ** 2
+                f = mul(energy, Q - ramp(quant(23), Q, dist * Q // (radius * radius)))
+                if not f:
+                    continue
+                rgb = np.maximum(expected_pixels[y, x], 0) + [
+                    mul(quant(j), f) for j in (280, 620, 680)
+                ]
+                shift = max(0, int(max(rgb)).bit_length() - 9)
+                expected_pixels[y, x] = (rgb >> shift) << shift
+    np.testing.assert_array_equal(samples, expected_pixels)
     return data[:, :3]
 
 
-def finishing(lib):
+def finishing(lib, t):
     values = np.zeros((1024, 3), np.int32)
     lib.stages(ptr(values))
     x = np.arange(1024) / 512
@@ -418,16 +478,22 @@ def finishing(lib):
         and values[:, 2].max() < Q
         and np.ptp(values[:, 2]) > 65000
     )
-    lib.setup(3000)
+    lib.setup(t * 1000)
     light = np.zeros((135, 240, 3), np.int32)
     lib.radiance(ptr(light))
-    raw = np.zeros((540, 960, 4), np.uint8)
-    lib.controls(3000, 3, ptr(raw))
+    raw = render(lib, 960, 540, t * 1000)
+    foreground = np.full((540, 960, 3), -1, np.int32)
+    lib.fragments(1000 * t, 0, ptr(foreground))
+    mask = foreground[:, :, 0] >= 0
+    assert mask.sum() > 5000
     c = light / Q
     y, x = np.indices(c.shape[:2])
     v = 1 - 0.42 * (((y + 0.5) / 135 - 0.5) ** 2 + ((x + 0.5) / 240 - 0.5) ** 2)
     # Reconstruct the linear four-level bloom independently.
-    glow = c * smooth(0.35, 1.5, c.max(2))[:, :, None]
+    scene = c.repeat(4, axis=0).repeat(4, axis=1)
+    scene[mask] = foreground[mask] / Q
+    down = scene.reshape(135, 4, 240, 4, 3).mean((1, 3))
+    glow = down * smooth(0.35, 1.5, down.max(2))[:, :, None]
     glow = (
         np.pad(glow, ((0, 1), (0, 0), (0, 0))).reshape(68, 2, 120, 2, 3).sum((1, 3)) / 4
     )
@@ -458,7 +524,19 @@ def finishing(lib):
 
     def error(strength=0.22, exposure=1.25, vignette=v[:, :, None]):
         graded = film((c + glow * strength) * exposure * vignette)
-        return np.abs(up(graded, 540, 960, 4) - raw[:, :, :3]).mean()
+        return np.abs(up(graded, 540, 960, 4) - raw[:, :, :3])[~mask].mean()
+
+    y, x = np.where(mask)
+    intensity = scene[y, x] + glow[y // 4, x // 4] * 0.22
+    vig = 1 - 0.42 * (((x + 0.5) / 960 - 0.5) ** 2 + ((y + 0.5) / 540 - 0.5) ** 2)
+    values = film(intensity * 1.25 * vig[:, None])
+    phase = ((2 * x + 1) * 1125928 + (2 * (539 - y) + 1) * 97931) & 33554431
+    noise = (((phase * 3472289) >> 25) & 65535) / 65536
+    expected = np.floor(values + noise[:, None])
+    delta = abs(raw[y, x, :3] - expected)
+    assert delta.mean() < 0.08 and delta.max() <= 2, (delta.mean(), delta.max())
+    assert np.mean(abs(raw[y, x, :3] - np.rint(values))) > 0.16
+    assert np.mean(abs(raw[y, x, :3] - film(scene[y, x]))) > 1
 
     # Compare the quarter-size image at display centres, allowing sub-step dither.
     assert (
@@ -492,6 +570,10 @@ def motion(lib):
 def main(lib):
     spectrum, focal, models = page()
     meshes(lib, models)
+    patch = np.empty((540, 960, 4), np.uint8)
+    lib.halo_patch(ptr(patch))
+    halo = patch[264:272, 488:492, :3].mean((0, 1))
+    assert halo[0] > halo[1] > 10 and halo[2] == 0, halo
     previous = None
     for t in TIMES:
         assert lib.setup(t * 1000)
@@ -517,7 +599,8 @@ def main(lib):
             assert np.array_equal(
                 render(lib, w, h, ms, seed), render(lib, w, h, ms, seed, True)
             )
-    finishing(lib)
+    for t in TIMES:
+        finishing(lib, t)
     motion(lib)
     print("Drift wave, window, shaft, school, speck and finish checks passed")
 

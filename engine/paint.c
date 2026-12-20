@@ -134,32 +134,53 @@ bool enlarge(canvas dst, canvas src) {
     uint32_t w = dst.w > 1 ? dst.w-1 : 1, h = dst.h > 1 ? dst.h-1 : 1;
     /* Q32 stepping avoids division inside the pixel loop. Half a Q10
        unit biases to nearest. Pin the last column by rounding the step down. */
-    uint64_t step = ((uint64_t)(src.w-1) << 32)/w;
+    uint64_t step = ((uint64_t)(src.w - 1) << 32) / w;
+    /* At double scale, adjacent destination rows normally share a
+       source interval. Unpack each pair of source pixels once for
+       both rows. At an unpaired boundary both writes coincide. */
+    if (dst.w == 2 * src.w && dst.h == 2 * src.h) {
+        for (uint32_t y = 0; y < dst.h;) {
+            uint32_t v = y * (src.h - 1), j = v / h, b = (v % h * WEIGHT + h / 2) / h;
+            const uint8_t *top = pixel(src, 0, j), *bottom = pixel(src, 0, j + (j + 1 < src.h));
+            uint8_t *p = pixel(dst, 0, y);
+            uint8_t *q = p;
+            uint32_t c = b;
+            y++;
+            v += src.h - 1;
+            if (y < dst.h && v / h == j) {
+                q = pixel(dst, 0, y++);
+                c = (v % h * WEIGHT + h / 2) / h;
+            }
+            uint64_t left = column(top, bottom, b), other = column(top, bottom, c);
+            uint64_t pos = (1u << 21) + step;
+            write_rgb(p, left * WEIGHT);
+            write_rgb(q, other * WEIGHT);
+            for (uint32_t i = 1; i < src.w; i++) {
+                uint64_t right = column(top + 4 * i, bottom + 4 * i, b);
+                uint64_t partner = column(top + 4 * i, bottom + 4 * i, c);
+                uint32_t first = (uint32_t)(pos >> 22) - (i - 1) * WEIGHT;
+                uint32_t second = (uint32_t)((pos + step) >> 22) - (i - 1) * WEIGHT;
+                write_rgb(p + 4, left * WEIGHT + (right - left) * first);
+                write_rgb(p + 8, left * WEIGHT + (right - left) * second);
+                write_rgb(q + 4, other * WEIGHT + (partner - other) * first);
+                write_rgb(q + 8, other * WEIGHT + (partner - other) * second);
+                left = right;
+                other = partner;
+                pos += 2 * step;
+                p += 8;
+                q += 8;
+            }
+            write_rgb(p + 4, left * WEIGHT);
+            write_rgb(q + 4, other * WEIGHT);
+        }
+        return true;
+    }
     for (uint32_t y = 0; y < dst.h; ++y) {
         uint32_t v = y*(src.h-1), j = v/h, b = (v%h*WEIGHT+h/2)/h;
         const uint8_t *top = pixel(src,0,j), *bottom = pixel(src,0,j+(b != 0));
         uint8_t *p = pixel(dst,0,y);
         uint64_t left = column(top,bottom,b), right = left;
         uint64_t pos = 1u << 21;
-        /* At double width, each source interval supplies two interior
-           pixels. Keep the same Q32 positions including rounded endpoints. */
-        if (dst.w == 2*src.w) {
-            write_rgb(p, left*WEIGHT);
-            pos += step;
-            for (uint32_t i = 1; i < src.w; ++i) {
-                right = column(top+4*i,bottom+4*i,b);
-                uint64_t delta = right-left;
-                uint32_t first = (uint32_t)(pos >> 22) - (i-1)*WEIGHT;
-                uint32_t second = (uint32_t)((pos+step) >> 22) - (i-1)*WEIGHT;
-                write_rgb(p+4, left*WEIGHT + delta*first);
-                write_rgb(p+8, left*WEIGHT + delta*second);
-                left = right;
-                pos += 2*step;
-                p += 8;
-            }
-            write_rgb(p+4, left*WEIGHT);
-            continue;
-        }
         uint32_t next = 0;
         for (uint32_t x = 0; x < dst.w; ++x, pos += step, p += 4) {
             uint32_t i = (uint32_t)(pos >> 32);

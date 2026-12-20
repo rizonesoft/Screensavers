@@ -2,7 +2,7 @@
 
 typedef struct {
     xyz fw, up, side, fog, attenuation, light;
-    int beat, lit, against, phase, tail, size, tint, scar, depth, kind;
+    int beat, lit, against, phase, tail, size, tint, scar, depth, kind, id, incidence;
 } pose;
 
 static int lamp(int beam, int cover, int tone) {
@@ -47,7 +47,9 @@ static pose orient(const animal *a, const water *s, extended t) {
                   narrow(b->tint),
                   narrow(b->scar),
                   narrow(b->depth),
-                  a->kind};
+                  a->kind,
+                  narrow(b->id),
+                  mag(inner(small(f), v))};
 }
 static xyz manta(const pose *a, int u, int v, int part) {
     int s = mag(u);
@@ -127,7 +129,7 @@ static xyz pigment(const pose *a, int part, int x, int y) {
             c = gain(c, Q - times(m->look[1] / 8, smooth(K(150), K(750), sinus(46 * x + 10 * y))));
     }
     if (a->scar > K(680) && mag(x - K(340) - times(K(320), a->scar)) < K(28) &&
-        mag(y - K(12) + times(K(42), a->tint)) < K(8))
+        mag(y - K(12) + times(K(42), a->id)) < K(8))
         c = blend(c, (xyz){K(780), K(760), K(720)}, K(280));
     return c;
 }
@@ -149,13 +151,15 @@ static xyz shade(const pose *a, int part, int x, int y) {
         if (part == 1 && sq(x - K(630)) + sq(y - K(35)) < sq(K(28))) c = (xyz){K(2), K(5), K(9)};
     } else if (a->kind == JELLY) {
         int rim = high(smooth(K(235), K(410), mag(x)), Q - smooth(-K(170), -K(70), y));
-        c = blend((xyz){K(96), K(380), K(630)}, (xyz){K(720), K(980), K(1200)}, sat(rim + a->beat / 6));
+        c = blend((xyz){K(96), K(380), K(630)}, (xyz){K(530), K(910), K(1150)}, sat(rim + a->beat / 6));
     } else {
         xyz alb = pigment(a, part, x, y);
-        int facing = part ? K(640) : K(120) + times(K(760), smooth(-K(90), K(70), y));
+        int facing = part ? K(640) : K(106) + times(K(610), smooth(-K(90), K(70), y));
         int under = part ? K(940) : mix(K(300), K(1120), smooth(-K(150), K(50), y));
         int brightness = times(times(a->lit, under), Q - times(K(740), a->against));
-        xyz fill = {K(86), K(166), K(203)};
+        // The visible silver flank narrows when a swimmer turns into the view.
+        if (!part) brightness = times(brightness, Q - times(K(360), sq(a->incidence)));
+        xyz fill = {K(74), K(155), K(192)};
         c = gain(modulate(alb, sum(fill, gain(a->light, facing))), brightness);
         if (!part) {
             int reflection = times(K(32) + times(K(58), a->lit), Q - smooth(0, K(65), y));
@@ -193,7 +197,7 @@ static inline unsigned coverage(int64_t value, int dx, int dy) {
     int a = 6 * dx + 2 * dy, b = 2 * dx - 6 * dy;
     return (value >= a) | ((value >= b) << 1) | ((value >= -a) << 2) | ((value >= -b) << 3);
 }
-static void triangle(const shoal *pool, const pose *pose_data, int face, int w, int h, uint8_t *pixels) {
+static void triangle(const shoal *pool, const pose *pose_data, int face, int w, int h, composition pixels) {
     const fish_mesh *m = &kinds[pose_data->kind].cpu;
     const uint16_t *ix = m->indices + face * 3;
     screen_point a = pool->projected[ix[0]], b = pool->projected[ix[1]], c = pool->projected[ix[2]];
@@ -217,7 +221,7 @@ static void triangle(const shoal *pool, const pose *pose_data, int face, int w, 
     const fish_vertex *v = m->vertices + ix[0], *p = m->vertices + ix[1], *q = m->vertices + ix[2];
     int part = v->part >> 24;
 
-    int base = pose_data->kind == JELLY              ? (part ? 120 : 104)
+    int base = pose_data->kind == JELLY              ? 75
                : kinds[pose_data->kind].bend && part ? (part == 4 ? 105 : 214)
                                                      : 256;
     for (int y = y0; y <= y1; y++)
@@ -245,17 +249,11 @@ static void triangle(const shoal *pool, const pose *pose_data, int face, int w, 
             int l = (v->p[0] >> 8) + times((p->p[0] - v->p[0]) >> 8, u) + times((q->p[0] - v->p[0]) >> 8, t);
             int r = (v->p[1] >> 8) + times((p->p[1] - v->p[1]) >> 8, u) + times((q->p[1] - v->p[1]) >> 8, t);
             xyz col = shade(pose_data, part, l, r);
-            int power = times(narrow(finish[IM_SAVER_DRIFT].exposure), vignette(x * Q / w, y * Q / h));
-            uint8_t *out = pixels + 4 * (y * w + x);
-            int rgb[3] = {col.x, col.y, col.z};
-            for (int k = 0; k < 3; k++) {
-                int value = (film(high(0, times(rgb[k], power))) + 128) >> 8;
-                out[k] = (out[k] * (256 - alpha) + value * alpha + 128) >> 8;
-            }
+            compose_sample(pixels, x, y, col, alpha);
         }
 }
 static void draw_one(shoal *pool, const animal *a, const water *s, extended t, int w, int h,
-                     uint8_t *pixels) {
+                     composition pixels) {
     pose o = orient(a, s, t);
     const fish_mesh *m = &kinds[a->kind].cpu;
     xyz center = small(a->body.position);
@@ -318,7 +316,7 @@ static int gather(shoal *pool, const water *s, const scene_seeds *seeds, uint64_
     return count;
 }
 void fish_draw(shoal *pool, const water *s, const scene_seeds *seeds, const im_saver_config *cfg,
-               uint8_t *pixels) {
+               composition pixels) {
     int n = gather(pool, s, seeds, cfg->time_ms, cfg->width, cfg->height);
     for (int i = 0; i < n; i++)
         draw_one(pool, pool->list + pool->order[i], s, seconds(cfg->time_ms), cfg->width, cfg->height,

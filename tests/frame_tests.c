@@ -52,6 +52,18 @@ static int paint_tests(void) {
     for (int i=0; i<8; ++i) CHECK(pair[i*4] == 85*(i%4) && pair[i*4+3] == 255, 235);
     /* Compare packed RGB lanes to an exact rational 2x2 to 7x5 blend. */
     uint8_t colors[] = {255,0,13,255, 0,255,170,255, 11,24,255,255, 242,135,0,255};
+    /* Double both axes. The two middle rows use different vertical
+       weights, with the same rounded interpolation at either edge. */
+    uint8_t square[4*4*4];
+    CHECK(enlarge((canvas){square,sizeof square,4,4}, (canvas){colors,16,2,2}), 270);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x)
+            for (int k = 0; k < 4; ++k) {
+                int expected = ((colors[k]*(3-x) + colors[4+k]*x)*(3-y) +
+                                (colors[8+k]*(3-x) + colors[12+k]*x)*y + 4)/9;
+                int error = square[(4*y+x)*4+k] - expected;
+                CHECK(error >= -1 && error <= 1, 271);
+            }
     uint8_t image[7*5*4];
     CHECK(enlarge((canvas){image,sizeof image,7,5}, (canvas){colors,16,2,2}), 125);
     for (int y = 0; y <= 4; ++y)

@@ -31,3 +31,34 @@ int focus_at(const water *s, xyz p, bool soft);
 int shaft_at(const water *s, int u, int v);
 xyz ambient(const water *s, xyz d);
 xyz surface(const water *s, int u, int v);
+
+/* The borrowed output doubles as RGB9 storage for full-resolution
+   fragments until the common bloom and grade. One bit per pixel
+   distinguishes covered samples from interpolated water. */
+typedef struct {
+    uint8_t *data;
+    uint16_t *covered;
+    uint64_t *sea;
+    int width, cols;
+} composition;
+static inline unsigned bit_at(int x, int y) { return 1u << ((y & 3) * 4 + (x & 3)); }
+static inline xyz unpack_hdr(uint64_t c) { return (xyz){c & 2097151, (c >> 21) & 2097151, c >> 42}; }
+static inline xyz fragment_at(const uint8_t *p) {
+    uint32_t c;
+    __builtin_memcpy(&c, p, 4);
+    int e = c >> 27;
+    return (xyz){(c & 511) << e, ((c >> 9) & 511) << e, ((c >> 18) & 511) << e};
+}
+static inline void compose_sample(composition layer, int x, int y, xyz colour, int alpha) {
+    int i = (y / 4) * layer.cols + x / 4;
+    unsigned bit = bit_at(x, y);
+    uint8_t *p = layer.data + 4 * (y * layer.width + x);
+    if (alpha != 256) {
+        xyz base = (layer.covered[i] & bit) ? fragment_at(p) : unpack_hdr(layer.sea[i]);
+        colour = alpha < 0 ? sum(base, colour) : blend(base, colour, alpha * 256);
+    }
+    int e = high(0, 23 - __builtin_clz((unsigned)(colour.x | colour.y | colour.z | 1)));
+    uint32_t word = ((uint32_t)e << 27) | (colour.x >> e) | ((colour.y >> e) << 9) | ((colour.z >> e) << 18);
+    __builtin_memcpy(p, &word, 4);
+    layer.covered[i] |= bit;
+}

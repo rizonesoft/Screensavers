@@ -32,4 +32,4 @@ static inline screen_point project(const water *s, xyz p, int w, int h) {
                           z};
 }
 void fish_draw(shoal *pool, const water *s, const scene_seeds *seeds, const im_saver_config *cfg,
-               uint8_t *pixels);
+               composition pixels);

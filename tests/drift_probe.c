@@ -115,7 +115,12 @@ int school_at(int ms, int *out) {
                      o.fw.y,
                      o.fw.z,
                      o.against,
-                     o.attenuation.y};
+                     o.attenuation.y,
+                     narrow(a->body.direction.x),
+                     narrow(a->body.direction.y),
+                     narrow(a->body.direction.z),
+                     o.id,
+                     narrow(a->body.id)};
         for (unsigned j = 0; j < sizeof row / sizeof *row; j++)
             *out++ = row[j];
     }
@@ -136,10 +141,23 @@ void isolated(uint8_t *pixels, int k, int phase) {
                          .size = 2 * ONE,
                          .bank = D(220)}};
     if (k == MANTA || k == JELLY) a.body.size = ONE;
-    draw_one(&lab.school, &a, s, seconds(3000), 96, 96, pixels);
+    composition layer = sea_image(&lab, 96, pixels);
+    for (int i = 0; i < 24 * 24; i++)
+        lab.image[i] = pixels[0] ? hdr((xyz){Q / 10, Q / 10, Q / 10}) : 0;
+    draw_one(&lab.school, &a, s, seconds(3000), 96, 96, layer);
+    for (int y = 0; y < 96; y++)
+        for (int x = 0; x < 96; x++) {
+            uint8_t *p = pixels + 4 * (96 * y + x);
+            if (layer.covered[(y / 4) * 24 + x / 4] & bit_at(x, y)) {
+                xyz c = fragment_at(p);
+                p[0] = film(c.x) >> 8;
+                p[1] = film(c.y) >> 8;
+                p[2] = film(c.z) >> 8;
+            }
+        }
 }
 void markings(int k, int *out) {
-    pose a = {.kind = k, .light = {Q, Q, Q}, .attenuation = {Q, Q, Q}, .lit = Q, .scar = K(800)};
+    pose a = {.kind = k, .light = {Q, Q, Q}, .attenuation = {Q, Q, Q}, .lit = Q, .tint = Q, .scar = K(800)};
     for (int i = 0; i < 100; i++) {
         xyz c = pigment(&a, 0, i * Q / 100, K(15));
         *out++ = c.x;
@@ -155,7 +173,7 @@ void markings(int k, int *out) {
     *out++ = pigment(&a, 0, K(590), K(12)).y;
     a.against = Q;
     *out++ = shade(&a, 0, K(300), 0).y;
-    a.tint = Q;
+    a.tint = 0;
     *out++ = pigment(&a, 0, K(300), 0).x;
 }
 void particles(int ms, int *out) {
@@ -169,6 +187,11 @@ void particles(int ms, int *out) {
         *out++ = a.x;
         *out++ = a.y;
         *out++ = a.z;
+        *out++ = length_q((xyz){p.x, p.y - lab.ocean.eye, p.z});
+        *out++ = focus_at(&lab.ocean, p, false);
+        *out++ = a.x >= -54 && a.x < 960 * 16 + 54 && a.y >= -54 && a.y < 540 * 16 + 54
+                     ? shaft_at(&lab.ocean, a.x * 4096 / 960, a.y * 4096 / 540)
+                     : 0;
     }
 }
 void controls(int ms, int mode, uint8_t *pixels) {
@@ -180,9 +203,10 @@ void controls(int ms, int mode, uint8_t *pixels) {
     if (mode == 2)
         for (int i = 0; i < 128 * 128; i++)
             lab.ocean.cell[i] = (differential){0};
-    sea_image(&lab, 960, 540, pixels);
-    if (mode != 3) fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, pixels);
-    if (mode != 4) snow(&lab, 960, 540, seconds(ms), pixels);
+    composition layer = sea_image(&lab, 960, pixels);
+    if (mode != 3) fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, layer);
+    if (mode != 4) snow(&lab, 960, 540, seconds(ms), layer);
+    resolve(&lab, 960, 540, pixels);
 }
 void stages(int *out) {
     for (int i = 0; i < 1024; i++) {
@@ -200,4 +224,40 @@ void radiance(int *out) {
             *out++ = c.y;
             *out++ = c.z;
         }
+}
+
+void fragments(int ms, int mode, int *out) {
+    static uint8_t buf[960 * 540 * 4];
+    setup(ms);
+    im_saver_config cfg = config(960, 540, ms, 12345);
+    composition layer = sea_image(&lab, 960, buf);
+    if (mode == 1)
+        for (int i = 0; i < 240 * 135; i++)
+            lab.image[i] = 0;
+    else
+        fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, layer);
+    if (mode != 2) snow(&lab, 960, 540, seconds(ms), layer);
+    for (int y = 0; y < 540; y++)
+        for (int x = 0; x < 960; x++) {
+            if (!(layer.covered[(y / 4) * 240 + x / 4] & bit_at(x, y))) {
+                out += 3;
+                continue;
+            }
+            xyz c = fragment_at(buf + 4 * (y * 960 + x));
+            *out++ = c.x;
+            *out++ = c.y;
+            *out++ = c.z;
+        }
+}
+
+// A single bright foreground patch over black must light the surrounding water.
+void halo_patch(uint8_t *buf) {
+    setup(3000);
+    composition layer = sea_image(&lab, 960, buf);
+    for (int i = 0; i < 240 * 135; i++)
+        lab.image[i] = 0;
+    for (int y = 264; y < 272; y++)
+        for (int x = 480; x < 488; x++)
+            compose_sample(layer, x, y, (xyz){2 * Q, Q, 0}, 256);
+    resolve(&lab, 960, 540, buf);
 }
