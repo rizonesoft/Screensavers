@@ -563,6 +563,7 @@ The land is traced once. The curtains are worked out per azimuth column, where t
 > **Review:** `docs/reviews/d01-t01-s15.json`
 
 ## 16. Drift on the CPU
+> **Started:** 2026-12-20T12:21Z
 
 The same sea and the same fish, with fewer shafts and simpler bodies.
 
@@ -575,21 +576,24 @@ The same sea and the same fish, with fewer shafts and simpler bodies.
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
+**Corrected 2026-12-20:** Connect both entry points, check the smaller meshes as well as the full geometry and verify sparse features separately. Apply the CPU two-pixel speck limit at 960 x 540 even though the page allows larger points. Check anatomy against each kind's own design. Measure the school's linear light before fog and display grading.
+
 **Build order:**
 
-1. Write `engine/drift.c`. Done when: the tile check passes.
-2. Measure it. Done when: it settles at the frame rate.
+1. Implement sea, mesh, fish and Drift composition. Done when: the independent feature checks below pass using §13 camera, waves, company, swimmer and seed data.
+2. Register sources and native tests in CMake, wire stateless dispatch and live saver_ops and update standalone probes. Done when: both paths agree at equal state, explicit test patterns work, scale preserves the display lens and seeks, skips, resizing and interleaved playback preserve motion.
+3. Verify startup and playback with caller-owned bounded buffers for seeds, reduced surfaces, meshes and ordering. Done when: guarded tests cover singleton, extreme, odd and maximum sizes, arbitrary seeds, settings and times, clipping, alignment, capacity, overlap, failed init, resize retry and shutdown under UBSan and the freestanding engine has no system calls or floating point.
 
-- [ ] Draw the surface with refraction and mirrored water at a quarter of the size in `engine/sea.c`. Done when: the window overhead moves with the waves and has no hard edge. Cheaper substitute: a picture.
-- [ ] March the shafts at an eighth of the size with 12 steps in `engine/sea.c`. Done when: the shafts meet at the sun and no dither pattern shows. Cheaper substitute: painted rays.
-- [ ] Make body and fins of every kind in the page's table in `engine/fish_mesh.c`, full for the GPU and with at most 120 faces for this painter. Done when: points and directions of the full one equal the page's. Cheaper substitute: a flat shape.
-- [ ] Draw every kind, turtle and jellyfish included, nearest last, in `engine/fish.c`. Done when: each is told apart at 40 pixels and has back, side, belly and eye where the page has them. Cheaper substitute: the schooling fish only.
-- [ ] Give each fish its own light in `engine/fish.c`. Done when: in `drift-3` the brightest tenth of the school is at least four times as bright as the darkest. Cheaper substitute: one light for all.
-- [ ] Draw manta and specks in `engine/drift.c`. Done when: the manta is there in `drift-38` and no speck is larger than two pixels at 960 x 540. Cheaper substitute: leaving them out.
-- [ ] Pass the tile check in `tools/check_frames.py --tiles drift`. Done when: every drift state is within 12 steps in every tile. Cheaper substitute: a look.
+- [ ] Draw the surface with refraction and mirrored water at quarter dimensions in `engine/sea.c`. Done when: independent slope, refraction, reflection and motion checks distinguish a moving window with a smooth transition from a static or missing surface. Cheaper substitute: a picture.
+- [ ] March the shafts at eighth dimensions with 12 steps in `engine/sea.c`. Done when: independent samples verify focused sunlight, all steps, convergence on the sun, motion and filtering without a visible grid, and omitting shafts fails. Cheaper substitute: painted rays.
+- [ ] Build full and reduced geometry for the six bony kinds, manta, turtle and jellyfish in `engine/fish_mesh.c`. Done when: full positions, directions and part data match independent page fixtures (parametric coordinates for manta), CPU meshes have at most 120 faces each and preserve the body and appendages. Cheaper substitute: a flat shape.
+- [ ] Draw all nine kinds nearest last in `engine/fish.c`. Done when: compare isolated 40-pixel silhouettes and characteristic markings, bony backs, sides, bellies and eyes, rowing turtle, beating manta and translucent pulsing jellyfish. Verify order, counts, positions, orientation, beats, length, depth, tint, scars and entry and exit across minute boundaries. Cheaper substitute: the schooling fish only.
+- [ ] Give each fish its own light in `engine/fish.c`. Done when: at 3 seconds the mean linear lit factor of the brightest tenth of visible yellowlines is at least four times that of the darkest tenth. Independently check beam, cover, tone, dark undersides, distance haze and backlighting across multiple moments. Cheaper substitute: one light for all.
+- [ ] Compose manta and specks in `engine/drift.c`. Done when: the manta crosses at 38 seconds and is absent outside the crossing, all 700 seeded specks move and contribute when visible with diameter at most two pixels at 960 x 540. Verify bloom, exposure, film, gamma, vignette and sub-step dither independently and check successive frames for flashes and stationary bright edges. No logo. Cheaper substitute: leaving them out.
+- [ ] Pass the tile and composition checks in `tools/check_frames.py --tiles drift`. Done when: all five states at 960 x 540, 1080p and 4K pass the unchanged 12-step limits against independent page captures and a wrong moment fails. Measure 120 live 1080p frames at 60 Hz after 60 warm, median including enlargement at most 16.67 ms, scale at least 50 percent and motion following elapsed time. Sustained CPU accounting stays in §12. Cheaper substitute: a look.
 - [ ] Commit: `engine: drift on the CPU`
 
-**Test checkpoint:** `python3 tools/check_frames.py --tiles drift` exits 0, and fails on a frame of another moment.
+**Test checkpoint:** `python3 tools/check_frames.py --tiles drift` exits 0 and fails on a different moment. Run the larger comparisons with `--size` and `--frames`, independent feature checks, playback timing, safety checks above and `python3 ../SDK/tools/app_build.py .`.
 
 ## 17. Native symlink and junction refusal in saver-frames
 
