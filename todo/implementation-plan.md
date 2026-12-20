@@ -76,7 +76,7 @@ Sections: 13 | Checklist items: 86
 
 | Status | Reference   | Deliverable                             | Needs                                  | Items |
 | ------ | ----------- | --------------------------------------- | -------------------------------------- | ----- |
-| [ ]    | D01 T03 §1  | A simulated school                      | none                                   | 7     |
+| [x]    | D01 T03 §1  | A simulated school                      | none                                   | 7     |
 | [ ]    | D01 T03 §2  | Fish that never pass through each other | none                                   | 6     |
 | [ ]    | D01 T03 §3  | Swimming as a fish swims                | none                                   | 7     |
 | [ ]    | D01 T03 §4  | A school that answers                   | none                                   | 6     |
@@ -109,6 +109,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 15/54 verified sections, 3 ready to run now.
+Progress: 16/54 verified sections, 3 ready to run now.
 
-Checklist: 116/336 items completed (includes Commit items).
+Checklist: 117/336 items completed (includes Commit items).

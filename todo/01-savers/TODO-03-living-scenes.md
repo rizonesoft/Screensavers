@@ -33,7 +33,7 @@ title: "TODO-03 -- Living scenes"
 
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
-| 1 | §1 | A simulated school | T01 §13 | [ ] |
+| 1 | §1 | A simulated school | T01 §13 | [x] |
 | 2 | §2 | Fish that never pass through each other | §1, T01 §16 | [ ] |
 | 3 | §3 | Swimming as a fish swims | §2 | [ ] |
 | 4 | §4 | A school that answers | §3 | [ ] |
@@ -78,9 +78,12 @@ Today each fish follows a path drawn in advance. Here each one looks at its neig
 - [x] Keep the school inside its part of the sea in `engine/school.c`. Done when: it turns before the edge, never leaves the view for over 8 seconds, and never comes nearer than its distance in `design/SPEC.md`. Keep each lane inside its lateral amplitude and behind its listed depth, with measured inward turns. Track projected centre visibility of at least one fish per active school on landscape, square and portrait displays outside scheduled dives. Single-pixel slits clip the same scene. Cheaper substitute: a wall.
 - [x] Move water and school by slow currents in `engine/school.c`. Done when: a controlled current change affects both surface sampling and fish displacement. No two consecutive ten-second centroid paths in an hour match another such segment to a centimetre at one-second intervals. Cheaper substitute: a circle.
 - [x] Measure a step in `tools/measure_school.c`. The Tier 0 engine test has no CPU timer. Done when: 257 fish take under 0.5 ms on one core of the reference machine (i5-11600K, freestanding Clang -O3, median of warmed batches of complete active steps timed with the host thread CPU clock). Prove an over-budget measurement fails. Cheaper substitute: an unmeasured claim.
-- [ ] Commit: `engine: a simulated school`
+- [x] Commit: `engine: a simulated school`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted. Run the host and Windows hour comparison, ten-hour soak, host timing and three Drift tile comparisons separately. Include the 262-fish peak as well as the opening 257.
+
+> **Verified:** 2026-12-20 | §1 | f5e09e4f20dce2d6bc6d243f72c79feef0e310fd
+> **Review:** `docs/reviews/d01-t03-s1.json`
 
 ## 2. Fish that never pass through each other
 
