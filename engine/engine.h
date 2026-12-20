@@ -24,14 +24,14 @@ typedef struct im_saver_config {
     uint32_t width;
     uint32_t height;
     uint32_t colour_rgb;
-    bool hour_24;
+    uint8_t hour_24; /* Settings flags accept only bytes 0 and 1. */
     uint16_t year;
     uint8_t month;
     uint8_t day;
     uint8_t hour;
     uint8_t minute;
     uint8_t second;
-    bool use_test_pattern;
+    uint8_t use_test_pattern;
     uint16_t millisecond; /* Fraction of wall-clock second, independent of time_ms. */
 } im_saver_config;
 

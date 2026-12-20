@@ -29,7 +29,7 @@ bool im_engine_valid_date_time(uint16_t year, uint8_t month, uint8_t day,
 }
 
 bool im_engine_validate_config(const im_saver_config *cfg) {
-    if (cfg == NULL || cfg->millisecond > 999) return false;
+    if (cfg == NULL || cfg->millisecond > 999 || cfg->hour_24 > 1 || cfg->use_test_pattern > 1) return false;
     if ((unsigned)cfg->saver >= (unsigned)IM_SAVER_COUNT) return false;
     if (cfg->width < 1u || cfg->width > IM_SAVER_MAX_WIDTH) return false;
     if (cfg->height < 1u || cfg->height > IM_SAVER_MAX_HEIGHT) return false;

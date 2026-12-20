@@ -4,6 +4,7 @@ cc -O3 -Iengine -shared -fPIC tests/clock_probe.c engine/{engine,frame,paint,mat
 python3 tools/check_clock.py "$scratch/clock.so"
 """
 
+import base64
 import ctypes as ct
 import datetime as dt
 import math
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "design"))
@@ -142,14 +144,82 @@ def guard(lib):
     assert np.any(first != second)
 
 
-def bands(a):
+def digit_check(lib):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            channel="chromium",
+            args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+        )
+        try:
+            page = browser.new_page(reduced_motion="reduce")
+            page.goto((ROOT / "design/screensavers.html").as_uri())
+            page.evaluate("()=>{frame=()=>{};return faces}")
+            for bold in (0, 1):
+                raw = page.evaluate(
+                    """async weight=>{
+                    const c=document.createElement('canvas');
+                    c.width=1000;c.height=128;
+                    const g=c.getContext('2d');
+                    g.font=weight+' 96px Selenium';
+                    if(!(await document.fonts.load(g.font,'0123456789')).length)throw Error('Selenium');
+                    g.textBaseline='middle';g.textAlign='center';
+                    for(let i=0;i<10;i++)g.fillText(String(i),50+100*i,64);
+                    let data=g.getImageData(0,0,1000,128).data,s='';
+                    for(let i=3;i<data.length;i+=4)s+=String.fromCharCode(data[i]);
+                    return btoa(s)
+                }""",
+                    600 if bold else 300,
+                )
+                ref = (
+                    np.frombuffer(base64.b64decode(raw), np.uint8)
+                    .reshape(128, 10, 100)
+                    .astype(np.int32)
+                )
+                got = np.zeros((128, 10, 100, 4), np.uint8)
+                lib.digits_image(ct.c_void_p(got.ctypes.data), bold)
+                for i in range(10):
+                    errors = abs(ref - got[:, i : i + 1, :, 0]).sum(axis=(0, 2))
+                    assert (
+                        errors.argmin() == i and errors[i] < ref[:, i].sum() * 0.25
+                    ), (bold, i, errors)
+        finally:
+            browser.close()
+    print("All 20 digit shapes matched the independent page fonts")
+
+
+def bands(a, active):
     longest = 0
-    for img in (a, a.transpose(1, 0, 2)):
+    for img, mask in ((a, active), (a.transpose(1, 0, 2), active.T)):
         run = np.zeros(len(img), np.int32)
-        for i in range(1, img.shape[1]):
-            run = np.where((img[:, i] == img[:, i - 1]).all(axis=1), run + 1, 0)
-            longest = max(longest, run.max() + 1)
+        for i in range(img.shape[1]):
+            same = (img[:, i] == img[:, i - 1]).all(axis=1)
+            run = np.where(mask[:, i], np.where(same, run + 1, 1), 0)
+            longest = max(longest, run.max())
     return longest
+
+
+def field_mask(w, h, t):
+    y, x = np.ogrid[0.5:h, 0.5:w]
+    r = h * 0.262
+    cx = (w - r * 4.33) * (0.5 + 0.42 * math.sin(0.077 * t - 0.34)) + r * 1.18
+    cy = (h - r * 2.36) * (0.5 + 0.42 * math.sin(0.125 * t + 0.34)) + r * 1.18
+
+    def ellipse(a, b, rx, ry):
+        return ((x - cx - r * a) / (rx * h)) ** 2 + (
+            (y - cy - r * b) / (ry * h)
+        ) ** 2 < 1
+
+    return ellipse(-0.87, 0.9, 0.93, 0.94) | ellipse(0.74, -0.6, 0.91, 0.90)
+
+
+def scaling(lib):
+    for w in (749, 750, 751):
+        ref = render(lib, w, 600, 20)
+        image = np.empty((600, w, 4), np.uint8)
+        assert lib.scaled(w, 600, ct.c_void_p(image.ctypes.data))
+        centers = [np.nonzero(im[:, 420:, 0] > 150)[0].mean() for im in (ref, image)]
+        assert abs(centers[0] - centers[1]) < 5, (w, centers)
+    print("Layout preserved through 85 percent scaling")
 
 
 def hands(want, image, t):
@@ -198,8 +268,16 @@ def frames(lib, root):
         print("Q16 dither bounds", low.value, high.value)
     field = render(lib, 3840, 2160, 3000, mode=1)
     assert np.array_equal(field, render(lib, 3840, 2160, 3000, mode=1))
-    print("4K longest flat run", bands(field))
-    assert bands(field) <= 24 and bands(np.zeros((30, 30, 3), np.uint8)) > 24
+    active = field_mask(3840, 2160, 3)
+    length = bands(field, active)
+    print("4K longest active flat run", length)
+    assert length <= 24
+    planted = np.zeros((48, 48, 3), np.uint8)
+    mask = np.ones((48, 48), bool)
+    assert bands(planted, mask) > 24
+    mask[:25] = False
+    planted[25:] = np.indices((23, 48)).sum(axis=0)[:, :, None]
+    assert bands(planted, mask) == 1
 
 
 def motion(lib):
@@ -215,6 +293,8 @@ if __name__ == "__main__":
         raise SystemExit("Assertions must be enabled")
     path = Path(sys.argv[1]).resolve()
     lib = ct.CDLL(str(path))
+    scaling(lib)
+    digit_check(lib)
     calendar(lib)
     guard(lib)
     frames(lib, path.parent)

@@ -23,10 +23,10 @@ static void digits(char *p, int n) {
     p[1] = '0' + n % 10;
 }
 
-bool clock_layout(const im_saver_config *cfg, clock_face *p) {
+static bool layout(const im_saver_config *cfg, clock_face *p, bool wide) {
     if (!p || !im_engine_validate_config(cfg) || cfg->saver != IM_SAVER_CLOCK) return false;
     int w = cfg->width, h = cfg->height;
-    bool wide = 4 * w > 5 * h;
+
     int r = part(smaller(w, h) * Q, wide ? 262 : 249);
     extended t = seconds(cfg->time_ms);
     int x = Q / 2 + (int)(420 * sine_r(phase_r(product(t, D(77)) - D(340))) / (1000LL << 24));
@@ -75,6 +75,10 @@ bool clock_layout(const im_saver_config *cfg, clock_face *p) {
     if (cfg->month == 9) p->date[pos++] = 'T';
     p->date[pos] = 0;
     return true;
+}
+
+bool clock_layout(const im_saver_config *cfg, clock_face *p) {
+    return cfg && layout(cfg, p, 4 * cfg->width > 5 * cfg->height);
 }
 
 typedef struct {
@@ -242,8 +246,8 @@ static colour dial(int ix, int iy, int n, int r) {
         int sn = fx_sin(a), cs = fx_cos(a);
         int across = times(x, cs) + times(y, sn), along = times(x, sn) - times(y, cs);
         if (tick % 5) {
-            int amt = rect(across, along - K(882), 204, 1180, r);
-            c = blend(c, rgb24(0xd4b995), amt);
+            int amt = rect(across, along - 57901, K(3), 1081, r);
+            c = blend(c, rgb24(0xcbad8b), amt);
         } else {
             static const int gold[] = {0x965a39, 0xfff2d1, 0xdfae77};
             if (tick % 60 == 0) across += across < 0 ? K(26) : -K(26);
@@ -430,15 +434,15 @@ static void hand(const clock_face *p, int w, int h, uint8_t *out, int a, int len
     }
 }
 
-static void draw(const im_saver_config *cfg, uint8_t *out, dial_cache *cache) {
+static void draw(const im_saver_config *cfg, uint8_t *out, dial_cache *cache, bool wide) {
     clock_face f;
-    if (!clock_layout(cfg, &f)) return;
+    if (!layout(cfg, &f, wide)) return;
     int w = cfg->width, h = cfg->height, r = f.r;
     field(&f, w, h, out);
     place(&f, w, h, out, cache);
     label(out, w, h, f.tx, f.ty - part(r, 314), part(r, 133), f.date, true, 0xebcfab);
     label(out, w, h, f.tx, f.ty + part(r, 110), part(r, 590), f.time, false, 0xfff0d5);
-    if (!cfg->hour_24) label(out, w, h, f.tx, f.ty + part(r, 510), part(r, 113), f.period, true, 0xfff0d5);
+    if (!cfg->hour_24) label(out, w, h, f.tx, f.ty + part(r, 535), part(r, 105), f.period, true, 0xfff0d5);
     hand(&f, w, h, out, f.hour, K(520), K(52), false);
     hand(&f, w, h, out, f.minute, K(800), K(38), false);
     hand(&f, w, h, out, f.second, K(881), K(4), true);
@@ -451,7 +455,9 @@ static void draw(const im_saver_config *cfg, uint8_t *out, dial_cache *cache) {
             over(out + 4 * (y * w + x), rgb24(0x10131b), edge(K(28) - d, r));
         }
 }
-void clock_render(const im_saver_config *cfg, uint8_t *pixels) { draw(cfg, pixels, NULL); }
+void clock_render(const im_saver_config *cfg, uint8_t *pixels) {
+    draw(cfg, pixels, NULL, 4 * cfg->width > 5 * cfg->height);
+}
 static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
     clock_state *s = state;
     if (cfg->saver != IM_SAVER_CLOCK || capacity < clock_bytes(cfg->width, cfg->height)) return false;
@@ -461,12 +467,14 @@ static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
     s->cache->builds = 0;
     return true;
 }
-static void paint(const void *state, const im_saver_config *cfg, canvas target) {
+static void paint(const void *state, const im_saver_config *cfg, canvas target, unsigned display_w,
+                  unsigned display_h) {
     const clock_state *s = state;
     if (cfg->use_test_pattern)
         im_engine_render(cfg, target.data);
     else
-        draw(cfg, target.data, clock_bytes(cfg->width, cfg->height) <= s->capacity ? s->cache : NULL);
+        draw(cfg, target.data, clock_bytes(cfg->width, cfg->height) <= s->capacity ? s->cache : NULL,
+             4 * display_w > 5 * display_h);
 }
 static void idle(void *state) { (void)state; }
 const saver_ops clock_ops = {sizeof(clock_state), _Alignof(clock_state), init, idle, paint, idle};

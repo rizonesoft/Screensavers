@@ -203,7 +203,10 @@ static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
     return cfg->saver==IM_SAVER_SILK;
 }
 static void idle(void *state) { (void)state; }
-static void paint(const void *state, const im_saver_config *cfg, canvas target) {
+static void paint(const void *state, const im_saver_config *cfg, canvas target,
+                  unsigned display_w, unsigned display_h) {
+    (void)display_w;
+    (void)display_h;
     const silk_state *s=state;
     if (cfg->use_test_pattern) im_engine_render(cfg,target.data);
     else render(cfg,target.data,s->work);

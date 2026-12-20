@@ -84,11 +84,11 @@ frame_result saver_frame(saver *s, im_saver_config cfg, uint64_t now_us,
     s->phase %= SECOND_US;
     cfg.time_ms = s->elapsed_us/1000;
     if (!s->level) {
-        s->ops.paint(s->state,&cfg,output);
+        s->ops.paint(s->state,&cfg,output,output.w,output.h);
     } else {
         cfg.width = scratch.w = width;
         cfg.height = scratch.h = height;
-        s->ops.paint(s->state,&cfg,scratch);
+        s->ops.paint(s->state,&cfg,scratch,output.w,output.h);
         if (!enlarge(output,scratch)) return FRAME_INVALID;
     }
     return FRAME_PAINTED;

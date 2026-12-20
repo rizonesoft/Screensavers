@@ -96,5 +96,13 @@ int clock_tests(void) {
     CHECK(im_engine_render(&c, front.data), 219);
     c.millisecond = 1;
     CHECK(im_engine_render(&c, ref.data) && !same(front, ref), 220);
+    for (int i = 2; i <= 255; i++) {
+        c.use_test_pattern = 0;
+        *(uint8_t *)&c.hour_24 = (uint8_t)i;
+        CHECK(!im_engine_validate_config(&c), 221);
+        c.hour_24 = true;
+        *(uint8_t *)&c.use_test_pattern = (uint8_t)i;
+        CHECK(!im_engine_validate_config(&c), 222);
+    }
     return 0;
 }

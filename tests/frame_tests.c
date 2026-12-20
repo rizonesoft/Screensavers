@@ -79,7 +79,10 @@ static void tick(void *memory) {
     ++p->ticks;
 }
 
-static void draw(const void *memory, const im_saver_config *cfg, canvas target) {
+static void draw(const void *memory, const im_saver_config *cfg, canvas target,
+                  unsigned display_w, unsigned display_h) {
+    (void)display_w;
+    (void)display_h;
     const probe *p = memory;
     if (p->paints) ++*p->paints;
     if (p->seen) *p->seen = *cfg;

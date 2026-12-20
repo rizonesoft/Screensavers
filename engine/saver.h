@@ -4,12 +4,14 @@
 /* State storage is private, aligned to alignment (a power of two), and
    remains owned by the host. Failed init must leave state safe for end.
    Callbacks run synchronously without reentry. Paint fills the entire
-   target and must not retain the borrowed config or canvas. */
+   target and must not retain the borrowed config or canvas. The config
+   uses target pixels. Display dimensions preserve layout across scaling. */
 typedef struct {
     size_t bytes, alignment;
     bool (*init)(void *state, size_t capacity, const im_saver_config *cfg);
     void (*step)(void *state);
-    void (*paint)(const void *state, const im_saver_config *cfg, canvas target);
+    void (*paint)(const void *state, const im_saver_config *cfg, canvas target,
+                  unsigned display_w, unsigned display_h);
     void (*end)(void *state);
 } saver_ops;
 

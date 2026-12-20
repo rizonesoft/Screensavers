@@ -570,7 +570,10 @@ static void illuminate(source *src, int k, uint16_t *ink, uint8_t *signs, bool v
     }
 }
 
-static void paint(const void *state, const im_saver_config *cfg, canvas target) {
+static void paint(const void *state, const im_saver_config *cfg, canvas target,
+                  unsigned display_w, unsigned display_h) {
+    (void)display_w;
+    (void)display_h;
     const playback *s = state;
     if (cfg->use_test_pattern || glyphfall_bytes(cfg->width, cfg->height) > s->capacity) {
         im_engine_render(cfg, target.data);
