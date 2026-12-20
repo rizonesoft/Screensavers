@@ -154,17 +154,17 @@ def strobe(images):
         current = frame[:, :, :3] @ np.array([54, 183, 19], np.int32)
         if previous is not None:
             delta = current - previous
-            brighter = (delta > 256).mean()
-            dimmer = (delta < -256).mean()
-            peak = max(peak, brighter, dimmer)
-            if brighter > 0.25 or dimmer > 0.25:
-                step = np.where(delta > 256, 1, np.where(delta < -256, -1, 0))
-                changed = (step != 0) & (step != direction)
-                direction[step != 0] = step[step != 0]
-                if changed.mean() > 0.25:
-                    changes.append(i)
-                    if len(changes) >= 4 and i - changes[-4] < 60:
-                        return True, peak
+            # Count the first step and subsequent reversals together
+            # across both directions, even when neither side alone is large.
+            step = np.where(delta > 256, 1, np.where(delta < -256, -1, 0))
+            moving = step != 0
+            area = (moving & (step != direction)).mean()
+            direction[moving] = step[moving]
+            peak = max(peak, area)
+            if area > 0.25:
+                changes.append(i)
+                if len(changes) >= 4 and i - changes[-4] < 60:
+                    return True, peak
         previous = current
     return False, peak
 
@@ -185,10 +185,16 @@ def playback(lib):
     fault = images[:61].copy()
     fault[1::2, :24, :, :3] = np.minimum(fault[1::2, :24, :, :3], 243) + 12
     assert strobe(fault)[0]
-    for i, frame in enumerate(fault):
-        frame[: h // 2] = 255 * ((i // 5) % 2)
-        frame[h // 2 :] = 255 - frame[: h // 2]
-    assert strobe(fault)[0]
+    # Opposing regions can each be below the limit. Check the exact
+    # quarter boundary and both balanced and unequal splits above it.
+    for left, right in [(50, 50), (20, 20), (15, 11), (13, 12)]:
+        split = np.zeros((61, 10, 10, 4), np.uint8)
+        for i, frame in enumerate(split.reshape(61, 100, 4)):
+            frame[:left] = 255 * ((i // 5) % 2)
+            frame[left : left + right] = 255 - frame[0]
+        detected, area = strobe(split)
+        assert area == (left + right) / 100
+        assert detected == (left + right > 25)
     assert (images[:, :, :, :3].min(axis=0) < 180).all()
 
 
