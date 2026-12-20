@@ -46,16 +46,30 @@ static int paint_tests(void) {
     CHECK(sprite(c,(point){INT32_MAX,0},tile) && c.data[0] == 200, 106);
     CHECK(glow(c,(point){INT32_MIN,0},1,red) && c.data[0] == 200, 107);
     CHECK(fade(c,0) && c.data[0] == 200 && pixels[0] == 99 && pixels[37] == 77, 108);
+    /* Compare packed RGB lanes to an exact rational 2x2 to 7x5 blend. */
+    uint8_t colors[] = {255,0,13,255, 0,255,170,255, 11,24,255,255, 242,135,0,255};
+    uint8_t image[7*5*4];
+    CHECK(enlarge((canvas){image,sizeof image,7,5}, (canvas){colors,16,2,2}), 125);
+    for (int y = 0; y <= 4; ++y)
+        for (int x = 0; x <= 6; ++x)
+            for (int k = 0; k < 3; ++k) {
+                int expected = ((colors[k]*(6-x) + colors[4+k]*x)*(4-y) +
+                                (colors[8+k]*(6-x) + colors[12+k]*x)*y + 12)/24;
+                int error = image[(7*y+x)*4+k] - expected;
+                CHECK(error >= -1 && error <= 1, 126);
+            }
     return 0;
 }
 
 typedef struct {
     unsigned ticks, ends, seed;
+    unsigned *paints;
+    im_saver_config *seen;
 } probe;
 
 static bool begin(void *memory, const im_saver_config *cfg) {
     probe *p = memory;
-    *p = (probe){0,0,cfg->seed};
+    *p = (probe){.seed=cfg->seed};
     return cfg->seed != 0;
 }
 
@@ -66,6 +80,8 @@ static void tick(void *memory) {
 
 static void draw(const void *memory, const im_saver_config *cfg, canvas target) {
     const probe *p = memory;
+    if (p->paints) ++*p->paints;
+    if (p->seen) *p->seen = *cfg;
     for (unsigned i = 0; i < 4*target.w*target.h; i += 4) {
         target.data[i] = (uint8_t)(p->seed + p->ticks);
         target.data[i+1] = (uint8_t)cfg->width;
@@ -87,13 +103,15 @@ static int cadence(uint32_t hz) {
     uint8_t pixels[6] = {77,0,0,0,0,88}, work[4];
     canvas out = {pixels+1,4,1,1}, tmp = {work,4,1,1};
     CHECK(saver_init(&s,ops,&guard.p,sizeof guard.p,initial,hz), 64);
-    unsigned paints = 0;
+    unsigned paints = 0, actual = 0;
+    guard.p.paints = &actual;
     for (unsigned i = 0; i <= 60*hz; ++i) {
         uint64_t us = (1000000ULL*i+hz-1)/hz;
         frame_result result = saver_frame(&s,initial,us,out,tmp);
         unsigned due = hz <= 60 ? i : i*60/hz;
         CHECK(result == (!i || due > paints ? FRAME_PAINTED : FRAME_WAIT), 65);
         CHECK(guard.p.ticks == us*60/1000000, 66);
+        CHECK(actual == due+1, 109);
         if (result == FRAME_PAINTED) {
             CHECK(pixels[1] == (uint8_t)(1 + guard.p.ticks), 67);
             if (i) ++paints;
@@ -108,7 +126,7 @@ static int cadence(uint32_t hz) {
 
 static int lifecycle(void) {
     saver a = {0}, b = {0};
-    probe p = {0}, q = {0};
+    probe p = {0};
     im_saver_config cfg = initial;
     uint8_t pixels[44], work[44];
     canvas out = {pixels,44,11,1}, tmp = {work,44,11,1};
@@ -126,10 +144,22 @@ static int lifecycle(void) {
     CHECK(saver_frame(&a,cfg,16666,out,tmp) == FRAME_WAIT, 76);
     CHECK(saver_frame(&a,cfg,149666,out,tmp) == FRAME_PAINTED && p.ticks == 8, 77);
     CHECK(saver_frame(&a,cfg,282665,out,tmp) == FRAME_PAINTED && p.ticks == 16, 78);
+    im_saver_config seen = {0};
+    p.seen = &seen;
+    cfg.hour = 23;
+    cfg.minute = 59;
     cfg.second = 42;
     CHECK(saver_frame(&a,cfg,415666,out,tmp) == FRAME_PAINTED && p.ticks == 16 && pixels[2] == (42+282)%256, 79);
+    CHECK(seen.hour == 23 && seen.minute == 59 && seen.second == 42, 110);
+    cfg.year = 2027;
+    cfg.month = 1;
+    cfg.day = 1;
+    cfg.hour = 1;
+    cfg.minute = 2;
     CHECK(saver_frame(&a,cfg,10415666,out,tmp) == FRAME_PAINTED && p.ticks == 16, 80);
     CHECK(pixels[2] == (42+282)%256, 96);
+    CHECK(seen.year == 2027 && seen.month == 1 && seen.day == 1 &&
+          seen.hour == 1 && seen.minute == 2 && seen.second == 42, 111);
     CHECK(saver_frame(&a,cfg,10416666,out,tmp) != FRAME_INVALID && p.ticks == 17, 81);
     CHECK(saver_frame(&a,cfg,1,out,tmp) == FRAME_INVALID, 82);
     CHECK(saver_frame(&a,cfg,10450000,out,out) == FRAME_INVALID && p.ticks == 17, 83);
@@ -145,54 +175,87 @@ static int lifecycle(void) {
         for (int j = 0; j < (i < 5 ? 3 : 30); ++j) {
             saver_cost(&a, i < 5 ? 17000 : 8000);
             now += 20000;
-            CHECK(saver_frame(&a,cfg,now,out,tmp) == FRAME_PAINTED, 86);
+            unsigned width = j == (i < 5 ? 2 : 29) ? widths[i] : (i ? widths[i-1] : 11);
+            canvas reduced = {work,4*width,width,1};
+            if (width < 11) {
+                canvas small = {work,4*(width-1),width-1,1};
+                CHECK(saver_frame(&a,cfg,now,out,small) == FRAME_INVALID, 112);
+            }
+            CHECK(saver_frame(&a,cfg,now,out,reduced) == FRAME_PAINTED, 86);
+            CHECK(pixels[41] == width, 113);
         }
         CHECK(pixels[41] == widths[i], 87);
     }
-    /* Establish a reference sequence in isolation, then repeat the same
-       timeline interleaved with the first saver, checking every pixel. */
-    cfg.seed = 19;
-    cfg.width = 1;
-    uint8_t reference[32][4];
-    canvas single = {work,4,1,1};
-    CHECK(saver_init(&b,ops,&q,sizeof q,cfg,60), 98);
-    for (unsigned i = 0; i < 32; ++i) {
-        canvas sample = {reference[i],4,1,1};
-        CHECK(saver_frame(&b,cfg,i*20000ULL,sample,single) == FRAME_PAINTED, 99);
-    }
+    saver_end(&a);
+    saver_end(&a);
+    CHECK(p.ends == 1, 93);
+    struct { probe state; uint8_t tail[4]; } padded = {0};
+    CHECK(saver_init(&b,ops,&padded,sizeof padded,initial,60), 114);
+    canvas tail = {padded.tail,4,1,1};
+    CHECK(saver_frame(&b,initial,0,tail,tmp) == FRAME_INVALID, 115);
+    CHECK(saver_frame(&b,initial,0,(canvas){pixels,4,1,1},tail) == FRAME_INVALID, 116);
     saver_end(&b);
-    CHECK(saver_init(&b,ops,&q,sizeof q,cfg,60), 88);
+    return 0;
+}
+
+typedef struct {
+    unsigned left;
+    probe state;
+    unsigned right;
+    uint8_t pixels[14], work[14];
+    saver instance;
+} fixture;
+
+static int sequence(unsigned first, unsigned limit, uint8_t records[2][10000][12], bool compare) {
+    fixture pair[2] = {0};
+    for (unsigned k = first; k < limit; ++k) {
+        fixture *f = pair+k;
+        f->left = f->right = 123;
+        f->pixels[0] = f->pixels[13] = f->work[0] = f->work[13] = 99;
+        im_saver_config cfg = initial;
+        cfg.seed += k;
+        cfg.width = 3;
+        CHECK(saver_init(&f->instance,ops,&f->state,sizeof f->state,cfg,60), 117);
+    }
     for (unsigned i = 0; i < 10000; ++i) {
-        cfg.seed = 19;
-        cfg.width = 1;
-        canvas sample = {pixels,4,1,1};
-        CHECK(saver_frame(&b,cfg,i*20000ULL,sample,single) == FRAME_PAINTED, 89);
-        CHECK(pixels[0] == (uint8_t)(19+i*6/5), 90);
-        if (i < 32)
-            for (unsigned k = 0; k < 4; ++k) CHECK(pixels[k] == reference[i][k], 100);
-        cfg.seed = 7;
-        cfg.width = 11;
-        saver_cost(&a, i%2 ? 18000 : 5000);
-        now += 20000;
-        CHECK(saver_frame(&a,cfg,now,out,tmp) == FRAME_PAINTED, 91);
-        CHECK(pixels[1] == 11 && pixels[0] == (uint8_t)(7+(now-10133001)*60/1000000), 92);
+        for (unsigned k = first; k < limit; ++k) {
+            fixture *f = pair+k;
+            im_saver_config cfg = initial;
+            cfg.seed += k;
+            cfg.width = 3;
+            canvas out = {f->pixels+1,12,3,1}, tmp = {f->work+1,12,3,1};
+            if (i) saver_cost(&f->instance,k ? 20000 : (i%2 ? 18000 : 5000));
+            uint64_t time = i*(20000ULL + k*1000);
+            CHECK(saver_frame(&f->instance,cfg,time,out,tmp) == FRAME_PAINTED, 118);
+            CHECK(f->state.ticks == time*60/1000000, 119);
+            CHECK(out.data[0] == (uint8_t)(cfg.seed+f->state.ticks), 120);
+            CHECK(out.data[1] == (k && i >= 9 ? 2 : 3), 121);
+            for (int j = 0; j < 12; ++j) {
+                if (compare) {
+                    CHECK(records[k][i][j] == out.data[j], 122);
+                } else records[k][i][j] = out.data[j];
+            }
+            CHECK(f->left == 123 && f->right == 123 && f->pixels[0] == 99 &&
+                  f->pixels[13] == 99 && f->work[0] == 99 && f->work[13] == 99, 123);
+            if (i == 9999) {
+                saver_end(&f->instance);
+                saver_end(&f->instance);
+                CHECK(f->state.ends == 1, 124);
+            }
+        }
     }
-    saver_end(&a);
-    saver_end(&a);
-    CHECK(p.ends == 1 && !q.ends, 93);
-    cfg.seed = 19;
-    CHECK(saver_frame(&b,cfg,200000000,out,tmp) == FRAME_PAINTED && q.ticks == 12000, 94);
-    CHECK(pixels[41] == 11, 101);
-    saver_end(&b);
-    CHECK(q.ends == 1, 95);
     return 0;
 }
 
 int frame_tests(void) {
+    static uint8_t records[2][10000][12];
     int result = paint_tests();
     if (!result) result = cadence(24);
     if (!result) result = cadence(60);
     if (!result) result = cadence(144);
     if (!result) result = lifecycle();
+    if (!result) result = sequence(0,1,records,false);
+    if (!result) result = sequence(1,2,records,false);
+    if (!result) result = sequence(0,2,records,true);
     return result;
 }

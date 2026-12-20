@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     saver_ops ops;
     void *state;
+    size_t capacity;
     im_saver_id saver;
     uint32_t seed, hz, fraction, phase;
     uint64_t last_us, elapsed_us;
@@ -31,6 +32,8 @@ typedef enum { FRAME_INVALID, FRAME_WAIT, FRAME_PAINTED } frame_result;
    cfg.time_ms, which belongs to the stateless im_engine_render API. */
 bool saver_init(saver *s, saver_ops ops, void *state, size_t capacity,
                 im_saver_config cfg, uint32_t refresh_hz);
+/* Scratch may be full-sized or limited to the current reduced dimensions.
+   A larger canvas supplies capacity, with rows packed at the reduced width. */
 frame_result saver_frame(saver *s, im_saver_config cfg, uint64_t now_us,
                          canvas output, canvas scratch);
 /* Report rendering cost once per painted frame, excluding the refresh wait. */

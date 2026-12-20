@@ -22,7 +22,7 @@ bool saver_init(saver *s, saver_ops ops, void *state, size_t capacity,
         ops.end(state);
         return false;
     }
-    *s = (saver){.ops=ops, .state=state, .saver=cfg.saver, .seed=cfg.seed,
+    *s = (saver){.ops=ops, .state=state, .capacity=capacity, .saver=cfg.saver, .seed=cfg.seed,
                  .hz=refresh_hz > 60 ? 60 : refresh_hz};
     return true;
 }
@@ -48,18 +48,23 @@ void saver_cost(saver *s, uint64_t cost_us) {
     }
 }
 
-static bool usable(saver *s, canvas c, const im_saver_config *cfg) {
-    return canvas_valid(c) && c.w == cfg->width && c.h == cfg->height &&
+static bool usable(saver *s, canvas c) {
+    return canvas_valid(c) &&
            canvas_disjoint(c,storage(s,sizeof *s)) &&
-           canvas_disjoint(c,storage(s->state,s->ops.bytes));
+           canvas_disjoint(c,storage(s->state,s->capacity));
 }
 
 frame_result saver_frame(saver *s, im_saver_config cfg, uint64_t now_us,
                          canvas output, canvas scratch) {
     if (!s || !s->state || now_us < s->last_us || !im_engine_validate_config(&cfg) ||
         cfg.saver != s->saver || cfg.seed != s->seed ||
-        !usable(s,output,&cfg) || !usable(s,scratch,&cfg) ||
+        !usable(s,output) || output.w != cfg.width || output.h != cfg.height ||
+        !usable(s,scratch) ||
         !canvas_disjoint(output,scratch)) return FRAME_INVALID;
+
+    unsigned percent = scales[s->level];
+    uint32_t width = (output.w*percent+99)/100, height = (output.h*percent+99)/100;
+    if (s->level && (scratch.w < width || scratch.h < height)) return FRAME_INVALID;
 
     /* Carry both fractional clocks independently. A long gap advances
        neither, but repaint immediately to show the current wall clock. */
@@ -81,9 +86,8 @@ frame_result saver_frame(saver *s, im_saver_config cfg, uint64_t now_us,
     if (!s->level) {
         s->ops.paint(s->state,&cfg,output);
     } else {
-        unsigned percent = scales[s->level];
-        cfg.width = scratch.w = (output.w*percent+99)/100;
-        cfg.height = scratch.h = (output.h*percent+99)/100;
+        cfg.width = scratch.w = width;
+        cfg.height = scratch.h = height;
         s->ops.paint(s->state,&cfg,scratch);
         if (!enlarge(output,scratch)) return FRAME_INVALID;
     }

@@ -105,23 +105,47 @@ bool fade(canvas c, uint8_t amount) {
     return true;
 }
 
+/* Three independent 21-bit lanes hold RGB with room for 10 weight bits
+   and two fractional bits between passes. The largest sum including
+   rounding is 255*4096+2048, below the lane boundary. */
+#define LANES (1ULL | (1ULL << 21) | (1ULL << 42))
+#define WEIGHT 1024u
+
+static uint64_t packed(const uint8_t *p) {
+    return p[0] | ((uint64_t)p[1] << 21) | ((uint64_t)p[2] << 42);
+}
+
+static uint64_t column(const uint8_t *top, const uint8_t *bottom, uint32_t b) {
+    uint64_t mix = packed(top)*(WEIGHT-b) + packed(bottom)*b;
+    return ((mix + 128*LANES) >> 8) & (1023*LANES);
+}
+
 bool enlarge(canvas dst, canvas src) {
     if (!canvas_valid(dst) || !canvas_valid(src) || !canvas_disjoint(dst, src) ||
         dst.w < src.w || dst.h < src.h) return false;
     uint32_t w = dst.w > 1 ? dst.w-1 : 1, h = dst.h > 1 ? dst.h-1 : 1;
-    uint64_t area = w*h;
+    /* Q32 stepping avoids division inside the pixel loop. Half a Q10
+       unit biases to nearest. Pin the last column by rounding the step down. */
+    uint64_t step = ((uint64_t)(src.w-1) << 32)/w;
     for (uint32_t y = 0; y < dst.h; ++y) {
-        uint32_t v = y*(src.h-1), j = v/h, b = v%h;
-        for (uint32_t x = 0; x < dst.w; ++x) {
-            uint32_t u = x*(src.w-1), i = u/w, a = u%w;
-            uint8_t *p = pixel(dst,x,y);
-            const uint8_t *top = pixel(src,i,j), *bottom = pixel(src,i,j+(b != 0));
-            unsigned next = a ? 4 : 0;
-            for (int k = 0; k < 3; ++k) {
-                uint64_t t = top[k]*(w-a) + top[k+next]*a;
-                uint64_t r = bottom[k]*(w-a) + bottom[k+next]*a;
-                p[k] = (uint8_t)((t*(h-b) + r*b + area/2)/area);
+        uint32_t v = y*(src.h-1), j = v/h, b = (v%h*WEIGHT+h/2)/h;
+        const uint8_t *top = pixel(src,0,j), *bottom = pixel(src,0,j+(b != 0));
+        uint8_t *p = pixel(dst,0,y);
+        uint64_t left = column(top,bottom,b), right = left;
+        uint64_t pos = 1u << 21;
+        uint32_t next = 0;
+        for (uint32_t x = 0; x < dst.w; ++x, pos += step, p += 4) {
+            uint32_t i = (uint32_t)(pos >> 32);
+            if (i == next) {
+                left = right;
+                ++next;
+                if (next < src.w) right = column(top+4*next,bottom+4*next,b);
             }
+            uint32_t a = (uint32_t)pos >> 22;
+            uint64_t value = (left*(WEIGHT-a) + right*a + 2048*LANES) >> 12;
+            p[0] = (uint8_t)value;
+            p[1] = (uint8_t)(value >> 21);
+            p[2] = (uint8_t)(value >> 42);
             p[3] = 255;
         }
     }
