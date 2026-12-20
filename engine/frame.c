@@ -1,0 +1,91 @@
+#include "saver.h"
+
+#define SECOND_US 1000000u
+#define MAX_GAP_US 133000u
+
+static const unsigned scales[] = {100, 85, 70, 55, 50};
+
+static canvas storage(void *p, size_t bytes) {
+    return (canvas){p, bytes, 0, 0};
+}
+
+bool saver_init(saver *s, saver_ops ops, void *state, size_t capacity,
+                im_saver_config cfg, uint32_t refresh_hz) {
+    if (!s || s->state || !state || !ops.init || !ops.step || !ops.paint || !ops.end ||
+        !ops.bytes || ops.bytes > capacity || !ops.alignment ||
+        (ops.alignment & (ops.alignment-1)) || (uintptr_t)state % ops.alignment ||
+        capacity-1 > UINTPTR_MAX-(uintptr_t)state ||
+        !canvas_disjoint(storage(s,sizeof *s),storage(state,capacity)) ||
+        !refresh_hz || !im_engine_validate_config(&cfg)) return false;
+    cfg.time_ms = 0;
+    if (!ops.init(state, &cfg)) {
+        ops.end(state);
+        return false;
+    }
+    *s = (saver){.ops=ops, .state=state, .saver=cfg.saver, .seed=cfg.seed,
+                 .hz=refresh_hz > 60 ? 60 : refresh_hz};
+    return true;
+}
+
+void saver_end(saver *s) {
+    if (s && s->state) {
+        s->ops.end(s->state);
+        *s = (saver){0};
+    }
+}
+
+void saver_cost(saver *s, uint64_t cost_us) {
+    if (!s || !s->started) return;
+    s->late = cost_us > SECOND_US/s->hz ? s->late+1 : 0;
+    s->early = cost_us <= (SECOND_US-1)/(2*s->hz) ? s->early+1 : 0;
+    if (s->late == 3) {
+        if (s->level+1 < sizeof scales/sizeof scales[0]) ++s->level;
+        s->late = 0;
+    }
+    if (s->early == 30) {
+        if (s->level) --s->level;
+        s->early = 0;
+    }
+}
+
+static bool usable(saver *s, canvas c, const im_saver_config *cfg) {
+    return canvas_valid(c) && c.w == cfg->width && c.h == cfg->height &&
+           canvas_disjoint(c,storage(s,sizeof *s)) &&
+           canvas_disjoint(c,storage(s->state,s->ops.bytes));
+}
+
+frame_result saver_frame(saver *s, im_saver_config cfg, uint64_t now_us,
+                         canvas output, canvas scratch) {
+    if (!s || !s->state || now_us < s->last_us || !im_engine_validate_config(&cfg) ||
+        cfg.saver != s->saver || cfg.seed != s->seed ||
+        !usable(s,output,&cfg) || !usable(s,scratch,&cfg) ||
+        !canvas_disjoint(output,scratch)) return FRAME_INVALID;
+
+    /* Carry both fractional clocks independently. A long gap advances
+       neither, but repaint immediately to show the current wall clock. */
+    uint64_t gap = now_us-s->last_us;
+    bool restart = !s->started || gap > MAX_GAP_US;
+    uint32_t delta = restart ? 0 : (uint32_t)gap;
+    s->last_us = now_us;
+    s->started = true;
+    s->elapsed_us += delta;
+    s->fraction += delta*60;
+    unsigned steps = s->fraction/SECOND_US;
+    s->fraction %= SECOND_US;
+    /* At most (999999 + 133000*60)/1000000 = 8 steps. */
+    for (unsigned i = 0; i < steps; ++i) s->ops.step(s->state);
+    s->phase += delta*s->hz;
+    if (!restart && s->phase < SECOND_US) return FRAME_WAIT;
+    s->phase %= SECOND_US;
+    cfg.time_ms = s->elapsed_us/1000;
+    if (!s->level) {
+        s->ops.paint(s->state,&cfg,output);
+    } else {
+        unsigned percent = scales[s->level];
+        cfg.width = scratch.w = (output.w*percent+99)/100;
+        cfg.height = scratch.h = (output.h*percent+99)/100;
+        s->ops.paint(s->state,&cfg,scratch);
+        if (!enlarge(output,scratch)) return FRAME_INVALID;
+    }
+    return FRAME_PAINTED;
+}

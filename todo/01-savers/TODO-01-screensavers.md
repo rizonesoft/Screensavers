@@ -231,12 +231,12 @@ One loop for all savers. The time decides the picture; a late frame costs size, 
 1. Write `engine/saver.h` and `engine/frame.c`. Done when: a test saver runs through them.
 2. Write `engine/paint.c`. Done when: its shapes match their tables.
 
-- [ ] Write the saver interface `init`, `step`, `paint`, `end` in `engine/saver.h`. Done when: a test saver with guarded memory runs 10,000 frames and gives everything back. Cheaper substitute: globals.
-- [ ] Advance in steps of 1/60 second in `engine/frame.c`. Done when: the state after a minute is the same at 24, 60 and 144 frames a second. Cheaper substitute: a step per frame.
-- [ ] Run at most 8 steps for a late frame in `engine/frame.c`. Done when: up to 133 ms late is caught up exactly; a longer stop pauses the saver's own time, and the state after a 10 second stall equals an unbroken run at the same saver time. Cheaper substitute: catching up for seconds.
-- [ ] Lower the render size by 15 percent when frames are late and raise it when there is time, in `engine/frame.c`. Done when: a test clock that runs slow lowers it within 10 frames, never below half, and it does not swing back and forth. Cheaper substitute: dropping to half at once.
-- [ ] Draw additive lines, soft discs, glows, sprites and fades in `engine/paint.c`. Done when: each equals its reference table, clipped at all four edges. Cheaper substitute: one brush.
-- [ ] Enlarge a smaller render to the screen in `engine/paint.c`. Done when: a ramp stays a ramp within 1 step and no edge pixel is lost. Cheaper substitute: nearest pixel.
+- [x] Write the saver interface `init`, `step`, `paint`, `end` in `engine/saver.h`. Done when: a test saver with guarded memory runs 10,000 frames and gives everything back. Cheaper substitute: globals.
+- [x] Advance in steps of 1/60 second in `engine/frame.c`. Done when: the state after a minute is the same at 24, 60 and 144 frames a second. Cheaper substitute: a step per frame.
+- [x] Run at most 8 steps for a late frame in `engine/frame.c`. Done when: up to 133 ms late is caught up exactly; a longer stop pauses the saver's own time, and the state after a 10 second stall equals an unbroken run at the same saver time. Cheaper substitute: catching up for seconds.
+- [x] Lower the render size by 15 percent when frames are late and raise it when there is time, in `engine/frame.c`. Done when: a test clock that runs slow lowers it within 10 frames, never below half, and it does not swing back and forth. Cheaper substitute: dropping to half at once.
+- [x] Draw additive lines, soft discs, glows, sprites and fades in `engine/paint.c`. Done when: each equals its reference table, clipped at all four edges. Cheaper substitute: one brush.
+- [x] Enlarge a smaller render to the screen in `engine/paint.c`. Done when: a ramp stays a ramp within 1 step and no edge pixel is lost. Cheaper substitute: nearest pixel.
 - [ ] Commit: `engine: frames, paint and pace`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.

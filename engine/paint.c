@@ -1,0 +1,129 @@
+#include "paint.h"
+
+bool canvas_valid(canvas c) {
+    return c.data && c.w && c.w <= IM_SAVER_MAX_WIDTH && c.h && c.h <= IM_SAVER_MAX_HEIGHT &&
+           c.bytes >= 4u*c.w*c.h && c.bytes-1 <= UINTPTR_MAX-(uintptr_t)c.data;
+}
+
+bool canvas_disjoint(canvas a, canvas b) {
+    uintptr_t x = (uintptr_t)a.data, y = (uintptr_t)b.data;
+    return x < y ? y-x >= a.bytes : x-y >= b.bytes;
+}
+
+static uint8_t *pixel(canvas c, uint32_t x, uint32_t y) {
+    return c.data + 4u*(y*c.w+x);
+}
+
+static void add(uint8_t *p, rgb color, uint32_t coverage) {
+    unsigned channels[] = {color.r, color.g, color.b};
+    for (int k = 0; k < 3; ++k) {
+        unsigned v = p[k] + (channels[k]*coverage + 32768u)/65536u;
+        p[k] = v > 255 ? 255 : (uint8_t)v;
+    }
+    p[3] = 255;
+}
+
+static int64_t magnitude(int64_t x) { return x < 0 ? -x : x; }
+
+bool add_line(canvas c, point a, point b, rgb color) {
+    if (!canvas_valid(c)) return false;
+    /* Iterate only the visible major axis. Interpolate from the lower
+       endpoint so reversing the line cannot change a tie. */
+    bool steep = magnitude((int64_t)b.y-a.y) > magnitude((int64_t)b.x-a.x);
+    int64_t x = steep ? a.y : a.x, y = steep ? a.x : a.y;
+    int64_t end = steep ? b.y : b.x, last = steep ? b.x : b.y;
+    if (x > end) {
+        int64_t tmp = x; x = end; end = tmp;
+        tmp = y; y = last; last = tmp;
+    }
+    uint64_t span = (uint64_t)(end-x);
+    for (int64_t i = x < 0 ? 0 : x; i <= end && i < (steep ? c.h : c.w); ++i) {
+        uint64_t offset = (uint64_t)(i-x) * (uint64_t)magnitude(last-y);
+        int64_t delta = span ? (int64_t)((offset + span/2)/span) : 0;
+        int64_t j = last >= y ? y+delta : y-delta;
+        if (j >= 0 && j < (steep ? c.w : c.h))
+            add(pixel(c, steep ? j : i, steep ? i : j), color, 65536);
+    }
+    return true;
+}
+
+static bool radial(canvas c, point center, int32_t radius, rgb color, bool squared) {
+    if (!canvas_valid(c) || radius <= 0) return false;
+    int64_t left = (int64_t)center.x-radius, top = (int64_t)center.y-radius;
+    int64_t right = (int64_t)center.x+radius, bottom = (int64_t)center.y+radius;
+    int64_t rr = (int64_t)radius*radius;
+    /* Normalize only enormous radii so computing Q16 coverage fits. */
+    unsigned shift = 0;
+    while ((rr >> shift) > INT64_MAX/65537) ++shift;
+    int64_t scale = rr >> shift;
+    for (int64_t y = top < 0 ? 0 : top; y < c.h && y <= bottom; ++y) {
+        int64_t dy = y-center.y;
+        for (int64_t x = left < 0 ? 0 : left; x < c.w && x <= right; ++x) {
+            int64_t dx = x-center.x;
+            int64_t remaining = rr-dx*dx-dy*dy;
+            if (remaining <= 0) continue;
+            int64_t weight = ((remaining >> shift)*65536 + scale/2)/scale;
+            if (squared) weight = (weight*weight + 32768)/65536;
+            add(pixel(c, x, y), color, (uint32_t)weight);
+        }
+    }
+    return true;
+}
+
+bool soft_disc(canvas c, point center, int32_t radius, rgb color) {
+    return radial(c, center, radius, color, false);
+}
+
+bool glow(canvas c, point center, int32_t radius, rgb color) {
+    return radial(c, center, radius, color, true);
+}
+
+bool sprite(canvas c, point origin, canvas source) {
+    if (!canvas_valid(c) || !canvas_valid(source) || !canvas_disjoint(c, source)) return false;
+    for (uint32_t y = 0; y < source.h; ++y) {
+        int64_t j = (int64_t)origin.y+y;
+        if (j < 0 || j >= c.h) continue;
+        for (uint32_t x = 0; x < source.w; ++x) {
+            int64_t i = (int64_t)origin.x+x;
+            if (i < 0 || i >= c.w) continue;
+            uint8_t *p = pixel(c, i, j), *s = pixel(source, x, y);
+            for (int k = 0; k < 3; ++k)
+                p[k] = (uint8_t)((s[k]*s[3] + p[k]*(255-s[3]) + 127)/255);
+            p[3] = 255;
+        }
+    }
+    return true;
+}
+
+bool fade(canvas c, uint8_t amount) {
+    if (!canvas_valid(c)) return false;
+    for (uint32_t i = 0; i < 4*c.w*c.h; i += 4) {
+        for (int k = 0; k < 3; ++k)
+            c.data[i+k] = (uint8_t)((c.data[i+k]*(255-amount)+127)/255);
+        c.data[i+3] = 255;
+    }
+    return true;
+}
+
+bool enlarge(canvas dst, canvas src) {
+    if (!canvas_valid(dst) || !canvas_valid(src) || !canvas_disjoint(dst, src) ||
+        dst.w < src.w || dst.h < src.h) return false;
+    uint32_t w = dst.w > 1 ? dst.w-1 : 1, h = dst.h > 1 ? dst.h-1 : 1;
+    uint64_t area = w*h;
+    for (uint32_t y = 0; y < dst.h; ++y) {
+        uint32_t v = y*(src.h-1), j = v/h, b = v%h;
+        for (uint32_t x = 0; x < dst.w; ++x) {
+            uint32_t u = x*(src.w-1), i = u/w, a = u%w;
+            uint8_t *p = pixel(dst,x,y);
+            const uint8_t *top = pixel(src,i,j), *bottom = pixel(src,i,j+(b != 0));
+            unsigned next = a ? 4 : 0;
+            for (int k = 0; k < 3; ++k) {
+                uint64_t t = top[k]*(w-a) + top[k+next]*a;
+                uint64_t r = bottom[k]*(w-a) + bottom[k+next]*a;
+                p[k] = (uint8_t)((t*(h-b) + r*b + area/2)/area);
+            }
+            p[3] = 255;
+        }
+    }
+    return true;
+}

@@ -66,8 +66,11 @@ static int numeric_tests(void) {
     return 0;
 }
 
+int frame_tests(void);
+
 int im_main(void) {
     int error = numeric_tests();
+    if (!error) error = frame_tests();
     if (error) return error;
     if (engine_version() != 0) return 1;
     if (!im_engine_valid_date_time(2024u, 2u, 29u, 23u, 59u, 59u)) return 2;
