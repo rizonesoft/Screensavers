@@ -1,0 +1,221 @@
+#include "scene.h"
+#include "scene_vectors.h"
+
+#define COUNT(a) (sizeof(a)/sizeof((a)[0]))
+#define TEST(expr,code) do { if (!(expr)) return code; } while (0)
+#define XYZ(v) (v).x,(v).y,(v).z
+
+static scene_seeds seeds, other;
+static im_saver_config cfg = {.width=960,.height=540,.year=2026,.month=12,.day=17};
+
+static bool close_to(real a, real b) {
+    return a > b-ONE/4096 && a < b+ONE/4096;
+}
+
+static bool matches(const real *values, const real *expected, unsigned n) {
+    for (unsigned i=0; i<n; ++i)
+        if (!close_to(values[i],expected[i])) return false;
+    return true;
+}
+
+static uint32_t next_word(uint32_t *s) {
+    *s = (uint32_t)(1664525ULL * *s + 1013904223);
+    return *s;
+}
+
+/* Independent binary32 rounding by bit significance. */
+static bool stream(uint32_t *s, const instance *v, unsigned n) {
+    for (unsigned i=0; i<n; ++i) {
+        for (int j=0; j<8; ++j) {
+            uint64_t x = next_word(s);
+            unsigned bits = 0;
+            for (uint64_t t=x; t; t>>=1) ++bits;
+            if (bits > 24) {
+                unsigned shift = bits-24;
+                x = ((x+(1u<<(shift-1))-1+((x>>shift)&1))>>shift)<<shift;
+            }
+            if (v[i].v[j] != (real)x*256) return false;
+        }
+    }
+    return true;
+}
+
+static int seed_tests(void) {
+    scene_init(&seeds,12345);
+    scene_init(&other,0);
+    uint32_t state = 12345;
+    for (int i=0; i<82336; ++i) next_word(&state);
+    TEST(stream(&state,seeds.sky,2600) && stream(&state,seeds.yellow,420) &&
+         stream(&state,seeds.snow,700) && stream(&state,seeds.stars,7000), 130);
+    TEST(seeds.stars[0].v[0] != other.stars[0].v[0],131);
+    state = 4102;
+    TEST(stream(&state,seeds.jack,7),154);
+    state = 4104;
+    TEST(stream(&state,seeds.sardine,140),155);
+    state = 4106;
+    TEST(stream(&state,seeds.barracuda,4),156);
+    state = 4107;
+    TEST(stream(&state,seeds.banner,48),157);
+    state = 4109;
+    TEST(stream(&state,seeds.tuna,5),158);
+    scene_init(&other,12345);
+    const unsigned counts[] = {7000,3000,1700}, distances[] = {70,26,11};
+    const real gains[] = {ONE*7/10, ONE, ONE*6/5};
+    for (int k=0; k<3; ++k) {
+        TEST(star_layers[k].count == counts[k] && star_layers[k].far_z == distances[k] &&
+             close_to(star_layers[k].gain,gains[k]),132);
+        for (unsigned i=0; i<counts[k]; ++i)
+            for (int j=0; j<8; ++j) TEST(seeds.stars[i].v[j] == other.stars[i].v[j],133);
+    }
+    const int effects[][3] = {{IM_SAVER_STARFIELD,34,115},{IM_SAVER_DRIFT,22,125},
+                              {IM_SAVER_AURORA,30,150},{IM_SAVER_GLYPHFALL,30,135}};
+    for (unsigned i=0; i<COUNT(effects); ++i) {
+        finish_settings f = finish[effects[i][0]];
+        TEST(close_to(f.strength,effects[i][1]*ONE/100) && close_to(f.exposure,effects[i][2]*ONE/100),134);
+    }
+    return 0;
+}
+
+static int view_tests(void) {
+    sky s;
+    flight f;
+    camera c;
+    for (unsigned i=0; i<COUNT(cameras); ++i) {
+        const real *r = cameras[i];
+        cfg.time_ms=r[0]; cfg.width=r[1]; cfg.height=r[2];
+        TEST(starfield_at(&cfg,&f) && drift_at(&cfg,&c) && aurora_at(&cfg,&s),135);
+        real fields[] = {f.distance,f.speed,f.roll,f.x,f.y,f.aspect,
+                        XYZ(c.eye),XYZ(c.forward),XYZ(c.right),XYZ(c.up),XYZ(c.sun),XYZ(c.sun_air),
+                        c.lens_x,c.lens_y,s.pitch,s.lens_x,s.lens_y,s.angle};
+        TEST(matches(fields,r+3,COUNT(fields)),136);
+    }
+    for (unsigned i=0; i<COUNT(folds); ++i) {
+        const real *r = folds[i];
+        real z;
+        cfg.time_ms = r[0];
+        TEST(aurora_at(&cfg,&s) && curtain_z(&s,r[1],r[2],&z),137);
+        TEST(close_to(s.fold[r[1]],r[3]) && close_to(z,r[4]),138);
+    }
+    for (int k=0; k<2; ++k) {
+        cfg.time_ms = k ? 36000000 : 3000;
+        TEST(aurora_at(&cfg,&s),139);
+        TEST(close_to(s.pole.x,274193278466) && close_to(s.pole.y,877418491092) &&
+             close_to(s.pole.z,603225212626),140);
+        for (unsigned i=0; i<2600; ++i) {
+            vec p;
+            TEST(sky_star(&s,&seeds,i,&p),141);
+            real values[] = {XYZ(p)};
+            TEST(matches(values,sky_vectors[i]+k*3,3),142);
+        }
+    }
+    return 0;
+}
+
+static int sea_tests(void) {
+    static sea state;
+    for (unsigned i=0; i<COUNT(water); i+=46) {
+        for (int k=0; k<2; ++k) {
+            TEST(sea_at(water[i][0],k,&state),143);
+            for (int j=0; j<46; ++j) {
+                const real *r = water[i+j];
+                wave a=state.waves[j];
+                TEST(a.kx == r[1] && a.kz == r[2] && close_to(a.k,r[3]) &&
+                     close_to(a.amplitude,r[4]) && close_to(a.speed,r[5]) &&
+                     close_to(state.focus,r[6]) && close_to(a.phase,r[7+k]),144);
+            }
+        }
+    }
+    return 0;
+}
+
+static int drift_tests(void) {
+    company group;
+    swimmer fish;
+    for (unsigned i=0; i<COUNT(groups); ++i) {
+        const real *r=groups[i];
+        TEST(company_at(r[0],r[1],&group) && group.kind == r[2] &&
+             close_to(group.age,r[3]) && group.count == r[4],145);
+        TEST(!swimmer_at(&seeds,r[0],r[1],group.count,&fish),146);
+    }
+    for (unsigned i=0; i<COUNT(swimmers); ++i) {
+        const real *r=swimmers[i];
+        TEST(swimmer_at(&seeds,r[0],r[1],r[2],&fish),147);
+        real values[] = {XYZ(fish.position),XYZ(fish.direction),fish.beat,fish.size,
+                         fish.depth,fish.bank,fish.tint,fish.scar};
+        TEST(matches(values,r+3,COUNT(values)),148);
+    }
+    return 0;
+}
+
+static int seeks(void) {
+    /* Replay identical observations after dense and sparse callbacks with
+       an independent second instance between them. */
+    scene_init(&other,UINT32_MAX);
+    cfg.width=960; cfg.height=540;
+    flight direct, stepped;
+    swimmer original, replay, alternate;
+    sky s;
+    vec first, second, repeated;
+    for (unsigned i=0; i<COUNT(cameras); ++i) {
+        uint64_t ms = cameras[i][0];
+        cfg.time_ms=ms;
+        TEST(starfield_at(&cfg,&direct) && aurora_at(&cfg,&s),159);
+        TEST(sky_star(&s,&seeds,i,&first) && sky_star(&s,&other,i,&second),160);
+        TEST(first.x != second.x && sky_star(&s,&seeds,i,&repeated),161);
+        TEST(first.x==repeated.x && first.y==repeated.y && first.z==repeated.z,162);
+        for (unsigned stride=1; stride<=7; stride+=6) {
+            for (unsigned j=0; j<60; j+=stride) {
+                uint64_t back = 1000-(j*1000)/60;
+                cfg.time_ms=ms>back ? ms-back : 0;
+                TEST(starfield_at(&cfg,&stepped),163);
+            }
+            cfg.time_ms=ms;
+            TEST(starfield_at(&cfg,&stepped),164);
+            TEST(direct.distance==stepped.distance && direct.roll==stepped.roll &&
+                 direct.x==stepped.x && direct.y==stepped.y && direct.speed==stepped.speed,165);
+        }
+        TEST(swimmer_at(&seeds,ms%60000,0,0,&original) &&
+             swimmer_at(&other,ms%60000,0,0,&alternate) &&
+             swimmer_at(&seeds,ms%60000,0,0,&replay),166);
+        TEST(original.position.x!=alternate.position.x && original.position.x==replay.position.x &&
+             original.beat==replay.beat,167);
+    }
+    return 0;
+}
+
+static int playback(void) {
+    flight f;
+    camera c;
+    sky s;
+    static sea waves;
+    company group;
+    swimmer fish;
+    cfg.width = 7680;
+    cfg.height = 1;
+    for (unsigned i=0; i<=36000; ++i) {
+        cfg.time_ms = i*1000;
+        TEST(starfield_at(&cfg,&f) && drift_at(&cfg,&c) && aurora_at(&cfg,&s) &&
+             sea_at(cfg.time_ms,i%2,&waves),149);
+        for (unsigned k=0; k<3; ++k) {
+            TEST(company_at(cfg.time_ms,k,&group),150);
+            if (group.count) TEST(swimmer_at(&seeds,cfg.time_ms,k,i%group.count,&fish),151);
+        }
+    }
+    cfg.time_ms = SCENE_MAX_MS;
+    TEST(starfield_at(&cfg,&f) && drift_at(&cfg,&c) && aurora_at(&cfg,&s) &&
+         sea_at(cfg.time_ms,false,&waves),152);
+    cfg.time_ms = UINT64_MAX;
+    TEST(!starfield_at(&cfg,&f) && !drift_at(&cfg,&c) && !aurora_at(&cfg,&s) &&
+         !sea_at(cfg.time_ms,false,&waves) && !company_at(cfg.time_ms,0,&group),153);
+    return 0;
+}
+
+int scene_tests(void) {
+    int result = seed_tests();
+    if (!result) result = view_tests();
+    if (!result) result = sea_tests();
+    if (!result) result = drift_tests();
+    if (!result) result = seeks();
+    if (!result) result = playback();
+    return result;
+}

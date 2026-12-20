@@ -437,13 +437,13 @@ Both painters read the same numbers from here: where each star, wave, curtain, f
 1. Write `engine/scene.h`. Done when: both painters can read every value.
 2. Compare with the page. Done when: the tables match.
 
-- [ ] Work out flight distance, speed, roll and heading of Starfield in `engine/starfield_state.c`. Done when: each equals the page's within 1 in 4,096 at 20 times over ten hours. Cheaper substitute: a counter.
-- [ ] Make the 7,000 star seeds once and use the first 7,000, 3,000 and 1,700 for the three depths, as the page does, in `engine/starfield_state.c`. Done when: every seed equals the page's, and 11,700 stars are drawn from them. Cheaper substitute: 11,700 seeds.
-- [ ] Make the 46 waves and their phases in `engine/sea_state.c`. Done when: direction, height and speed of each equal `spectrum` in the page. Cheaper substitute: one sine.
-- [ ] Work out camera, sun and refracted sun of Drift in `engine/drift_state.c`. Done when: each vector equals the page's within 1 in 4,096. Cheaper substitute: a fixed camera.
-- [ ] Place fish and manta by the page's paths in `engine/drift_state.c`. Done when: position, direction, kind and beat of each equal the page's at 5 times; this table stays as the painter's fixture when the school is simulated. Cheaper substitute: any place.
-- [ ] Work out the three curtains' folds and the star pole of Aurora in `engine/aurora_state.c`. Done when: each equals the page's at 100 points. Cheaper substitute: noise.
-- [ ] Hold the state for ten hours in `tests/engine_tests.c`. Done when: no value overflows or loses more than 1 in 4,096 at 36,000 seconds. Cheaper substitute: a minute.
+- [x] Work out flight distance, speed, roll and heading of Starfield in `engine/starfield_state.c`. Done when: each equals the page's within 1 in 4,096 at 20 times over ten hours. Cheaper substitute: a counter.
+- [x] Make the 7,000 star seeds once and use the first 7,000, 3,000 and 1,700 for the three depths, as the page does, in `engine/starfield_state.c`. Done when: every seed equals the page's, and 11,700 stars are drawn from them. Cheaper substitute: 11,700 seeds.
+- [x] Make the 46 waves and their phases in `engine/sea_state.c`. Done when: direction, height and speed of each equal `spectrum` in the page. Cheaper substitute: one sine.
+- [x] Work out camera, sun and refracted sun of Drift in `engine/drift_state.c`. Done when: each vector equals the page's within 1 in 4,096. Cheaper substitute: a fixed camera.
+- [x] Place fish and manta by the page's paths in `engine/drift_state.c`. Done when: position, direction, kind and beat of each equal the page's at 5 times; this table stays as the painter's fixture when the school is simulated. Cheaper substitute: any place.
+- [x] Work out the three curtains' folds and the star pole of Aurora in `engine/aurora_state.c`. Done when: each equals the page's at 100 points. Cheaper substitute: noise.
+- [x] Hold the state for ten hours in `tests/engine_tests.c`. Done when: no value overflows or loses more than 1 in 4,096 at 36,000 seconds. Cheaper substitute: a minute.
 - [ ] Commit: `engine: scene state`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
