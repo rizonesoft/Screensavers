@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "design"))
 import check_preview as preview
 
 
-def shader():
+def shader(width, height):
     page = (ROOT / "design/screensavers.html").read_text()
     rain = page.split("function glyphfall(t)")[1]
     hashes = rain[rain.index("uint mixer") : rain.index("vec3 layer")]
@@ -31,37 +31,41 @@ def shader():
     )
     light = rain[rain.index("float energy=") : rain.index("void main()")]
     return (
-        """precision highp float;precision highp int;
+        (
+            """precision highp float;precision highp int;
     uniform float w,h,t,m,row,offset;
     layout(location=0)out vec4 identity;
     layout(location=1)out vec4 motion;
     layout(location=2)out vec4 colour;
     """
-        + hashes
-        + """
+            + hashes
+            + """
     vec3 probe(vec2 cell,float salt,float rate,float rows,vec3 rgb){
     float ink=1.;
     """
-        + state
-        + """
+            + state
+            + """
     identity=vec4(k,age,span,float(!gap));motion=vec4(head,turn,tip,0);
     if(gap)return vec3(0);
     """
-        + light
-        + """
+            + light
+            + """
     void main(){
         int n=int(gl_FragCoord.x+offset);
         vec2 cell=vec2(n%int(h),n/int(h));
         int c=int(row);
         vec3 rgb=pow(vec3(c>>16,(c>>8)&255,c&255)/255.,vec3(2.2));
-        float unit=540./37.;
-        float rows=ceil(540./(m==1.?unit*.56:unit));
+        float unit=UNIT;
+        float rows=ceil(HEIGHT/(m==1.?unit*.56:unit));
         colour=vec4(probe(cell,m==1.?7.:1.,m==1.?.62:1.,rows,rgb)*(m==1.?.085:1.),1.);
     }"""
+        )
+        .replace("UNIT", str(max(8.0, min(width / 26, height / 37))))
+        .replace("HEIGHT", f"{height}.")
     )
 
 
-def cells(lib):
+def cells(lib, width=960, height=540):
     rng = np.random.default_rng(12345)
     colours = [
         0,
@@ -74,7 +78,10 @@ def cells(lib):
     cases = [
         (t, 0x248CFF) for t in (3000, 38000, 140000, 2999, 3001, 38100, 1000, 0, 3000)
     ]
-    cases.extend((38000, c) for c in colours)
+    if (width, height) == (960, 540):
+        cases.extend((38000, c) for c in colours)
+    else:
+        cases = cases[:1]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             channel="chromium",
@@ -82,12 +89,12 @@ def cells(lib):
         )
         try:
             page = browser.new_page()
-            page.evaluate(SETUP, shader())
+            page.evaluate(SETUP, shader(width, height))
             for rear in (0, 1):
-                unit = 540 / 37
+                unit = max(8.0, min(width / 26, height / 37))
                 size = unit * (0.56 if rear else 1)
-                cols = int((959.5 + rear * unit * 0.3) / (size * 0.84)) + 1
-                rows = int(539.5 / size) + 1
+                cols = int((width - 0.5 + rear * unit * 0.3) / (size * 0.84)) + 1
+                rows = int((height - 0.5) / size) + 1
                 count = cols * rows
                 for ms, c in cases:
                     chunks = []
@@ -110,7 +117,14 @@ def cells(lib):
                     ref = np.vstack(chunks)
                     actual = np.empty((count, 10), np.int32)
                     assert lib.cells(
-                        rear, cols, rows, ms, c, ct.c_void_p(actual.ctypes.data)
+                        width,
+                        height,
+                        rear,
+                        cols,
+                        rows,
+                        ms,
+                        c,
+                        ct.c_void_p(actual.ctypes.data),
                     )
                     bad = np.argwhere(actual[:, :6] != ref[:, :6])
                     if len(bad):
@@ -125,7 +139,7 @@ def cells(lib):
                     assert head.sum(axis=1).min() > tail.sum(axis=1).max()
         finally:
             browser.close()
-    print("Both layers match page cells, transitions and 105 colours")
+    print("Both layers match page cells", width, height, len(cases), "cases")
 
 
 def strobe(images):
@@ -135,7 +149,7 @@ def strobe(images):
     previous = None
     changes = []
     peak = 0
-    direction = 0
+    direction = np.zeros(images.shape[1:3], dtype=np.int8)
     for i, frame in enumerate(images):
         current = frame[:, :, :3] @ np.array([54, 183, 19], np.int32)
         if previous is not None:
@@ -144,10 +158,11 @@ def strobe(images):
             dimmer = (delta < -256).mean()
             peak = max(peak, brighter, dimmer)
             if brighter > 0.25 or dimmer > 0.25:
-                step = 1 if brighter > dimmer else -1
-                if step != direction:
+                step = np.where(delta > 256, 1, np.where(delta < -256, -1, 0))
+                changed = (step != 0) & (step != direction)
+                direction[step != 0] = step[step != 0]
+                if changed.mean() > 0.25:
                     changes.append(i)
-                    direction = step
                     if len(changes) >= 4 and i - changes[-4] < 60:
                         return True, peak
         previous = current
@@ -169,6 +184,10 @@ def playback(lib):
     assert not flashes
     fault = images[:61].copy()
     fault[1::2, :24, :, :3] = np.minimum(fault[1::2, :24, :, :3], 243) + 12
+    assert strobe(fault)[0]
+    for i, frame in enumerate(fault):
+        frame[: h // 2] = 255 * ((i // 5) % 2)
+        frame[h // 2 :] = 255 - frame[: h // 2]
     assert strobe(fault)[0]
     assert (images[:, :, :, :3].min(axis=0) < 180).all()
 
@@ -218,6 +237,7 @@ if __name__ == "__main__":
         raise SystemExit("Assertions must be enabled")
     path = Path(sys.argv[1]).resolve()
     lib = ct.CDLL(str(path))
+    cells(lib, 1024, 602)
     cells(lib)
     playback(lib)
     frames(lib, path.parent)

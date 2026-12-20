@@ -73,6 +73,11 @@ int glyphfall_tests(void) {
     saver_end(&a);
     saver_end(&b);
     rain_cell cell;
+    /* Page uniform rounding puts 602 / unit just above 37. */
+    cfg.width = 1024;
+    cfg.height = 602;
+    cfg.time_ms = 3000;
+    CHECK(glyphfall_cell(&cfg, false, 0, 0, &cell) && cell.head == 52 && cell.age == 52, 200);
     cfg.time_ms = UINT64_MAX;
     CHECK(glyphfall_cell(&cfg, true, 0, 0, &cell) && cell.sign < 64 && cell.age >= 0, 198);
     cfg.colour_rgb = 0x1000000;

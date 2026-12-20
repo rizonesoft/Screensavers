@@ -23,14 +23,35 @@ typedef struct {
     extended time;
 } rain;
 
+/* The page rounds the uniform and the rear layer multiplication to
+   24 significant bits. Keep their values in Q24, rounding ties to even.
+   Cell heights are at least 4, so every step is an integer. */
+static uint64_t cell_height(uint64_t n, uint64_t d) {
+    uint64_t step = 1ULL << (40 - __builtin_clzll(n / d));
+    uint64_t divisor = d * step;
+    uint64_t q = n / divisor, twice = 2 * (n % divisor);
+    return (q + (twice > divisor || (twice == divisor && (q & 1)))) * step;
+}
+
+static int layer_rows(unsigned h, unsigned numerator, unsigned denominator, bool rear) {
+    uint64_t unit = cell_height((uint64_t)numerator << 24, denominator);
+    if (rear) unit = cell_height(unit * 9395241, 1 << 24); /* nearest Q24 to 0.56 */
+    uint64_t height = (uint64_t)h << 24;
+    unsigned whole = (unsigned)(height / unit);
+    if (!whole) return 1;
+    /* A fraction up to half a shader step rounds back to the integer
+       before ceil. Every integer here has an even significand. */
+    return whole + (((height % unit) << (__builtin_clz(whole) - 7)) > unit);
+}
+
 static rain rain_layer(const im_saver_config *cfg, bool rear) {
     int numerator = low(cfg->width * 37, cfg->height * 26), denominator = 26 * 37;
     numerator = high(8 * denominator, numerator);
+    int rows = layer_rows(cfg->height, numerator, denominator, rear);
     if (rear) {
         numerator *= 14;
         denominator *= 25;
     }
-    int rows = (cfg->height * denominator + numerator - 1) / numerator;
     rain r = {.salt = rear ? 7 : 1, .rows = rows, .time = seconds(cfg->time_ms)};
     for (int i = 0; i < 3; ++i)
         r.rgb[i] = linear[(cfg->colour_rgb >> (16 - 8 * i)) & 255];

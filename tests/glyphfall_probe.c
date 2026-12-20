@@ -14,8 +14,8 @@ static im_saver_config config(unsigned w, unsigned h, uint32_t colour) {
                              .day = 20};
 }
 
-int cells(int rear, unsigned cols, unsigned rows, unsigned ms, unsigned colour, int *out) {
-    im_saver_config cfg = config(960, 540, colour);
+int cells(unsigned w, unsigned h, int rear, unsigned cols, unsigned rows, unsigned ms, unsigned colour, int *out) {
+    im_saver_config cfg = config(w, h, colour);
     cfg.time_ms = ms;
     for (unsigned y = 0; y < rows; ++y) {
         for (unsigned x = 0; x < cols; ++x) {

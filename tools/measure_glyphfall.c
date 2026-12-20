@@ -1,5 +1,6 @@
 /* Single-thread host measurement including the frame loop and enlargement.
    Link with the freestanding engine objects compiled at -O3. */
+#define _POSIX_C_SOURCE 200809L
 #include "glyphfall.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +9,12 @@
 static uint8_t pixels[1920 * 1080 * 4], reduced[sizeof pixels];
 static int compare_cost(const void *a, const void *b) {
     return *(const int *)a - *(const int *)b;
+}
+
+static int64_t elapsed_ns(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) exit(3);
+    return ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
 
 int main(int argc, char **argv) {
@@ -26,10 +33,10 @@ int main(int argc, char **argv) {
     canvas full = {pixels, sizeof pixels, 1920, 1080}, scratch = {reduced, sizeof reduced, 1920, 1080};
     int costs[61];
     for (unsigned i = 0; i < 90; ++i) {
-        clock_t start = clock();
+        int64_t start = elapsed_ns();
         frame_result frame = saver_frame(&s, cfg, (i * 1000000ULL + hz - 1) / hz, full, scratch);
         if (frame != FRAME_PAINTED) return 2;
-        int us = (int)((clock() - start) * 1000000LL / CLOCKS_PER_SEC);
+        int us = (int)((elapsed_ns() - start + 999) / 1000);
         unsigned level = s.level;
         saver_cost(&s, us);
         if (s.level != level) printf("frame %u, %d us, level %u to %u\n", i, us, level, s.level);
