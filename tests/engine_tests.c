@@ -66,6 +66,7 @@ static int numeric_tests(void) {
     return 0;
 }
 
+int host_tests(void);
 int frame_tests(void);
 int scene_tests(void);
 
@@ -78,6 +79,7 @@ int drift_tests(void);
 
 int im_main(void) {
     int error = numeric_tests();
+    if (!error) error = host_tests();
     if (!error) error = frame_tests();
     if (!error) error = scene_tests();
     if (!error) error = silk_tests();

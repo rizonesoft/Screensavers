@@ -1,4 +1,11 @@
 {
+  "windows": {
+    "what": "Public host primitives requested in Heliograph 1797778456328014-c069fd",
+    "api": {
+      "include/impossible/base.h": ["im_command_line", "im_local_time", "im_instance_acquire"],
+      "include/impossible/window.h": ["im_window_open_fullscreen", "im_window_open_child", "im_window_hide_cursor"]
+    }
+  },
   "gpu": {
     "what": "Direct3D 11 drawing for the savers: depth, samples, smaller levels, a 3D noise texture, instanced draws and textures read in the vertex shader",
     "header": ["IM_GPU_LOST"],

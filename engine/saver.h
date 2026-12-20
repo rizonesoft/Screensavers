@@ -23,6 +23,7 @@ typedef struct {
     uint32_t seed, hz, fraction, phase;
     uint64_t last_us, elapsed_us;
     unsigned level, late, early;
+    uint32_t painted_width, painted_height;
     bool started;
 } saver;
 

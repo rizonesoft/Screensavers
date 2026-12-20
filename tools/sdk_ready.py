@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Whether Impossible SDK has what a Need of the plan waits for: exit 0 when it has.
 
+    python3 tools/sdk_ready.py windows    public host primitives for the Windows saver
     python3 tools/sdk_ready.py gpu    the probe of the Need sdk-gpu in todo/plan.json
 
 tools/sdk_needs.json lists what is needed. It is looked for in one commit, the SDK's main on GitHub, never in its
@@ -25,7 +26,7 @@ MARK = ROOT / "build/sdk-fetched"
 def git(*arguments, seconds=3):
     clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
-        done = subprocess.run(["git", "-C", str(SDK), *arguments], capture_output=True, text=True, encoding="utf-8",
+        done = subprocess.run(["git", "-C", str(SDK), *arguments], check=False, capture_output=True, text=True, encoding="utf-8",
                               timeout=seconds, stdin=subprocess.DEVNULL, env={**clean, "GIT_TERMINAL_PROMPT": "0"})
     except (OSError, subprocess.TimeoutExpired):
         return ""
@@ -44,6 +45,12 @@ def newest():
 
 def missing(need, read):
     """What `need` asks for and the SDK's main does not have."""
+    if "api" in need:
+        lacks = []
+        for path, names in need["api"].items():
+            declarations = read(path) or ""
+            lacks.extend(name for name in names if not re.search(rf"\b{re.escape(name)}\b", declarations))
+        return lacks
     tiers = read("abi/tiers.json")
     header = read("include/impossible/gpu.h")
     plan = read("todo/implementation-plan.md")
@@ -56,7 +63,7 @@ def missing(need, read):
     lacks = [f"{interface}::{method}" for interface, methods in need["methods"].items() for method in methods
              if method not in listed.get(interface, ())]
     lacks += [name for name in need["header"] if not re.search(rf"\b{name}\b", header)]
-    lacks += [section for section in need["sections"] if not re.search(rf"^\| \[x\] +\| {section} +\|", plan, re.M)]
+    lacks += [section for section in need["sections"] if not re.search(rf"^\| \[x\] +\| {section} +\|", plan, re.MULTILINE)]
     return lacks
 
 

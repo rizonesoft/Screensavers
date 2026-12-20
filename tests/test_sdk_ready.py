@@ -23,6 +23,16 @@ class SdkReady(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(len(sdk_ready.missing(NEED, {**HAS, path: without}.get)), 1)
 
+    def test_windows_host_needs_each_public_primitive_in_its_header(self):
+        need = json.loads((ROOT / "tools/sdk_needs.json").read_text())["windows"]
+        headers = {path: " ".join(names) for path, names in need["api"].items()}
+        self.assertEqual(sdk_ready.missing(need, headers.get), [])
+        for path, names in need["api"].items():
+            for name in names:
+                changed = {**headers, path: headers[path].replace(name, name + "_other")}
+                self.assertEqual(sdk_ready.missing(need, changed.get), [name])
+        self.assertTrue(sdk_ready.missing(need, HAS.get))
+
     def test_no_sdk_is_not_ready(self):
         self.assertTrue(sdk_ready.missing(NEED, lambda path: ""))
 

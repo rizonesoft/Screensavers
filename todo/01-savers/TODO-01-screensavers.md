@@ -179,7 +179,9 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave at once.
 
 **Phase:** 2
-**Needs:** windows-host, display-session
+**Needs:** windows-host, display-session, sdk-windows
+
+**Parked 2026-12-20:** Impossible SDK owns the Windows imports. Request 1797778456328014-c069fd asks impossible/apps for the command tail, local time, single-instance claim, fullscreen and owned child windows and cursor control. The parser, input policy and six-painter player are in src/ and tests/host_tests.c. The executable still needs the SDK to dispatch and present. On delivery, check the proposed API names in tools/sdk_needs.json, pin the green SDK, wire src/main.c, preview and settings dispatch and run the desktop tests before the round.
 **Surface:** yes
 **Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
 **Job:** rest the eyes, and go away at a touch.
@@ -195,7 +197,7 @@ Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave
 2. Register every source in CMake and dispatch from `src/main.c` into `src/saver.c`, preview or the settings entry point. Done when: the production executable selects the requested saver (Silk by default), forwards the owner, and both drawing modes use the live frame loop, current local Clock time, refresh scheduling, monotonic elapsed time and measured cost. Compare captures at controlled times with the CPU painter. Bound startup failures, external close and session termination, release all resources and permit immediate relaunch after buffer, init, paint, presentation and window failures.
 3. Walk it on a real desktop. Done when: the walk in `tests/test_windows.py` passes.
 
-- [ ] Read `/s`, `/p <handle>`, `/c`, `/c:<handle>` and no argument, in either case, in `src/arguments.c`. Done when: at least 40 cases select the right saver and mode. Accept an optional saver name before the switch. Unknown text selects settings. Refuse malformed preview or owner operands (missing, zero, signed, nondecimal, overflow or trailing text) without starting a window. Preserve pointer width. Cheaper substitute: `/s` only.
+- [x] Read `/s`, `/p <handle>`, `/c`, `/c:<handle>` and no argument, in either case, in `src/arguments.c`. Done when: at least 40 cases select the right saver and mode. Accept an optional saver name before the switch. Unknown text selects settings. Refuse malformed preview or owner operands (missing, zero, signed, nondecimal, overflow or trailing text) without starting a window. Preserve pointer width. Cheaper substitute: `/s` only.
 - [ ] Open a borderless top window over the screen in `src/saver.c`. Done when: the first frame is drawn before show, the focused topmost window covers the primary monitor without chrome or white erase, and exposure and resize repaint correctly. Cheaper substitute: a maximised window.
 - [ ] Draw inside the window given with `/p` in `src/preview.c`. Done when: the visible child fits the parent client on first frame, resize and repaint without activating, hiding the cursor or capturing input. Refuse non-window handles. End within 200 ms of parent destruction even during startup or painting. Cheaper substitute: a window of its own.
 - [ ] Leave at a key, a click, a touch or 8 pixels of real pointer movement in `src/leave.c`. Done when: the event table and desktop checks pass. Measure Euclidean displacement from the launch pointer in physical pixels. Ignore the first stray move and returns to origin. Exit within 200 ms at eight pixels or on any key, mouse button or touch. Cheaper substitute: any event.

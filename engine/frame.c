@@ -80,7 +80,12 @@ frame_result saver_frame(saver *s, im_saver_config cfg, uint64_t now_us,
     /* At most (999999 + 133000*60)/1000000 = 8 steps. */
     for (unsigned i = 0; i < steps; ++i) s->ops.step(s->state);
     s->phase += delta*s->hz;
-    if (!restart && s->phase < SECOND_US) return FRAME_WAIT;
+    /* A resized target has no previous image to expose. Paint it at
+       the current simulation time without moving the next deadline. */
+    bool resized = output.w != s->painted_width || output.h != s->painted_height;
+    if (!restart && !resized && s->phase < SECOND_US) return FRAME_WAIT;
+    s->painted_width = output.w;
+    s->painted_height = output.h;
     s->phase %= SECOND_US;
     cfg.time_ms = s->elapsed_us/1000;
     if (!s->level) {

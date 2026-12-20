@@ -21,6 +21,7 @@
     "owner-decision",
     "third-party",
     "operator",
+    "sdk-windows",
     "sdk-gpu"
   ],
   "probes": {
@@ -33,6 +34,11 @@
       "python3",
       "tools/windows_host.py",
       "desktop"
+    ],
+    "sdk-windows": [
+      "python3",
+      "tools/sdk_ready.py",
+      "windows"
     ],
     "sdk-gpu": [
       "python3",

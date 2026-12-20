@@ -6,6 +6,7 @@ set(ENGINE engine/drift.c engine/sea.c engine/fish.c engine/fish_mesh.c engine/a
     engine/starfield_state.c engine/sea_state.c engine/drift_state.c engine/aurora_state.c)
 set_source_files_properties(${ENGINE} PROPERTIES COMPILE_OPTIONS "-mno-mmx;-mno-sse;-mno-sse2;-mno-80387")
 
-impossible_add_program(Screensavers WINDOW TIER 0 SOURCES src/main.c ${ENGINE})
-impossible_add_program(engine-tests CONSOLE TIER 0 SOURCES tests/engine_tests.c tests/frame_tests.c tests/scene_tests.c tests/silk_tests.c tests/glyphfall_tests.c tests/clock_tests.c tests/starfield_tests.c tests/aurora_tests.c tests/drift_tests.c ${ENGINE})
+set(SAVER_HOST src/arguments.c src/leave.c src/saver.c)
+impossible_add_program(Screensavers WINDOW TIER 0 SOURCES src/main.c ${SAVER_HOST} ${ENGINE})
+impossible_add_program(engine-tests CONSOLE TIER 0 SOURCES tests/engine_tests.c tests/host_tests.c ${SAVER_HOST} tests/frame_tests.c tests/scene_tests.c tests/silk_tests.c tests/glyphfall_tests.c tests/clock_tests.c tests/starfield_tests.c tests/aurora_tests.c tests/drift_tests.c ${ENGINE})
 impossible_add_program(saver-frames CONSOLE TIER 0 SOURCES tools/saver_frames.c ${ENGINE})
