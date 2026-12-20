@@ -100,3 +100,39 @@ Measured on Mesa llvmpipe with the page's shader source, 2026-12-20:
 - `tools/check_silk.py` builds its probe from the page's text: the slice it takes is unchanged and its probe shader still compiles from the new page. `tests/test_shaders.py` still counts 24 programs.
 - Cost on this software renderer, 1920 x 1080: 47 ms a frame approved, 205 ms living, because the fragment shader works the gust out per pixel; a painter works it out once per column.
 - Not checked here: the page in a browser (the change to its script is the `silkLive` variable, the `live` uniform and the L key; `node --check` passes), any graphics card, and the HLSL in `src/gpu/silk.hlsl`, which still draws the approved picture alone.
+
+## 2026-12-20: Winter mountains for Aurora (`D01 T03 §21`)
+
+Operator words (2026-12-20): "You should pay special attention to drift (every fish, movement, and realism), Starfield (realistic clouds that don't look like cotton), and Aurora (the mountains are pixelated and look unrealistic). But all of this on top of your own enhancements, fixes, and improvements." He was shown the winter land as a before and after video and said: "Yes, bring it in". Before he answered he was told that up close the snow still looks blotchy, improved and not yet lifelike, and that it is a little soft at 3840 x 2160; `D01 T03 §24` is the follow-up.
+
+Added to `peaks`, `land` and `shore` in `design/screensavers.html`, behind the strength `auroraLive` (uniform `fine`). What he asked for, the mountains: both maps are read as a cubic B-spline over whole texels, so the crease grid of the 192 field and the facets of the 2048 map are gone on every card; four sizes of gullies follow the slope and branch; the cone trees are gone and the forest is dark clumps; winter snow lies by slope down to the tide line with rock on the steep ground; the light comes from two wide patches of sky above and behind the land with soft shadows. Found and fixed beside that: the height field ended in a wall up to 0.83 high at the near left, and now runs down to a shore; the water took seven slopes a pixel, which left a pattern of dots in the reflections, and takes thirteen. `design/SPEC.md` "The winter land" is the contract.
+
+These pictures are mockups to build towards and to compare with, not reference frames: the page's own script was run with a recording WebGL 2 context and its calls replayed on Mesa llvmpipe (OpenGL 4.5 core, `#version 300 es`), because no browser was to hand. The same replay of the approved page is within a mean of 0.61 steps of `design/frames/aurora-*.png`, with 4 percent of pixels over 2 steps, all of them in the land, whose filtered reads differ between software renderers. `D01 T03 §21` draws the page in Chromium, checks the mockups and writes the reference frames.
+
+| State | Picture |
+| --- | --- |
+| 3 s, approved | ![Approved](../design/frames/aurora-3.png) |
+| 3 s, winter land | ![Winter](design-log/aurora-winter/aurora-winter-3.png) |
+| 38 s, approved | ![Approved](../design/frames/aurora-38.png) |
+| 38 s, winter land | ![Winter](design-log/aurora-winter/aurora-winter-38.png) |
+| 140 s, approved | ![Approved](../design/frames/aurora-140.png) |
+| 140 s, winter land | ![Winter](design-log/aurora-winter/aurora-winter-140.png) |
+
+| Close-up at 38 s | Picture |
+| --- | --- |
+| Near mountain, 1920 x 1080, before | ![Before](design-log/aurora-winter/aurora-38-near-before.png) |
+| Near mountain, 1920 x 1080, after | ![After](design-log/aurora-winter/aurora-winter-38-near.png) |
+| Far ranges and cliff, 1920 x 1080, before | ![Before](design-log/aurora-winter/aurora-38-far-before.png) |
+| Far ranges and cliff, 1920 x 1080, after | ![After](design-log/aurora-winter/aurora-winter-38-far.png) |
+| Near mountain, 3840 x 2160, before | ![Before](design-log/aurora-winter/aurora-38-4k-before.png) |
+| Near mountain, 3840 x 2160, after | ![After](design-log/aurora-winter/aurora-winter-38-4k.png) |
+| Water, 1920 x 1080 three times larger, before | ![Before](design-log/aurora-winter/aurora-38-water-before.png) |
+| Water, 1920 x 1080 three times larger, after | ![After](design-log/aurora-winter/aurora-winter-38-water.png) |
+
+Measured on Mesa llvmpipe (2026-12-20):
+- Strength 0 against the page before this change, 960 x 540: Aurora at 3, 38 and 140 seconds, and Silk, Drift and Starfield at 38 seconds, equal in every pixel.
+- Strength 1 against strength 0, 960 x 540: 30 percent of the pixels above the waterline differ, by a mean of 14.8, 15.2 and 15.0 steps in the worst channel at 3, 38 and 140 seconds.
+- Height map: the first row (z = 1.4) is at most 0.014 high against 0.83; texels at the 2.2 ceiling fall from 8,957 to 764.
+- Water, 1920 x 1080, columns 950 to 1377 and rows 850 to 969: the green channel's mean step between neighbours in a row is 2.85 against 5.82, its mean second difference 4.59 against 10.56.
+- Cost: first picture at 1920 x 1080 in 6.0 s against 6.4 s, at 3840 x 2160 in 21.4 s against 17.0 s; a later frame in 0.95 s against 0.91 s and 3.45 s against 3.63 s. The 1920 x 1080 first pictures are not like for like: the approved one built its height map in that time and the winter one had built it at a smaller size.
+- Not measured: any browser, any graphics card, the HLSL, the CPU painter. Not changed: the curtains, the stars, the sky, the approved frames and `tests/test_aurora_mountains.py`.
