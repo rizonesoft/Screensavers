@@ -845,6 +845,26 @@ class NativeSaverFramesTests(unittest.TestCase):
     def _run_exe(self, *args):
         return subprocess.run([str(self.exe), *args], capture_output=True, text=True, timeout=60)
 
+    def test_numeric_boundaries(self):
+        limits = {"width": (1, 7680), "height": (1, 4320), "seed": (0, 4294967295), "time": (0, 86400000)}
+        for field, (low, high) in limits.items():
+            for value in (low - 1, low, high, high + 1):
+                with self.subTest(field=field, value=value):
+                    params = dict(width=1, height=1, seed=12345, time=3)
+                    params[field] = value
+                    path = self.root / f"{field}-{value}.bmp"
+                    args = [part for k, v in params.items() for part in ("--" + k, str(v))]
+                    result = self._run_exe("--saver", "silk", *args, "--test-pattern",
+                                           "--now", "2026-12-17T10:08:36", "--out", CF.to_exe_path_arg(path))
+                    if low <= value <= high:
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        want = expected_harness_rgb("silk", params.pop("time"), **params)
+                        with Image.open(path) as image:
+                            np.testing.assert_array_equal(np.asarray(image.convert("RGB")), want)
+                    else:
+                        self.assertEqual(result.returncode, 1)
+                        self.assertFalse(path.exists())
+
     def test_bmp_format_odd_width_determinism_and_all_inputs(self):
         bmp_a = self.root / "odd_a.bmp"
         bmp_b = self.root / "odd_b.bmp"
