@@ -32,6 +32,7 @@ typedef struct im_saver_config {
     uint8_t minute;
     uint8_t second;
     bool use_test_pattern;
+    uint16_t millisecond; /* Fraction of wall-clock second, independent of time_ms. */
 } im_saver_config;
 
 int32_t engine_version(void);

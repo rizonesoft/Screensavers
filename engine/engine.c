@@ -1,3 +1,4 @@
+#include "clock.h"
 #include "glyphfall.h"
 #include "silk.h"
 #include "engine.h"
@@ -28,7 +29,7 @@ bool im_engine_valid_date_time(uint16_t year, uint8_t month, uint8_t day,
 }
 
 bool im_engine_validate_config(const im_saver_config *cfg) {
-    if (cfg == NULL) return false;
+    if (cfg == NULL || cfg->millisecond > 999) return false;
     if ((unsigned)cfg->saver >= (unsigned)IM_SAVER_COUNT) return false;
     if (cfg->width < 1u || cfg->width > IM_SAVER_MAX_WIDTH) return false;
     if (cfg->height < 1u || cfg->height > IM_SAVER_MAX_HEIGHT) return false;
@@ -65,6 +66,7 @@ static bool render_test_pattern(const im_saver_config *cfg, uint8_t *rgba_pixels
     h = mix32(h, (uint32_t)cfg->hour);
     h = mix32(h, (uint32_t)cfg->minute);
     h = mix32(h, (uint32_t)cfg->second);
+    if (cfg->millisecond) h = mix32(h, cfg->millisecond);
 
     /* Finalize so every input bit (including high seed bits) affects all output channels. */
     h ^= h >> 16;
@@ -104,10 +106,12 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
         case IM_SAVER_GLYPHFALL:
             glyphfall_render(cfg,rgba_pixels);
             return true;
+        case IM_SAVER_CLOCK:
+            clock_render(cfg, rgba_pixels);
+            return true;
         case IM_SAVER_AURORA:
         case IM_SAVER_DRIFT:
         case IM_SAVER_STARFIELD:
-        case IM_SAVER_CLOCK:
             return render_test_pattern(cfg, rgba_pixels);
         default:
             return false;

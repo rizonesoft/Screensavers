@@ -295,12 +295,12 @@ Clock is approved. It is flat drawing, so this painter is the only one and gives
 1. Write `engine/clock.c`. Done when: its four states pass.
 2. Draw a whole day. Done when: no minute is wrong.
 
-- [ ] Draw rim, dial, rays and marks once per size in `engine/clock.c` (`design/SPEC.md` "Clock"). Done when: a second frame at one size draws no dial again. Cheaper substitute: a picture file.
-- [ ] Draw the faceted hands with their shadows in `engine/clock.c`. Done when: `clock-3`, `-38`, `-140` pass the limits. Cheaper substitute: flat hands.
-- [ ] Set date and time in Selenium UI Light and Semibold with the SDK's text in `engine/clock.c`. Done when: all 1,440 minutes draw inside their box in 12 and 24 hours. Cheaper substitute: a system font.
-- [ ] Move dial and figures together in `engine/clock.c`, wide and tall. Done when: over an hour no pixel is bright for more than a tenth of it. Cheaper substitute: a bounce.
-- [ ] Read the time anew for every frame from the value given to `paint`. Done when: a change of clock, sleep, the turn of the year and both summer-time changes show the right time in the next frame. Cheaper substitute: counting seconds.
-- [ ] Dither the dark field in `engine/clock.c`. Done when: no visible step: neighbouring bands are never wider than 24 pixels at 3840 x 2160. Cheaper substitute: no dither.
+- [x] Draw rim, dial, rays and marks once per size in `engine/clock.c` (`design/SPEC.md` "Clock"). Done when: a second frame at one size draws no dial again. Cheaper substitute: a picture file.
+- [x] Draw the faceted hands with their shadows in `engine/clock.c`. Done when: `clock-3`, `-38`, `-140` pass the limits. Cheaper substitute: flat hands.
+- [x] Set date and time in Selenium UI Light and Semibold with the SDK's text in `engine/clock.c`. Done when: all 1,440 minutes draw inside their box in 12 and 24 hours. Cheaper substitute: a system font.
+- [x] Move dial and figures together in `engine/clock.c`, wide and tall. Done when: over an hour no pixel is bright for more than a tenth of it. Cheaper substitute: a bounce.
+- [x] Read the time anew for every frame from the value given to `paint`. Done when: a change of clock, sleep, the turn of the year and both summer-time changes show the right time in the next frame. Cheaper substitute: counting seconds.
+- [x] Dither the dark field in `engine/clock.c`. Done when: no visible step: neighbouring bands are never wider than 24 pixels at 3840 x 2160. Cheaper substitute: no dither.
 - [ ] Commit: `engine: clock`
 
 **Test checkpoint:** Run `python3 tools/check_frames.py clock` on the built program and require all four states to pass and a one-pixel translation to fail. Compare 1080p, 4K and portrait native frames with independent page references via `design/check_preview.py` using `--size`, `--out`, `--frames` and `--candidate`. Run the host comparisons in `tools/check_clock.py`, UBSan, freestanding checks and `python3 ../SDK/tools/app_build.py .`.
