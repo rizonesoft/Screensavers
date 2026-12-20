@@ -118,6 +118,7 @@ Signs fall in columns, with a fainter, smaller, slower layer behind.
 A copper-rimmed midnight dial and the time in figures drift together over a dark field.
 
 - `clock`: the dial is 0.262 of the shorter side when wide and 0.249 when tall, where the figures go below it.
+- Follow the page trajectory except when the stacked 12-hour display would clip AM or PM. Reserve 0.59 dial radii below the figures' centre at the lowest point. If the page leaves less room, reduce vertical travel just enough to fit at that point (sine factor 0.92), scaling the entire excursion from its original anchor. Keep phase, horizontal motion, wide layouts and 24-hour motion unchanged.
 - Faceted hands with shadows: the facet turned to the upper left is bright. The second hand sweeps.
 - Selenium UI Light and Semibold. Date as `THU 17 DEC`. Figures in 24 hours, or 12 hours with AM or PM below.
 - It tells the right time always: paused, with animation turned off, after sleep, and when the clock is changed.

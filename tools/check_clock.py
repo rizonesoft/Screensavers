@@ -57,9 +57,14 @@ def check_layout(lib, w, h, ms, when, twelve):
         0.5 + 0.42 * math.sin(0.077 * ms / 1000 - 0.34)
     ) + r * 1.18
     travel = h - r * (2.36 if wide else 3.17)
-    if not wide and twelve:
-        travel = min(travel, (h - 3.28 * r) / 0.92)
-    y = travel * (0.5 + 0.42 * math.sin(0.125 * ms / 1000 + 0.34)) + r * 1.18
+    phase = 0.5 + 0.42 * math.sin(0.125 * ms / 1000 + 0.34)
+    y = travel * phase + r * 1.18
+    # Compare with the page first. Only a period extending past the safe
+    # baseline at the bottom of the orbit permits any displacement.
+    peak_baseline = 2.69 * r + travel * 0.92
+    overflow = peak_baseline + 0.59 * r - h
+    if twelve and not wide and overflow > 0:
+        y -= overflow * (phase / 0.92)
     expected = (x, y, r, x + (2.16 * r if wide else 0), y + (0 if wide else 1.51 * r))
     assert (
         max(
@@ -109,10 +114,15 @@ def calendar(lib):
         "9999-12-31T23:59",
     ):
         check_layout(lib, 540, 960, 38000, dt.datetime.fromisoformat(stamp), 1)
+    # Straddle the first affected aspect ratio and sample both extrema.
+    for w in (800, 883, 884, 900, 1000, 1250, 1251):
+        for ms in (9846, 34979):
+            for twelve in (0, 1):
+                check_layout(lib, w, 1000, ms, start, twelve)
     for w, h in [(960, 540), (540, 960), (750, 600), (751, 600)]:
         for i in range(3600):
             check_layout(lib, w, h, i * 1000, start + dt.timedelta(seconds=i), i % 2)
-    print("2880 minute labels, calendar edges and 14400 motion samples passed")
+    print("2880 minute labels, calendar edges and 14428 motion samples passed")
 
 
 def render(lib, w, h, ms, twelve=False, mode=0, wall=36516000):
