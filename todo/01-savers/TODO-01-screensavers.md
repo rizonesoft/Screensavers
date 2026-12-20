@@ -38,7 +38,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | ----- | ------- | ----------- | ---------- | ------ |
 | 1 | §1 | Fixed-point maths, random numbers and noise | §8 | [x] |
 | 2 | §2 | Silk on the CPU | §6, §8 | [x] |
-| 3 | §3 | Glyphfall on the CPU | §6, §8 | [ ] |
+| 3 | §3 | Glyphfall on the CPU | §6, §8 | [x] |
 | 4 | §4 | Windows screensaver contract | §2, §3, §7 | [ ] |
 | 5 | §5 | Settings windows | §4, §11, §14, §15, §16 | [ ] |
 | 6 | §6 | Frame loop, paint and pace | §1 | [x] |
@@ -166,9 +166,12 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 - [x] Draw both layers, the cooling cell and the head glow in `engine/glyphfall.c`. Done when: `glyphfall-3`, `-38`, `-140` pass the limits. Cheaper substitute: one layer.
 - [x] Take the colour from the settings in `engine/glyphfall.c`. Done when: `glyphfall-38-green` passes, and black, white and 100 random colours keep the head lighter than its tail. Cheaper substitute: a fixed blue.
 - [x] Redraw only cells that changed in `engine/glyphfall.c`. Done when: the frame equals a full redraw for 1,000 frames and takes under a third of its time. Cheaper substitute: drawing everything.
-- [ ] Commit: `engine: glyphfall`
+- [x] Commit: `engine: glyphfall`
 
 **Test checkpoint:** `python3 tools/check_frames.py glyphfall` exits 0 on frames drawn by the built program, and fails for a one-pixel translation. Run `python3 tools/check_notices.py`, `python3 tools/make_signs.py --check`, the host comparisons in `tools/check_glyphfall.py` and `python3 ../SDK/tools/app_build.py .`. Prove the checks detect planted faults.
+
+> **Verified:** 2026-12-20 | §3 | 00e18e4b5aa412ebf4de30e55f7d1ed78b392e59
+> **Review:** `docs/reviews/d01-t01-s3.json`
 
 ## 4. Windows screensaver contract
 

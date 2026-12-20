@@ -27,7 +27,7 @@ Sections: 11 | Checklist items: 70
 | [x]    | D01 T01 §1  | Fixed-point maths, random numbers and noise         | none        | 8     |
 | [x]    | D01 T01 §6  | Frame loop, paint and pace                          | none        | 7     |
 | [x]    | D01 T01 §2  | Silk on the CPU                                     | none        | 6     |
-| [ ]    | D01 T01 §3  | Glyphfall on the CPU                                | none        | 7     |
+| [x]    | D01 T01 §3  | Glyphfall on the CPU                                | none        | 7     |
 | [ ]    | D01 T01 §7  | Clock on the CPU                                    | none        | 7     |
 | [x]    | D01 T01 §13 | Scene state of stars, sky and sea                   | none        | 8     |
 | [ ]    | D01 T01 §14 | Starfield on the CPU                                | none        | 6     |
@@ -109,6 +109,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 10/54 verified sections, 6 ready to run now.
+Progress: 11/54 verified sections, 5 ready to run now.
 
-Checklist: 80/336 items completed (includes Commit items).
+Checklist: 81/336 items completed (includes Commit items).
