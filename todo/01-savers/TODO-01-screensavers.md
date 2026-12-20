@@ -515,11 +515,11 @@ The same stars in the same places, with clouds at a size the processor can carry
 1. Integrate `engine/starfield.c` and `engine/clouds.c`. Done when: the images and motion pass the checks above.
 2. Measure the live frame loop with adaptive scaling. Done when: it passes the playback test above.
 
-- [ ] Draw each star in `engine/starfield.c` with round caps, tapered coverage and the page's peak attenuation by 1 + 0.055 times length over radius. Done when: short and long streaks pass independent profile checks. Cheaper substitute: lines of equal light.
-- [ ] March the clouds at an eighth of the size with a noise volume of 32 in `engine/clouds.c`. Done when: the open sky is at least half of each reference state. Cheaper substitute: flat haze.
-- [ ] Hide far stars behind clouds in `engine/starfield.c`. Done when: controlled near stars keep their light and far ones follow transmission through clear sky, a veil and an opaque core. Cheaper substitute: all stars on top.
-- [ ] Light the clouds from one side with three shadow steps in `engine/clouds.c`. Done when: the lit side is at least twice as bright as the far side. Cheaper substitute: one tone.
-- [ ] Pass the tile check in `tools/check_frames.py --tiles starfield`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
+- [x] Draw each star in `engine/starfield.c` with round caps, tapered coverage and the page's peak attenuation by 1 + 0.055 times length over radius. Done when: short and long streaks pass independent profile checks. Cheaper substitute: lines of equal light.
+- [x] March the clouds at an eighth of the size with a noise volume of 32 in `engine/clouds.c`. Done when: the open sky is at least half of each reference state. Cheaper substitute: flat haze.
+- [x] Hide far stars behind clouds in `engine/starfield.c`. Done when: controlled near stars keep their light and far ones follow transmission through clear sky, a veil and an opaque core. Cheaper substitute: all stars on top.
+- [x] Light the clouds from one side with three shadow steps in `engine/clouds.c`. Done when: the lit side is at least twice as bright as the far side. Cheaper substitute: one tone.
+- [x] Pass the tile check in `tools/check_frames.py --tiles starfield`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
 - [ ] Commit: `engine: starfield on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py --tiles starfield` exits 0, and fails on a frame of another moment.

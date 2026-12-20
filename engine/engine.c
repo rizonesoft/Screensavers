@@ -1,3 +1,4 @@
+#include "starfield.h"
 #include "clock.h"
 #include "glyphfall.h"
 #include "silk.h"
@@ -109,9 +110,11 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
         case IM_SAVER_CLOCK:
             clock_render(cfg, rgba_pixels);
             return true;
+        case IM_SAVER_STARFIELD:
+            starfield_render(cfg, rgba_pixels);
+            return true;
         case IM_SAVER_AURORA:
         case IM_SAVER_DRIFT:
-        case IM_SAVER_STARFIELD:
             return render_test_pattern(cfg, rgba_pixels);
         default:
             return false;

@@ -120,6 +120,14 @@ static uint64_t column(const uint8_t *top, const uint8_t *bottom, uint32_t b) {
     return ((mix + 128*LANES) >> 8) & (1023*LANES);
 }
 
+static void write_rgb(uint8_t *p, uint64_t sum) {
+    uint64_t value = (sum + 2048*LANES) >> 12;
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)(value >> 21);
+    p[2] = (uint8_t)(value >> 42);
+    p[3] = 255;
+}
+
 bool enlarge(canvas dst, canvas src) {
     if (!canvas_valid(dst) || !canvas_valid(src) || !canvas_disjoint(dst, src) ||
         dst.w < src.w || dst.h < src.h) return false;
@@ -133,6 +141,25 @@ bool enlarge(canvas dst, canvas src) {
         uint8_t *p = pixel(dst,0,y);
         uint64_t left = column(top,bottom,b), right = left;
         uint64_t pos = 1u << 21;
+        /* At double width, each source interval supplies two interior
+           pixels. Keep the same Q32 positions including rounded endpoints. */
+        if (dst.w == 2*src.w) {
+            write_rgb(p, left*WEIGHT);
+            pos += step;
+            for (uint32_t i = 1; i < src.w; ++i) {
+                right = column(top+4*i,bottom+4*i,b);
+                uint64_t delta = right-left;
+                uint32_t first = (uint32_t)(pos >> 22) - (i-1)*WEIGHT;
+                uint32_t second = (uint32_t)((pos+step) >> 22) - (i-1)*WEIGHT;
+                write_rgb(p+4, left*WEIGHT + delta*first);
+                write_rgb(p+8, left*WEIGHT + delta*second);
+                left = right;
+                pos += 2*step;
+                p += 8;
+            }
+            write_rgb(p+4, left*WEIGHT);
+            continue;
+        }
         uint32_t next = 0;
         for (uint32_t x = 0; x < dst.w; ++x, pos += step, p += 4) {
             uint32_t i = (uint32_t)(pos >> 32);
@@ -142,11 +169,7 @@ bool enlarge(canvas dst, canvas src) {
                 if (next < src.w) right = column(top+4*next,bottom+4*next,b);
             }
             uint32_t a = (uint32_t)pos >> 22;
-            uint64_t value = (left*(WEIGHT-a) + right*a + 2048*LANES) >> 12;
-            p[0] = (uint8_t)value;
-            p[1] = (uint8_t)(value >> 21);
-            p[2] = (uint8_t)(value >> 42);
-            p[3] = 255;
+            write_rgb(p, left*(WEIGHT-a) + right*a);
         }
     }
     return true;

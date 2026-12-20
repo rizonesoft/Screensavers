@@ -46,6 +46,10 @@ static int paint_tests(void) {
     CHECK(sprite(c,(point){INT32_MAX,0},tile) && c.data[0] == 200, 106);
     CHECK(glow(c,(point){INT32_MIN,0},1,red) && c.data[0] == 200, 107);
     CHECK(fade(c,0) && c.data[0] == 200 && pixels[0] == 99 && pixels[37] == 77, 108);
+    /* Double width uses paired interpolation, including both endpoints. */
+    uint8_t pair[32];
+    CHECK(enlarge((canvas){pair,32,4,2}, (canvas){src+8,8,2,1}), 234);
+    for (int i=0; i<8; ++i) CHECK(pair[i*4] == 85*(i%4) && pair[i*4+3] == 255, 235);
     /* Compare packed RGB lanes to an exact rational 2x2 to 7x5 blend. */
     uint8_t colors[] = {255,0,13,255, 0,255,170,255, 11,24,255,255, 242,135,0,255};
     uint8_t image[7*5*4];

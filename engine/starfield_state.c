@@ -23,6 +23,15 @@ static uint32_t fill(instance *out, unsigned n, uint32_t seed) {
     return seed;
 }
 
+uint32_t star_stream(uint32_t seed) {
+    for (unsigned i=0; i<2800*6+256*256+8*(2600+420+700); ++i) rand_next(&seed);
+    return seed;
+}
+
+void star_next(instance *out, uint32_t *seed) {
+    *seed = fill(out,1,*seed);
+}
+
 void scene_init(scene_seeds *s, uint32_t seed) {
     if (!s) return;
     for (unsigned i=0; i<2800*6+256*256; ++i) rand_next(&seed);

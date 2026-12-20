@@ -30,6 +30,9 @@ typedef struct { vec pole; real angle, pitch, lens_x, lens_y; extended fold[3]; 
 
 extern const layer star_layers[3]; /* Each starts at index zero in stars. */
 extern const finish_settings finish[IM_SAVER_COUNT];
+/* Stream the same stars when stateless rendering has no seed storage. */
+uint32_t star_stream(uint32_t seed);
+void star_next(instance *out, uint32_t *seed);
 void scene_init(scene_seeds *seeds, uint32_t seed);
 bool starfield_at(const im_saver_config *cfg, flight *out);
 bool sea_at(uint64_t ms, bool aurora, sea *out);
