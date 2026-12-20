@@ -119,17 +119,27 @@ static int assemble(void) {
     for (unsigned seed = 0; seed < 100; seed++) {
         scene_init(&streams, seed);
         school_init(&current, &streams, seed);
-        int assembled = 0;
-        for (int t = 1; t < 3600 && assembled != 7; t++) {
-            school_step(&current, &grid);
-            if (t % 60) continue;
-            assembled = 0;
-            for (int j = 0; j < 3; j++) {
-                habitat h = school_lane(j);
-                if (connected(current.fish + h.first, h.count, 2 * h.length)) assembled |= 1 << j;
+        unsigned reached = 0;
+        // Keep advancing through the rotation, including the first
+        // scheduled minute of each newly introduced kind.
+        for (int minute = 0; minute < SPECIES; minute++) {
+            bool together = false;
+            for (int t = 1; t <= 3600; t++) {
+                school_step(&current, &grid);
+                if (together || t % 60 || t == 3600) continue;
+                together = true;
+                for (int j = 0; j < LANES_COUNT; j++) {
+                    habitat h = school_lane(j);
+                    if ((h.kind + SPECIES - minute) % SPECIES > 2) continue;
+                    if (connected(current.fish + h.first, h.count, 2 * h.length))
+                        reached |= 1u << j;
+                    else
+                        together = false;
+                }
             }
+            if (!together) return 71;
         }
-        if (assembled != 7) return 71;
+        if (reached != (1u << LANES_COUNT) - 1) return 71;
     }
     return 0;
 }

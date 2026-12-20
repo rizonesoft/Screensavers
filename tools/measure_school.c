@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     rc = school_assembly();
     if (rc) return rc;
-    puts("1000 grids, 100 seeds, steering and current checks passed");
+    puts("1000 grids, 100 seeds across all seven lanes and nine minutes, steering and current checks passed");
     scene_init(&streams, 12345);
     school_init(&p, &streams, 12345);
     if (measure(257)) return 3;
