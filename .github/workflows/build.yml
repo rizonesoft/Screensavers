@@ -1,0 +1,87 @@
+name: Build
+
+# Builds the engine, the program and all six savers (Silk, Aurora, Drift, Starfield, Glyphfall, Clock)
+# with the documented build (Impossible SDK's app_build.py at the commit in sdk.json), runs the engine
+# tests, and draws frames of every saver with AddressSanitizer and UndefinedBehaviorSanitizer.
+# The Windows-against-Linux comparison needs WSL, which hosted runners lack: prove.py runs it on a WSL machine.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            tools: ~\AppData\Local\ImpossibleSDK
+          - os: ubuntu-latest
+            tools: ~/.cache/impossible-sdk
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: Screensavers
+      - name: The pinned SDK commit
+        id: sdk
+        shell: bash
+        run: |
+          python - <<'END'
+          import json, os, re, sys
+          commit = json.load(open("Screensavers/sdk.json", encoding="utf-8"))["commit"]
+          if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+              sys.exit("sdk.json: the commit is not a full hash")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print(f"commit={commit}", file=out)
+          END
+      - uses: actions/checkout@v7
+        with:
+          repository: rizonesoft/ImpossibleSDK
+          ref: ${{ steps.sdk.outputs.commit }}
+          path: SDK
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ matrix.tools }}
+          key: tools-${{ matrix.os }}-${{ hashFiles('SDK/toolchain.json') }}
+      - name: A C23 compiler for the Linux program
+        if: runner.os == 'Linux'
+        run: |
+          if ! echo 'int x;' | cc -std=gnu23 -x c -c -o /dev/null - 2>/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y gcc-14
+            sudo update-alternatives --install /usr/bin/cc cc /usr/bin/gcc-14 100
+            sudo update-alternatives --set cc /usr/bin/gcc-14
+          fi
+      - name: Build and test
+        run: python SDK/tools/app_build.py Screensavers
+
+  sanitizers:
+    name: sanitizer smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: A C23 compiler
+        run: |
+          if ! echo 'int x;' | cc -std=gnu23 -x c -c -o /dev/null - 2>/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y gcc-14
+            sudo update-alternatives --install /usr/bin/cc cc /usr/bin/gcc-14 100
+            sudo update-alternatives --set cc /usr/bin/gcc-14
+          fi
+      - name: Draw every saver with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: bash tools/sanitizer_smoke.sh
