@@ -488,6 +488,7 @@ Both painters read the same numbers from here: where each star, wave, curtain, f
 > **Review:** `docs/reviews/d01-t01-s13.json`
 
 ## 14. Starfield on the CPU
+> **Started:** 2026-12-20T09:36Z
 
 The same stars in the same places, with clouds at a size the processor can carry.
 
@@ -500,14 +501,23 @@ The same stars in the same places, with clouds at a size the processor can carry
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
+**Corrected 2026-12-20:** The approved shader dims streaks by peak intensity as their tapered footprint grows. Its integrated light varies. Measure its actual attenuation and add independent checks because tile means alone admit missing stars.
+
+- Register both sources in CMake, replace the Starfield fallback, preserve explicit patterns and test stateless and live saver operations including resize, scale, isolation, teardown and capacity. Update the existing host probe commands.
+- Use §13 seeds and flight. Check positions, depths, fades, tint and both endpoints independently across the 46 second cycle, skips and seeks. Require contributions at all three depths and bright star coverage against the page. Reject removed highlights.
+- Preserve the four periodic noise fields with filtering for the smaller volume, the winding passage, 3.2 through 24 distance envelope, veils and cores, wisps, rose rims, blue scattering and dust lanes. Check coverage, colour and directional contrast against absent or flat clouds. Verify the three shadow steps toward the light.
+- Include the sky band, exposure, bloom, vignette and sub-step dither. Check dark gradients, moving highlights and quarter-screen flashing on successive frames around warp transitions.
+- Compare the native painter at 960 x 540, 1080p and 4K with independent page frames using the unchanged tile and composition limits. Exercise singleton axes, odd and maximum sizes, extreme times and settings, guarded deterministic renders, bounded storage, sanitizer and freestanding checks.
+- Measure 1080p live playback at 60 Hz after 60 warm frames over 120 frames including enlargement. Report settled scale and CPU cost. Aim for median at most 16.67 ms, reject slower steady playback, slow motion and scaling below half. The sustained native resource table belongs to §12.
+
 **Build order:**
 
-1. Write `engine/starfield.c`. Done when: the tile check passes.
-2. Measure it. Done when: it settles at the frame rate.
+1. Integrate `engine/starfield.c` and `engine/clouds.c`. Done when: the images and motion pass the checks above.
+2. Measure the live frame loop with adaptive scaling. Done when: it passes the playback test above.
 
-- [ ] Draw each star as a round-ended streak that dims as it lengthens in `engine/starfield.c`. Done when: no star has a square end and the sum of its light is the same at every length. Cheaper substitute: lines of equal light.
+- [ ] Draw each star in `engine/starfield.c` with round caps, tapered coverage and the page's peak attenuation by 1 + 0.055 times length over radius. Done when: short and long streaks pass independent profile checks. Cheaper substitute: lines of equal light.
 - [ ] March the clouds at an eighth of the size with a noise volume of 32 in `engine/clouds.c`. Done when: the open sky is at least half of each reference state. Cheaper substitute: flat haze.
-- [ ] Hide far stars behind clouds in `engine/starfield.c`. Done when: a star behind a cloud loses the light the cloud takes. Cheaper substitute: all stars on top.
+- [ ] Hide far stars behind clouds in `engine/starfield.c`. Done when: controlled near stars keep their light and far ones follow transmission through clear sky, a veil and an opaque core. Cheaper substitute: all stars on top.
 - [ ] Light the clouds from one side with three shadow steps in `engine/clouds.c`. Done when: the lit side is at least twice as bright as the far side. Cheaper substitute: one tone.
 - [ ] Pass the tile check in `tools/check_frames.py --tiles starfield`. Done when: all three states are within 12 steps in every tile. Cheaper substitute: a look.
 - [ ] Commit: `engine: starfield on the CPU`
