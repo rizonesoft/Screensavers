@@ -168,6 +168,17 @@ def frames(lib):
         got = render(lib, 960, 540, t * 1000)
         assert np.array_equal(got, render(lib, 960, 540, t * 1000, live=True))
         rgb = got[:, :, :3]
+        reconstructed = np.empty_like(got)
+        lib.compose(ptr(reconstructed), ms, -1)
+        assert np.array_equal(rgb, reconstructed[:, :, :3])
+        # The compositing buffer still carries the actual cloud transmission
+        # before the engine sets the output alpha to opaque.
+        open_area = (reconstructed[:, :, 3] > 0.95 * 255).mean()
+        assert 0.5 < open_area < 0.95
+        for omit in range(3):
+            lib.compose(ptr(reconstructed), ms, omit)
+            changed = np.abs(rgb.astype(int) - reconstructed[:, :, :3]).max(axis=2) > 8
+            assert changed.sum() > 100
         assert coverage(want, rgb)
         structure(want, rgb)
         fault = rgb.copy()
@@ -176,7 +187,7 @@ def frames(lib):
         print(
             t,
             "open sky",
-            round((trans > 0.95).mean(), 3),
+            round(open_area, 3),
             "incident contrast",
             round(counts[3] / counts[4], 2),
             "dust",
@@ -202,6 +213,15 @@ def gradient(lib):
     assert not resolved(blue // 4 * 4)
 
 
+def moving_highlights(movie):
+    bright = movie[:, :, :, :3].max(3) > 180
+    return (
+        bright.any((1, 2)).all()
+        and not bright.all(0).any()
+        and np.any(bright[1:] != bright[:-1])
+    )
+
+
 def motion(lib):
     for start in (0, 22500, 45500):
         movie = np.stack(
@@ -209,7 +229,9 @@ def motion(lib):
         )
         flash, peak = strobe(movie)
         assert not flash
-        assert not (movie[:, :, :, :3].max(3) > 180).all(0).any()
+        assert moving_highlights(movie)
+        assert not moving_highlights(np.zeros_like(movie))
+        assert not moving_highlights(np.broadcast_to(movie[0], movie.shape))
         print(start, "peak changing area", peak)
 
 

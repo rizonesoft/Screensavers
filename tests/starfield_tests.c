@@ -62,5 +62,18 @@ int starfield_tests(void) {
     saver_end(&a);
     saver_end(&b);
     CHECK(!a.state && !b.state && seeds[0][7000].v[0] == 773, 233);
+    /* A long near-layer streak at the minimum Q8 radius once overflowed
+       the attenuation denominator before it could be clipped. */
+    cfg.width = 5966;
+    cfg.height = 1;
+    cfg.seed = 2574182657u;
+    cfg.time_ms = 0;
+    CHECK(im_engine_render(&cfg, frames[0]), 236);
+    CHECK(saver_init(&a, starfield_ops, seeds[0], size, cfg, 60), 237);
+    canvas narrow = {frames[1], 5966 * 4, 5966, 1};
+    CHECK(saver_frame(&a, cfg, 0, narrow, other) == FRAME_PAINTED &&
+              equal(narrow, (canvas){frames[0], 5966 * 4, 5966, 1}),
+          238);
+    saver_end(&a);
     return 0;
 }

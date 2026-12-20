@@ -55,8 +55,8 @@ static inline __attribute__((always_inline)) int density(const view *v, xyz p, i
     int r = (a & 255) * 257, g = green(a), b = ((a >> 16) & 255) * 257;
     if (r * 68 + g * 32 <= 50 * Q) return 0;
     int cover =
-        flow(times(p.x, K(24)) + K(370) + (g - Q / 2) / 21, times(p.y, K(24)) + K(110) + (b - Q / 2) / 21,
-             (int)((int64_t)v->origin * 24 / 1000) + times(p.z, K(24)) + K(630) + (r - Q / 2) / 21);
+        flow(times(p.x, K(24)) + K(370) + (g - Q / 2) / 20, times(p.y, K(24)) + K(110) + (b - Q / 2) / 20,
+             (int)((int64_t)v->origin * 24 / 1000) + times(p.z, K(24)) + K(630) + (r - Q / 2) / 20);
     if (cover <= K(400) && r * 68 + g * 32 <= 82 * Q) return 0;
     int room = Q;
     if (radial < 48 * Q) {
@@ -134,13 +134,12 @@ haze cloud_ray(const view *v, int u, int y) {
     haze h = {0, 0, 0, Q};
     int transverse = times(rd.x, K(620));
     int radial = times(transverse, transverse) + times(rd.y, rd.y);
-    int t = K(3400);
-    for (int i = 0; i < 36 && t < 24 * Q && h.t > K(12); ++i) {
-        int step = K(350) + times(t, K(43));
+    for (unsigned i = 0; i < sizeof march / sizeof march[0] && h.t > K(12); ++i) {
+        if (radial < march[i].inner) continue;
+        int t = march[i].distance, step = march[i].step;
         xyz p = point_at(rd, t);
         int dust = 0;
-        int d = times(times(radial, times(t, t)) < Q ? 0 : density(v, p, Q, &dust),
-                      times(smooth(K(3200), 8 * Q, t), Q - smooth(15 * Q, 24 * Q, t)));
+        int d = times(density(v, p, Q, &dust), march[i].fade);
         if (d > K(4)) {
             int sh = shadow(v, p), rim = fall(sh * 6), deep = fall(times(sh, K(1750)));
             int sun = illumination(rim, deep);
@@ -164,7 +163,6 @@ haze cloud_ray(const view *v, int u, int y) {
                 times(gain, times(mix(Q, K(560), rose), light) + cool + times(shade, mix(1573, 721, rose)));
             h.t -= absorbed;
         }
-        t += step;
     }
     int band = times(y + times(x, K(340)), K(1200));
     if (band > -4 * Q && band < 4 * Q)

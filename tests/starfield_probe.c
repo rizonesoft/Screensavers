@@ -83,6 +83,15 @@ void clouds(int *out, uint64_t ms) {
 
 /* Find matched gas samples facing the source and screened by the same
    bank. Shadow is the optical depth along the three incident-light steps. */
+static int reference_shadow(const view *v, xyz p) {
+    /* Independently rounded Q16 cumulative positions along (-.650,.692,.314).
+       Segment lengths are .180, .490 and 1.334. */
+    xyz a = {p.x - 7667, p.y + 8162, p.z + 3703};
+    xyz b = {p.x - 28540, p.y + 30384, p.z + 13786};
+    xyz c = {p.x - 85365, p.y + 90882, p.z + 41237};
+    return (int)((int64_t)density(v, a, 45875, 0) * 11796 / 65536 +
+                 (int64_t)density(v, b, 0, 0) * 32113 / 65536 + (int64_t)density(v, c, 0, 0) * 87425 / 65536);
+}
 int lighting(int *counts, uint64_t ms) {
     im_saver_config cfg = config(960, 540, ms, 12345);
     flight f;
@@ -94,7 +103,8 @@ int lighting(int *counts, uint64_t ms) {
                 xyz p = {i * Q / 3, j * Q / 3, k * Q / 3};
                 int dust = 0, d = density(&v, p, Q, &dust);
                 if (d <= K(70)) continue;
-                int sh = shadow(&v, p);
+                int sh = reference_shadow(&v, p);
+                if (shadow(&v, p) != sh) return 0;
                 int light = illumination(fall(sh * 6), fall(times(sh, K(1750))));
                 if (d < K(400) && sh < K(60)) counts[3] = low(counts[3], light);
                 if (d < K(400) && sh > K(500)) counts[4] = high(counts[4], light);
@@ -110,4 +120,26 @@ void gradient(uint8_t *pixels) {
     view v = {0};
     v.cs = Q;
     background(pixels, &v, 960, 540);
+}
+
+/* Independently compose the three specified populations, then omit each
+   in turn and count the pixels that depended on its contribution. */
+void compose(uint8_t *pixels, uint64_t ms, int omit) {
+    static scene_seeds all;
+    scene_init(&all, 12345);
+    im_saver_config cfg = config(960, 540, ms, 12345);
+    flight f;
+    starfield_at(&cfg, &f);
+    view v = cloud_view(&f);
+    background(pixels, &v, 960, 540);
+    real cs = cosine_r(f.roll), sn = sine_r(f.roll);
+    const unsigned counts[] = {7000, 3000, 1700}, depths[] = {70, 26, 11};
+    for (int l = 0; l < 3; ++l) {
+        if (l == omit) continue;
+        real phase = (real)(f.distance / depths[l]) % ONE;
+        for (unsigned i = 0; i < counts[l]; ++i) {
+            streak s;
+            if (project(&s, &all.stars[i], &f, l, 960, 540, cs, sn, phase)) draw_star(pixels, 960, 540, &s);
+        }
+    }
 }

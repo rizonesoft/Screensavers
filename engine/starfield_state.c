@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "scene_math.h"
 #include "random.h"
 
@@ -18,14 +19,25 @@ static real rounded(uint32_t word) {
 }
 
 static uint32_t fill(instance *out, unsigned n, uint32_t seed) {
+    if (!out) {
+        for (unsigned i=0; i<n*8; ++i) rand_next(&seed);
+        return seed;
+    }
     for (unsigned i=0; i<n; ++i)
         for (int j=0; j<8; ++j) out[i].v[j] = rounded(rand_next(&seed));
     return seed;
 }
 
+/* Advance the page stream in one place, storing only requested populations. */
+static uint32_t before_stars(scene_seeds *s, uint32_t seed) {
+    for (unsigned i=0; i<2800*6+256*256; ++i) rand_next(&seed);
+    seed = fill(s ? s->sky : NULL, sizeof s->sky / sizeof(instance), seed);
+    seed = fill(s ? s->yellow : NULL, sizeof s->yellow / sizeof(instance), seed);
+    return fill(s ? s->snow : NULL, sizeof s->snow / sizeof(instance), seed);
+}
+
 uint32_t star_stream(uint32_t seed) {
-    for (unsigned i=0; i<2800*6+256*256+8*(2600+420+700); ++i) rand_next(&seed);
-    return seed;
+    return before_stars(NULL, seed);
 }
 
 void star_next(instance *out, uint32_t *seed) {
@@ -34,10 +46,7 @@ void star_next(instance *out, uint32_t *seed) {
 
 void scene_init(scene_seeds *s, uint32_t seed) {
     if (!s) return;
-    for (unsigned i=0; i<2800*6+256*256; ++i) rand_next(&seed);
-    seed = fill(s->sky,2600,seed);
-    seed = fill(s->yellow,420,seed);
-    seed = fill(s->snow,700,seed);
+    seed = before_stars(s, seed);
     fill(s->stars,7000,seed);
     fill(s->jack,7,4102);
     fill(s->sardine,140,4104);

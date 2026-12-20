@@ -62,6 +62,22 @@ def emit(f, name, values):
     f.write("};\n")
 
 
+def ray_steps():
+    # The radial envelope and integration intervals are shared by every ray.
+    q = 65536
+
+    def smooth(a, b, t):
+        f = max(0, min(q, (t - a) * q // (b - a)))
+        return (f * f // q) * (3 * q - 2 * f) // q
+
+    t = round(3.425 * q)
+    while t < 24 * q:
+        step = round(0.35 * q) + t * round(0.043 * q) // q
+        fade = smooth(round(3.2 * q), 8 * q, t) * (q - smooth(15 * q, 24 * q, t)) // q
+        yield t, step, fade, q * q // (t * t // q)
+        t += step
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1] / "engine"
     banner = "/* Regenerate with python3 tools/starfield_tables.py */\n"
@@ -113,6 +129,12 @@ if __name__ == "__main__":
         f.write("};\n")
     with (root / "starfield_tables.h").open("w") as f:
         f.write(banner)
+        f.write(
+            "static const struct { int distance, step, fade, inner; } march[] = {\n"
+        )
+        for entry in ray_steps():
+            f.write("    {" + ",".join(map(str, entry)) + "},\n")
+        f.write("};\n")
         passage = np.clip((np.sqrt(np.arange(2177) / 64) - 2.2) / 3.6, 0, 1)
         emit(
             f, "room_curve", np.rint(65535 * passage**2 * (3 - 2 * passage)).astype(int)

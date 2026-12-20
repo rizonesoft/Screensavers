@@ -28,7 +28,9 @@ static haze lerp(haze a, haze b, int f) {
     return (haze){mix(a.r, b.r, f), mix(a.g, b.g, f), mix(a.b, b.b, f), mix(a.t, b.t, f)};
 }
 
-/* Reconstruct the coarse field with a separable tent before enlargement.
+/* Sample the eighth-size field on a quincunx lattice. Alternate the
+   column parity by row, never by frame. Reconstruct between adjacent
+   samples and apply the vertical tent before bilinear enlargement.
    Keep two rows of horizontal samples and two of the filtered result.
    Adjacent strips overlap at the kernel boundary. */
 static haze soften(haze a, haze b, haze c) { return lerp(b, lerp(a, c, Q / 2), K(280)); }
@@ -41,14 +43,18 @@ static void background(uint8_t *pixels, const view *v, int w, int h) {
         for (int j = -2; j <= ny; ++j) {
             haze *cur = rows[j & 1], *prev = rows[(j + 1) & 1], *older = rows[2], *last = rows[3];
             bool repeat = j == -1 || j >= ny - 1;
-            haze b = repeat ? last[0] : sky_pixel(v, base, j + 1, w, h, nx, ny),
-                 a = repeat || base <= 0 ? b : sky_pixel(v, base - 1, j + 1, w, h, nx, ny);
-            for (int i = base; i <= stop; ++i) {
+            int row = high(0, low(ny - 1, j + 1));
+            int first = base - ((base + row) & 1);
+            haze a = repeat ? last[0] : sky_pixel(v, first, row, w, h, nx, ny),
+                 b = repeat ? a : sky_pixel(v, first + 2, row, w, h, nx, ny);
+            for (int i = base; i <= stop; i++) {
+                if (i > first + 1) {
+                    first += 2;
+                    a = b;
+                    if (!repeat) b = sky_pixel(v, first + 2, row, w, h, nx, ny);
+                }
                 int col = i - base;
-                haze c = repeat || i < 0 || i >= nx - 1 ? b : sky_pixel(v, i + 1, j + 1, w, h, nx, ny);
-                haze point = repeat ? last[col] : soften(a, b, c);
-                a = b;
-                b = c;
+                haze point = repeat ? last[col] : (i == first ? a : lerp(a, b, Q / 2));
                 if (j == -2) {
                     older[col] = last[col] = point;
                 } else {
@@ -64,11 +70,23 @@ static void background(uint8_t *pixels, const view *v, int w, int h) {
                 int x = high(0, ((2 * base + 1) * w + nx - 1) / (2 * nx));
                 haze left = lerp(prev[0], cur[0], fy);
                 for (int i = base + 1; i <= stop; ++i) {
-                    int right = low(w, ((2 * i + 1) * w + nx - 1) / (2 * nx));
                     haze r = lerp(prev[i - base], cur[i - base], fy);
-                    int fx = (int)((int64_t)(2 * x + 1) * nx * Q / (2 * w)) + Q / 2 - i * Q;
-                    int dr = (r.r - left.r) * nx / w, dg = (r.g - left.g) * nx / w,
-                        db = (r.b - left.b) * nx / w, dt = (r.t - left.t) * nx / w;
+                    int right, fx, dr, dg, db, dt;
+                    if (w == nx * 8) {
+                        right = low(w, i * 8 + 4);
+                        fx = i ? Q / 16 : 9 * Q / 16;
+                        dr = (r.r - left.r) / 8;
+                        dg = (r.g - left.g) / 8;
+                        db = (r.b - left.b) / 8;
+                        dt = (r.t - left.t) / 8;
+                    } else {
+                        right = low(w, ((2 * i + 1) * w + nx - 1) / (2 * nx));
+                        fx = (int)((int64_t)(2 * x + 1) * nx * Q / (2 * w)) + Q / 2 - i * Q;
+                        dr = (r.r - left.r) * nx / w;
+                        dg = (r.g - left.g) * nx / w;
+                        db = (r.b - left.b) * nx / w;
+                        dt = (r.t - left.t) * nx / w;
+                    }
                     haze p = lerp(left, r, fx);
                     for (; x < right; ++x) {
                         uint8_t *to = pixels + 4 * (y * w + x);
@@ -162,7 +180,7 @@ static void bloom(uint8_t *pixels, int w, int h, const streak *s, int64_t flux) 
 static void draw_star(uint8_t *pixels, int w, int h, const streak *s) {
     int dx = s->x - s->ex, dy = s->y - s->ey, len = length8(dx, dy), rad = s->rad;
     int ax = len ? (int)((int64_t)dx * Q / len) : Q, ay = len ? (int)((int64_t)dy * Q / len) : 0;
-    int atten = Q + (int)((int64_t)K(55) * len / rad);
+    int64_t atten = Q + (int64_t)K(55) * len / rad;
     int lum = (int)((int64_t)s->lum * Q / atten);
     int taper = smooth(rad, 6 * rad, len);
     int extent = rad * 3;
