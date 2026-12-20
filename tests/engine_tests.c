@@ -66,6 +66,8 @@ static int numeric_tests(void) {
     return 0;
 }
 
+int school_tests(void);
+int school_run(unsigned hours);
 int host_tests(void);
 int frame_tests(void);
 int scene_tests(void);
@@ -78,7 +80,11 @@ int aurora_tests(void);
 int drift_tests(void);
 
 int im_main(void) {
+#ifdef _WIN32
+    if (im_has_argument(L"--school-hour")) return school_run(1);
+#endif
     int error = numeric_tests();
+    if (!error) error = school_tests();
     if (!error) error = host_tests();
     if (!error) error = frame_tests();
     if (!error) error = scene_tests();

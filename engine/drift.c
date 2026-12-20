@@ -181,13 +181,17 @@ static void snow(const dive *n, int w, int h, extended t, composition pixels) {
             }
     }
 }
-static void draw(const im_saver_config *cfg, uint8_t *pixels, dive *n, unsigned w, unsigned h) {
+static void draw(const im_saver_config *cfg, uint8_t *pixels, dive *n, unsigned w, unsigned h, const population *live) {
     im_saver_config view = *cfg;
     view.width = w;
     view.height = h;
     water_init(&n->ocean, &view, cfg->width, cfg->height);
+    if (live) {
+        n->ocean.dx -= live->water_offset.x;
+        n->ocean.dz -= live->water_offset.z;
+    }
     composition raw = sea_image(n, cfg->width, pixels);
-    fish_draw(&n->school, &n->ocean, &n->seeds, cfg, raw);
+    fish_draw(&n->school, &n->ocean, &n->seeds, cfg, raw, live);
     snow(n, cfg->width, cfg->height, seconds(cfg->time_ms), raw);
     resolve(n, cfg->width, cfg->height, pixels);
 }
@@ -200,7 +204,7 @@ bool drift_render(const im_saver_config *cfg, uint8_t *pixels) {
         !canvas_disjoint(work, (canvas){(uint8_t *)cfg, sizeof *cfg, 0, 0}))
         return false;
     scene_init(&((dive *)cfg->workspace)->seeds, cfg->seed);
-    draw(cfg, pixels, cfg->workspace, cfg->width, cfg->height);
+    draw(cfg, pixels, cfg->workspace, cfg->width, cfg->height, NULL);
     return true;
 }
 
@@ -220,7 +224,34 @@ static void paint(const void *state, const im_saver_config *cfg, canvas target, 
     if (cfg->use_test_pattern)
         im_engine_render(cfg, target.data);
     else
-        draw(cfg, target.data, s->work, w, h);
+        draw(cfg, target.data, s->work, w, h, NULL);
 }
 static void idle(void *state) { (void)state; }
 const saver_ops drift_ops = {sizeof(playback), _Alignof(playback), init, idle, paint, idle};
+
+/* Keep reference paints cheap to seek. Only continuous playback owns
+   the population, which advances at 60 Hz independently of painting. */
+typedef struct {
+    playback reference;
+    population living;
+    school_grid grid;
+} reef;
+
+static bool begin_reef(void *state, size_t capacity, const im_saver_config *cfg) {
+    reef *r = state;
+    if (capacity < sizeof *r || !init(&r->reference, sizeof r->reference, cfg)) return false;
+    school_init(&r->living, &r->reference.storage.seeds, cfg->seed);
+    return true;
+}
+static void advance_reef(void *state) {
+    reef *r = state;
+    school_step(&r->living, &r->grid);
+}
+static void paint_reef(const void *state, const im_saver_config *cfg, canvas target, unsigned w, unsigned h) {
+    const reef *r = state;
+    if (cfg->use_test_pattern)
+        im_engine_render(cfg, target.data);
+    else
+        draw(cfg, target.data, r->reference.work, w, h, &r->living);
+}
+const saver_ops drift_live_ops = {sizeof(reef), _Alignof(reef), begin_reef, advance_reef, paint_reef, idle};

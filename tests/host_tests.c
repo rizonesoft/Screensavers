@@ -1,4 +1,5 @@
 #include "../src/host.h"
+#include "drift.h"
 #include <impossible/base.h>
 
 static int commands(void) {
@@ -86,6 +87,27 @@ static int events(void) {
     return 0;
 }
 
+static bool matches(player *p, im_saver_config cfg) {
+    if (!im_engine_render(&cfg, p->scratch.data)) return false;
+    bool same = !memcmp(p->output.data, p->scratch.data, p->output.bytes);
+    if (cfg.saver != IM_SAVER_DRIFT) return same;
+    // The fixture keeps its procedural motion. Compare production
+    // against a separate population stepped one tick at a time.
+    if (same) return false;
+    void *state = im_alloc(drift_live_ops.bytes);
+    if (!state) return false;
+    bool ok = drift_live_ops.init(state, drift_live_ops.bytes, &cfg);
+    if (ok) {
+        for (unsigned i = 0; i < cfg.time_ms * 60 / 1000; i++)
+            drift_live_ops.step(state);
+        drift_live_ops.paint(state, &cfg, p->scratch, cfg.width, cfg.height);
+        ok = !memcmp(p->output.data, p->scratch.data, p->output.bytes);
+    }
+    drift_live_ops.end(state);
+    im_free(state);
+    return ok;
+}
+
 static int playback(void) {
     player p = {0};
     im_saver_config cfg = {.width = 160,
@@ -105,17 +127,14 @@ static int playback(void) {
         if (!player_open(&p, cfg, 120) || player_open(&p, cfg, 60) || p.loop.hz != 60) return 62;
         if (player_tick(&p, cfg, 12000) != FRAME_PAINTED || player_tick(&p, cfg, 12001) != FRAME_WAIT)
             return 63;
-        if (!im_engine_render(&cfg, p.scratch.data) || memcmp(p.output.data, p.scratch.data, p.output.bytes))
-            return 64;
+        if (!matches(&p, cfg)) return 64;
         cfg.width = 161;
         if (player_tick(&p, cfg, 12001) != FRAME_PAINTED || player_tick(&p, cfg, 12002) != FRAME_WAIT ||
             p.loop.elapsed_us != 2)
             return 65;
         cfg.time_ms = 50;
         cfg.hour = 11;
-        if (player_tick(&p, cfg, 62000) != FRAME_PAINTED || !im_engine_render(&cfg, p.scratch.data) ||
-            memcmp(p.output.data, p.scratch.data, p.output.bytes))
-            return 66;
+        if (player_tick(&p, cfg, 62000) != FRAME_PAINTED || !matches(&p, cfg)) return 66;
         im_free(cfg.workspace);
         player_close(&p);
         player_close(&p);

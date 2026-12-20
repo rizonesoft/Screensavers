@@ -38,6 +38,7 @@ void star_next(instance *out, uint32_t *seed);
 void scene_init(scene_seeds *seeds, uint32_t seed);
 bool starfield_at(const im_saver_config *cfg, flight *out);
 bool sea_at(uint64_t ms, bool aurora, sea *out);
+real drift_yaw(uint64_t ms);
 bool drift_at(const im_saver_config *cfg, camera *out);
 bool company_at(uint64_t ms, unsigned slot, company *out);
 bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned index, swimmer *out);

@@ -195,14 +195,18 @@ xyz surface(const water *s, int u, int v) {
     xyz d = look(s, u, v), c = ambient(s, d);
     if (d.y > K(15)) {
         int x = divq(-s->eye, d.y);
+        // A grazing ray covers many ripples. Integrate unresolved slopes
+        // towards their zero mean instead of aliasing individual crests.
         xyz g = gradient(s, times(d.x, x), times(d.z, x));
+        if (d.y < K(390)) g = gain(g, smooth(K(70), K(390), d.y));
         xyz a = window(s, d, g);
         // Grazing glints can be narrower than a reduced pixel. Integrate
-        // two points along the elongated surface footprint at the critical angle.
-        if (d.y > K(280) && d.y < K(745) && mag(d.y - times(d.x, g.x) - times(d.z, g.z) - K(690)) < K(140)) {
+        // three points along the elongated surface footprint at the critical angle.
+        if (d.y > K(280) && d.y < K(880) && mag(d.y - times(d.x, g.x) - times(d.z, g.z) - K(690)) < K(140)) {
             int delta = low(4 * Q, divq(times(x, K(300)), s->h * d.y));
             xyz far = gradient(s, times(d.x, x + delta), times(d.z, x + delta));
-            a = blend(a, window(s, d, far), Q / 4);
+            xyz near = gradient(s, times(d.x, x - delta), times(d.z, x - delta));
+            a = blend(a, blend(window(s, d, near), window(s, d, far), Q / 2), Q / 2);
         }
         int f = smooth(K(15), K(100), d.y);
         c.x = mix(c.x, a.x, times(f, fall(times(x, K(150)))));

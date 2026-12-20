@@ -1,7 +1,7 @@
 """Exercise the live CPU painter and the page shader at matching coordinates.
 
 Build the host probe in scratch with
-cc -O3 -shared -fPIC -Iengine tests/silk_probe.c engine/{engine,drift_state,drift,sea,fish,fish_mesh,aurora,aurora_state,sea_state,fjord,noise,random,paint,frame,clock,glyphfall,maths,starfield_state,starfield,clouds}.c -o "$scratch/probe.so"
+cc -O3 -shared -fPIC -Iengine tests/silk_probe.c engine/{engine,school,school_grid,drift_state,drift,sea,fish,fish_mesh,aurora,aurora_state,sea_state,fjord,noise,random,paint,frame,clock,glyphfall,maths,starfield_state,starfield,clouds}.c -o "$scratch/probe.so"
 Draw the references with python3 design/check_preview.py --savers silk --size WxH --out "$scratch/refWxH"
 for 1920x1080 and 3840x2160. Run python3 tools/check_silk.py "$scratch/probe.so".
 """

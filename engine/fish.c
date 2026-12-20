@@ -141,13 +141,15 @@ static xyz shade(const pose *a, int part, int x, int y) {
         c = part > 1 ? (xyz){K(12), K(28), K(38)}
                      : blend((xyz){K(96), K(278), K(396)}, (xyz){K(6), K(22), K(32)}, edge);
         if (mag(mag(x) - K(120)) < K(50) && y > K(290) && y < K(580) &&
-            mag(((y - K(280) + mag(x) / 2) % K(65)) - K(32)) < K(9))
-            c = gain(c, K(620));
+            mag(((y - K(280) + mag(x) / 2) % K(65)) - K(32)) < K(14))
+            c = gain(c, K(420));
+        if (part <= 1) c = gain(c, K(830) + times(K(230), smooth(K(180), K(810), y)));
     } else if (a->kind == TURTLE) {
         c = part ? (xyz){K(20), K(56), K(50)}
                  : blend((xyz){K(7), K(26), K(32)}, (xyz){K(21), K(48), K(43)},
                          (Q + times(sinus(x * 22), sinus(y * 44))) / 2);
         if (!part) c = blend(c, (xyz){K(230), K(326), K(208)}, Q - smooth(-K(45), -K(20), y));
+        if (part == 2) c = blend(c, (xyz){K(85), K(166), K(140)}, smooth(-K(90), K(60), y));
         if (part == 1 && sq(x - K(630)) + sq(y - K(35)) < sq(K(28))) c = (xyz){K(2), K(5), K(9)};
     } else if (a->kind == JELLY) {
         int rim = high(smooth(K(235), K(410), mag(x)), Q - smooth(-K(170), -K(70), y));
@@ -156,7 +158,10 @@ static xyz shade(const pose *a, int part, int x, int y) {
         xyz alb = pigment(a, part, x, y);
         int facing = part ? K(640) : K(106) + times(K(610), smooth(-K(90), K(70), y));
         int under = part ? K(940) : mix(K(300), K(1120), smooth(-K(150), K(50), y));
-        int brightness = times(times(a->lit, under), Q - times(K(740), a->against));
+        // Even outside a direct shaft, scattered skylight reaches thin fins
+        // and the reflective side bands.
+        int diffuse = part ? K(230) : (a->kind == BANNER ? K(320) : K(70));
+        int brightness = times(times(high(diffuse, a->lit), under), Q - times(K(740), a->against));
         // The visible silver flank narrows when a swimmer turns into the view.
         if (!part) brightness = times(brightness, Q - times(K(360), sq(a->incidence)));
         xyz fill = {K(74), K(155), K(192)};
@@ -291,7 +296,7 @@ static void draw_one(shoal *pool, const animal *a, const water *s, extended t, i
         for (int j = pool->first[i]; j >= 0; j = pool->next[j])
             triangle(pool, &o, j, w, h, pixels);
 }
-static int gather(shoal *pool, const water *s, const scene_seeds *seeds, uint64_t ms, int w, int h) {
+static int gather(shoal *pool, const water *s, const scene_seeds *seeds, uint64_t ms, int w, int h, const population *live) {
     int count = 0;
     for (unsigned slot = 0; slot < 3; slot++) {
         company group;
@@ -299,6 +304,7 @@ static int gather(shoal *pool, const water *s, const scene_seeds *seeds, uint64_
         for (unsigned i = 0; i < group.count; i++) {
             animal a = {.kind = group.kind, .index = i};
             swimmer_at(seeds, ms, slot, i, &a.body);
+            if (live) school_place(live, &group, i, &a.body);
             screen_point p = project(s, small(a.body.position), w, h);
             if (!p.z) continue;
             int margin = high(16, divq(narrow(a.body.size), high(Q / 2, p.z / 2)) * h / 4096);
@@ -316,8 +322,8 @@ static int gather(shoal *pool, const water *s, const scene_seeds *seeds, uint64_
     return count;
 }
 void fish_draw(shoal *pool, const water *s, const scene_seeds *seeds, const im_saver_config *cfg,
-               composition pixels) {
-    int n = gather(pool, s, seeds, cfg->time_ms, cfg->width, cfg->height);
+               composition pixels, const population *live) {
+    int n = gather(pool, s, seeds, cfg->time_ms, cfg->width, cfg->height, live);
     for (int i = 0; i < n; i++)
         draw_one(pool, pool->list + pool->order[i], s, seconds(cfg->time_ms), cfg->width, cfg->height,
                  pixels);

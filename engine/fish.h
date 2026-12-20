@@ -1,5 +1,6 @@
 #pragma once
 #include "sea.h"
+#include "school.h"
 #include "fish_mesh.h"
 typedef struct {
     swimmer body;
@@ -32,4 +33,4 @@ static inline screen_point project(const water *s, xyz p, int w, int h) {
                           z};
 }
 void fish_draw(shoal *pool, const water *s, const scene_seeds *seeds, const im_saver_config *cfg,
-               composition pixels);
+               composition pixels, const population *live);

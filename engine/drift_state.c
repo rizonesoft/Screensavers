@@ -1,4 +1,5 @@
 #include "scene_math.h"
+#include "school.h"
 
 typedef struct {
     unsigned kind, count;
@@ -6,10 +7,23 @@ typedef struct {
 } school;
 #include "scene_data.h"
 
+habitat school_lane(int lane) {
+    int first = 0;
+    for (int i=0; i<lane; ++i) first += schools[i].count;
+    const school *s = &schools[lane];
+    return (habitat){first, s->count, s->kind, s->lane[0] >> 24, s->lane[1] >> 24,
+                     -s->lane[2] >> 24, s->form[0] >> 24};
+}
+
+real drift_yaw(uint64_t ms) {
+    extended t=seconds(ms);
+    return sine_r(product(t,D(37)))/5 + mul(D(70),sine_r(product(t,D(83))));
+}
+
 bool drift_at(const im_saver_config *cfg, camera *out) {
     if (!out || !im_engine_validate_config(cfg)) return false;
     extended t = seconds(cfg->time_ms);
-    real yaw = sine_r(product(t,D(37)))/5 + mul(D(70),sine_r(product(t,D(83))));
+    real yaw = drift_yaw(cfg->time_ms);
     real pitch = D(335) + mul(D(35),sine_r(product(t,D(51))+ONE));
     real cp = cosine_r(pitch), sp = sine_r(pitch), cw = cosine_r(yaw), sw = sine_r(yaw);
     real az = D(-300), e = D(800), sa = sine_r(az), ca = cosine_r(az);
@@ -43,6 +57,23 @@ static real hidden(real age, int duration) {
     real edge = age < 90*ONE ? age : 180*ONE-age;
     real x = edge/duration;
     return x >= ONE ? 0 : ONE-mul(mul(x,x),3*ONE-2*x);
+}
+
+void school_place(const population *p, const company *group, unsigned index, swimmer *body) {
+    for (int j=0; j<LANES_COUNT; ++j) {
+        habitat h=school_lane(j);
+        if (h.kind != (int)group->kind) continue;
+        if (index >= (unsigned)h.count) {
+            index -= h.count;
+            continue;
+        }
+        const agent *a=&p->fish[h.first+index];
+        const real unit=ONE/65536;
+        body->position=(vec){a->position.x*unit,a->position.y*unit-26*hidden(group->age,12),a->position.z*unit};
+        body->direction=(vec){a->heading.x*unit,a->heading.y*unit,a->heading.z*unit};
+        body->tone=a->tone*unit;
+        return;
+    }
 }
 
 static vec path(const school *s, extended time) {

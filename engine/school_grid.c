@@ -1,0 +1,61 @@
+#include "school.h"
+
+/* Two metre cells with a one-cell border around the inhabited sea.
+   Head zero marks the end, so slot zero is stored as one. */
+static int cell(int x, int origin, int count) {
+    int i = (x >> 17) + origin;
+    return i < 1 ? 1 : (i >= count - 1 ? count - 2 : i);
+}
+static int box(xyz v) {
+    return cell(v.x, 11, BOX_X) + BOX_X * (cell(v.y, 9, BOX_Y) + BOX_Y * cell(v.z, 17, BOX_Z));
+}
+void grid_start(school_grid *g) {
+    for (unsigned i = 0; i < BOX_X * BOX_Y * BOX_Z; i++)
+        g->head[i] = 0;
+}
+void grid_add(school_grid *g, const agent *fish, int i) {
+    int c = box(fish[i].position);
+    g->next[i] = g->head[c];
+    g->head[c] = i + 1;
+}
+void grid_near(const school_grid *g, const agent *fish, int i, neighbours *out) {
+    const agent *a = fish + i;
+    xyz v = a->position, f = a->heading;
+    int center = box(v);
+    out->n = out->examined = 0;
+    int reach = (a->kind == JACK || a->kind == TUNA || a->kind == BARRACUDA) ? 5 : 2;
+    int span = (reach + 1) / 2;
+    int cx = center % BOX_X, cy = center / BOX_X % BOX_Y, cz = center / (BOX_X * BOX_Y);
+    for (int z = high(-span, 1 - cz); z <= low(span, BOX_Z - 2 - cz); z++)
+        for (int y = high(-span, 1 - cy); y <= low(span, BOX_Y - 2 - cy); y++) {
+            int c = center + BOX_X * (y + BOX_Y * z);
+            for (int x = high(-span, 1 - cx); x <= low(span, BOX_X - 2 - cx); x++)
+                for (int j = g->head[c + x] - 1; j >= 0; j = g->next[j] - 1) {
+                    out->examined++;
+                    if (i == j || a->kind != fish[j].kind) continue;
+                    xyz w = fish[j].position;
+                    int64_t dx = w.x - v.x, dy = w.y - v.y, dz = w.z - v.z;
+                    int64_t r = dx * dx + dy * dy + dz * dz;
+                    if (r > (int64_t)reach * reach * Q * Q) continue;
+                    int n = out->n;
+                    if (n == NEAREST && r > out->distance[n - 1]) continue;
+                    // Blind cone extends 30 degrees either side of directly aft.
+                    int64_t dot = dx * f.x + dy * f.y + dz * f.z;
+                    if (dot < 0 && (__int128)dot * dot * 4 > (__int128)3 * r * Q * Q) continue;
+                    int k = n;
+                    while (k && (r < out->distance[k - 1] ||
+                                 (r == out->distance[k - 1] && j < out->index[k - 1]))) {
+                        if (k < NEAREST) {
+                            out->distance[k] = out->distance[k - 1];
+                            out->index[k] = out->index[k - 1];
+                        }
+                        k--;
+                    }
+                    if (k < NEAREST) {
+                        out->distance[k] = r;
+                        out->index[k] = j;
+                        if (n < NEAREST) out->n++;
+                    }
+                }
+        }
+}

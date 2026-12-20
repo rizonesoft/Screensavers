@@ -88,7 +88,7 @@ void optics(int *out) {
 int school_at(int ms, int *out) {
     water *s = &lab.ocean;
     shoal *pool = &lab.school;
-    int n = gather(pool, s, &lab.seeds, ms, 960, 540);
+    int n = gather(pool, s, &lab.seeds, ms, 960, 540, NULL);
     for (int i = 0; i < n; i++) {
         animal *a = pool->list + pool->order[i];
         pose o = orient(a, s, seconds(ms));
@@ -204,7 +204,7 @@ void controls(int ms, int mode, uint8_t *pixels) {
         for (int i = 0; i < 128 * 128; i++)
             lab.ocean.cell[i] = (differential){0};
     composition layer = sea_image(&lab, 960, pixels);
-    if (mode != 3) fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, layer);
+    if (mode != 3) fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, layer, NULL);
     if (mode != 4) snow(&lab, 960, 540, seconds(ms), layer);
     resolve(&lab, 960, 540, pixels);
 }
@@ -235,7 +235,7 @@ void fragments(int ms, int mode, int *out) {
         for (int i = 0; i < 240 * 135; i++)
             lab.image[i] = 0;
     else
-        fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, layer);
+        fish_draw(&lab.school, &lab.ocean, &lab.seeds, &cfg, layer, NULL);
     if (mode != 2) snow(&lab, 960, 540, seconds(ms), layer);
     for (int y = 0; y < 540; y++)
         for (int x = 0; x < 960; x++) {
@@ -260,4 +260,125 @@ void halo_patch(uint8_t *buf) {
         for (int x = 480; x < 488; x++)
             compose_sample(layer, x, y, (xyz){2 * Q, Q, 0}, 256);
     resolve(&lab, 960, 540, buf);
+}
+
+#include <string.h>
+static reef run;
+int replay(void) {
+    im_saver_config cfg = config(160, 90, 0, 12345);
+    static uint8_t image[160 * 90 * 4], saved[sizeof image], buffer[sizeof image];
+    static population expected;
+    canvas out = {image, sizeof image, 160, 90}, temp = {buffer, sizeof buffer, 160, 90};
+    for (int burst = 1; burst <= 6; burst++) {
+        saver loop = {0};
+        if (!saver_init(&loop, drift_live_ops, &run, sizeof run, cfg, 60)) return 0;
+        for (int tick = 0; tick <= 60; tick += burst) {
+            unsigned us = (tick * 1000000 + 59) / 60;
+            if (saver_frame(&loop, cfg, us, out, temp) != FRAME_PAINTED) return 0;
+        }
+        if (burst == 1) {
+            expected = run.living;
+            memcpy(saved, image, sizeof image);
+        }
+        if (run.living.tick != 60 || memcmp(&run.living, &expected, sizeof expected) ||
+            memcmp(saved, image, sizeof image))
+            return 0;
+        if (saver_frame(&loop, cfg, 1000000, out, temp) != FRAME_WAIT) return 0;
+        memset(image, 0, sizeof image);
+        if (saver_frame(&loop, cfg, 3000000, out, temp) != FRAME_PAINTED ||
+            memcmp(&run.living, &expected, sizeof expected) || memcmp(saved, image, sizeof image))
+            return 0;
+        saver_end(&loop);
+    }
+    return 1;
+}
+
+int living(uint8_t *out, unsigned second, int mode) {
+    im_saver_config cfg = config(960, 540, second * 1000, 12345);
+    if (!second && !begin_reef(&run, sizeof run, &cfg)) return 0;
+    while (run.living.tick < second * 60)
+        advance_reef(&run);
+    if (run.living.tick != second * 60) return 0;
+    population original = run.living;
+    if (mode == 1) run.living.fish[250].heading = (xyz){0, Q / 2, -56756};
+    if (mode == 2) run.living.water_offset.x += Q;
+    paint_reef(&run, &cfg, (canvas){out, 4 * 960 * 540, 960, 540}, 960, 540);
+    if (mode) run.living = original;
+    return !memcmp(&run.living, &original, sizeof original);
+}
+
+/* Check the actual draw list on both sides of every handover, and
+   halfway through each 12-second descent and ascent. */
+int rotation(void) {
+    im_saver_config cfg = config(960, 540, 0, 12345);
+    if (!begin_reef(&run, sizeof run, &cfg)) return 0;
+    const int moments[] = {0, 1, 6000, 12000, 38000, 48000, 54000, 59999};
+    int visible = 0;
+    for (int minute = 0; minute <= 9; minute++)
+        for (int k = 0; k < 8; k++) {
+            if (minute == 9 && k > 1) break;
+            unsigned ms = minute * 60000 + moments[k];
+            while (run.living.tick < ms * 60 / 1000)
+                advance_reef(&run);
+            if (!setup(ms)) return 0;
+            shoal *pool = &lab.school;
+            int count = gather(pool, &lab.ocean, &lab.seeds, ms, 960, 540, &run.living);
+            bool seen[SPECIES][250] = {0};
+            for (int i = 0; i < count; i++) {
+                animal *a = pool->list + i;
+                int slot = (a->kind + 9 - minute) % 9;
+                if (slot > 2 || a->index < 0 || a->index >= 250 || seen[a->kind][a->index]) return 0;
+                seen[a->kind][a->index] = true;
+                visible |= 1 << a->kind;
+                swimmer expected;
+                if (!swimmer_at(&lab.seeds, ms, slot, a->index, &expected)) return 0;
+                if (a->body.size != expected.size || a->body.scar != expected.scar ||
+                    a->body.id != expected.id)
+                    return 0;
+                if (a->kind == MANTA || a->kind == JELLY || a->kind == TURTLE) {
+                    if (memcmp(&expected, &a->body, sizeof expected)) return 0;
+                }
+            }
+            int first = 0;
+            for (int j = 0; j < LANES_COUNT; j++) {
+                habitat h = school_lane(j);
+                int slot = (h.kind + 9 - minute) % 9;
+                if (slot > 2) continue;
+                company group;
+                if (!company_at(ms, slot, &group)) return 0;
+                int age = moments[k] + (2 - slot) * 60000;
+                double q = fmin(1, fmin(age, 180000 - age) / 12000.);
+                int drop = (int)(26 * Q * (1 - q * q * (3 - 2 * q)));
+                for (int i = 0; i < h.count; i++) {
+                    int index = i + (j == 1 ? 120 : 0);
+                    agent *a = &run.living.fish[h.first + i];
+                    swimmer body = {0};
+                    school_place(&run.living, &group, index, &body);
+                    xyz p = small(body.position), dir = small(body.direction);
+                    if (p.x != a->position.x || p.z != a->position.z || mag(p.y + drop - a->position.y) > 1 ||
+                        memcmp(&dir, &a->heading, sizeof dir) || narrow(body.tone) != a->tone)
+                        return 0;
+                    screen_point pt = project(&lab.ocean, p, 960, 540);
+                    if (pt.z && pt.x >= 0 && pt.x < 16 * 960 && pt.y >= 0 && pt.y < 16 * 540 &&
+                        !seen[h.kind][index])
+                        return 0;
+                }
+                first += h.count;
+            }
+            if ((minute == 0 && first != 257) || (minute == 8 && first != 262)) return 0;
+        }
+    return visible == (1 << SPECIES) - 1;
+}
+
+int details(void) {
+    pose a = {.kind = MANTA, .attenuation = {Q, Q, Q}};
+    int gill = shade(&a, 0, K(120), K(380)).y;
+    int wing = shade(&a, 0, K(120), K(350)).y;
+    if (gill * 2 >= wing) return 0;
+    a.kind = TURTLE;
+    if (shade(&a, 2, 0, 0).y <= shade(&a, 1, 0, 0).y) return 0;
+    a.kind = BANNER;
+    if (shade(&a, 0, K(45), 0).y <= shade(&a, 0, K(190), 0).y) return 0;
+    a.kind = YELLOWLINE;
+    return shade(&a, 2, 0, 0).y > 0;
 }
