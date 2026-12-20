@@ -48,7 +48,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 10 | §10 | Every monitor at its own size | §4 | [ ] |
 | 11 | §11 | Choices kept between runs | §4 | [ ] |
 | 12 | §12 | Dark screens, battery and sleep | §9, §10 | [ ] |
-| 13 | §13 | Scene state of stars, sky and sea | §1, T03 §12, T03 §13, T03 §14 | [ ] |
+| 13 | §13 | Scene state of stars, sky and sea | §1, T03 §12, T03 §13, T03 §14 | [x] |
 | 14 | §14 | Starfield on the CPU | §6, §8, §13 | [ ] |
 | 15 | §15 | Aurora on the CPU | §6, §8, §13 | [ ] |
 | 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
@@ -444,9 +444,12 @@ Both painters read the same numbers from here: where each star, wave, curtain, f
 - [x] Place fish and manta by the page's paths in `engine/drift_state.c`. Done when: position, direction, kind and beat of each equal the page's at 5 times; this table stays as the painter's fixture when the school is simulated. Cheaper substitute: any place.
 - [x] Work out the three curtains' folds and the star pole of Aurora in `engine/aurora_state.c`. Done when: each equals the page's at 100 points. Cheaper substitute: noise.
 - [x] Hold the state for ten hours in `tests/engine_tests.c`. Done when: no value overflows or loses more than 1 in 4,096 at 36,000 seconds. Cheaper substitute: a minute.
-- [ ] Commit: `engine: scene state`
+- [x] Commit: `engine: scene state`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+
+> **Verified:** 2026-12-20 | §13 | 1ff52c388114da493caa0f59d184c4979dcf07fa
+> **Review:** `docs/reviews/d01-t01-s13.json`
 
 ## 14. Starfield on the CPU
 
