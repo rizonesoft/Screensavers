@@ -12,6 +12,11 @@ static bool close_to(real a, real b) {
     return a > b-ONE/4096 && a < b+ONE/4096;
 }
 
+static bool same_angle(real a, real b) {
+    real delta = a%TAU - b%TAU;
+    return close_to(delta%TAU,0) || close_to(delta%TAU,TAU) || close_to(delta%TAU,-TAU);
+}
+
 static bool matches(const real *values, const real *expected, unsigned n) {
     for (unsigned i=0; i<n; ++i)
         if (!close_to(values[i],expected[i])) return false;
@@ -87,7 +92,8 @@ static int view_tests(void) {
         real fields[] = {f.distance,f.speed,f.roll,f.x,f.y,f.aspect,
                         XYZ(c.eye),XYZ(c.forward),XYZ(c.right),XYZ(c.up),XYZ(c.sun),XYZ(c.sun_air),
                         c.lens_x,c.lens_y,s.pitch,s.lens_x,s.lens_y,s.angle};
-        TEST(matches(fields,r+3,COUNT(fields)),136);
+        TEST(matches(fields,r+3,2) && same_angle(f.roll,r[5]) &&
+             matches(fields+3,r+6,COUNT(fields)-4) && same_angle(s.angle,r[32]),136);
     }
     for (unsigned i=0; i<COUNT(folds); ++i) {
         const real *r = folds[i];
@@ -121,7 +127,7 @@ static int sea_tests(void) {
                 wave a=state.waves[j];
                 TEST(a.kx == r[1] && a.kz == r[2] && close_to(a.k,r[3]) &&
                      close_to(a.amplitude,r[4]) && close_to(a.speed,r[5]) &&
-                     close_to(state.focus,r[6]) && close_to(a.phase,r[7+k]),144);
+                     close_to(state.focus,r[6]) && same_angle(a.phase,r[7+k]),144);
             }
         }
     }
@@ -141,8 +147,11 @@ static int drift_tests(void) {
         const real *r=swimmers[i];
         TEST(swimmer_at(&seeds,r[0],r[1],r[2],&fish),147);
         real values[] = {XYZ(fish.position),XYZ(fish.direction),fish.beat,fish.size,
-                         fish.depth,fish.bank,fish.tint,fish.scar};
-        TEST(matches(values,r+3,COUNT(values)),148);
+                         fish.depth,fish.bank,fish.tint,fish.scar,fish.cover,fish.tone};
+        TEST(company_at(r[0],r[1],&group),168);
+        TEST(matches(values,r+3,6) && (group.kind==JELLY ? close_to(fish.beat,r[9]) :
+             same_angle(fish.beat,r[9])) && matches(values+7,r+10,2) &&
+             same_angle(fish.bank,r[12]) && matches(values+10,r+13,4),148);
     }
     return 0;
 }
@@ -201,12 +210,21 @@ static int playback(void) {
             if (group.count) TEST(swimmer_at(&seeds,cfg.time_ms,k,i%group.count,&fish),151);
         }
     }
-    cfg.time_ms = SCENE_MAX_MS;
-    TEST(starfield_at(&cfg,&f) && drift_at(&cfg,&c) && aurora_at(&cfg,&s) &&
-         sea_at(cfg.time_ms,false,&waves),152);
-    cfg.time_ms = UINT64_MAX;
-    TEST(!starfield_at(&cfg,&f) && !drift_at(&cfg,&c) && !aurora_at(&cfg,&s) &&
-         !sea_at(cfg.time_ms,false,&waves) && !company_at(cfg.time_ms,0,&group),153);
+    TEST(same_angle(0,TAU-1) && same_angle(1,-TAU) && !same_angle(TAU/2,0),169);
+    const uint64_t endpoints[] = {604801000,86400000000ULL,UINT64_MAX/1000,UINT64_MAX};
+    for (unsigned i=0; i<COUNT(endpoints); ++i) {
+        cfg.time_ms = endpoints[i];
+        TEST(starfield_at(&cfg,&f) && drift_at(&cfg,&c) && aurora_at(&cfg,&s) &&
+             sea_at(cfg.time_ms,false,&waves) && sea_at(cfg.time_ms,true,&waves),152);
+        extended base = (extended)(cfg.time_ms/10000)*51*ONE;
+        TEST(f.distance > base-19*ONE && f.distance < base+70*ONE,153);
+        for (unsigned k=0; k<3; ++k) {
+            real z;
+            TEST(curtain_z(&s,k,ONE,&z) && company_at(cfg.time_ms,k,&group),170);
+            for (unsigned j=0; j<group.count; ++j)
+                TEST(swimmer_at(&seeds,cfg.time_ms,k,j,&fish),171);
+        }
+    }
     return 0;
 }
 

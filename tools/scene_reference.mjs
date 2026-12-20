@@ -76,8 +76,9 @@ function fish(t,age,sc,v){
                                   .22*form[0]*sin(t*(i?.57:.71)+e[i]*40))
   const c=add(path(s),scale(sd,dx),[0,dy,0],scale(fw,(r[3]-.5)*crowd[3]))
   const dir=unit(add(fw,scale(sd,.1*sin(t*.6+e[1]*30)),scale(up,.05*sin(t*.5+e[0]*50))))
+  const cover=.7*smooth((dy/(crowd[2]+.001)+.75)/1.55)+.3*smooth((Math.abs(dx/(crowd[1]+.001))-.1)/.7)
   return [...c,...dir,t*form[1]*(.85+.3*e[1])+e[2]*60,form[0]*(.86+.28*e[0]),
-          form[2]*(.91+.18*e[1]),.16*sin(t*.83+e[1]*44)+.1*sin(t*1.7+e[0]*31),e[2],e[1]]
+          form[2]*(.91+.18*e[1]),.16*sin(t*.83+e[1]*44)+.1*sin(t*1.7+e[0]*31),e[2],e[1],cover,.70+.60*e[0]]
 }
 function animals(k,t,age){
   if(k.schools){
@@ -103,18 +104,18 @@ function animals(k,t,age){
   })
 }
 const groups=[],swimmers=[]
-for(const ms of [0,3000,15999,16000,38000,54000,54001,59999,60000,140000,215000,345000,490000,539999,540000,36000000]){
+for(const ms of [0,3000,15999,16000,38000,54000,54001,59999,60000,120000,129000,140000,215000,291000,299999,300000,345000,490000,539999,540000,36000000]){
   const t=ms/1000
   for(const [slot,{kind,age}] of ref.chooseCompany(t).entries()){
     const rows=animals(kind,t,age)
     groups.push([ms,slot,ref.KINDS.indexOf(kind),q(age),rows.length])
-    if([3000,38000,140000,345000,490000,36000000].includes(ms))
+    if([3000,38000,129000,140000,291000,345000,490000,36000000].includes(ms))
       rows.forEach((v,i)=>swimmers.push([ms,slot,i,...v.map(q)]))
     else if(rows.length) swimmers.push([ms,slot,0,...rows[0].map(q)])
   }
 }
 table('groups',5)
 for(const r of groups)row(...r)
-table('swimmers',15)
+table('swimmers',17)
 for(const r of swimmers)row(...r)
 console.log('};')

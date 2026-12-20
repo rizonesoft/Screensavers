@@ -7,15 +7,15 @@ typedef struct {
 #include "scene_data.h"
 
 bool drift_at(const im_saver_config *cfg, camera *out) {
-    if (!out || !im_engine_validate_config(cfg) || cfg->time_ms > SCENE_MAX_MS) return false;
-    real t = seconds(cfg->time_ms);
-    real yaw = sine_r(mul(t,D(37)))/5 + mul(D(70),sine_r(mul(t,D(83))));
-    real pitch = D(335) + mul(D(35),sine_r(mul(t,D(51))+ONE));
+    if (!out || !im_engine_validate_config(cfg)) return false;
+    extended t = seconds(cfg->time_ms);
+    real yaw = sine_r(product(t,D(37)))/5 + mul(D(70),sine_r(product(t,D(83))));
+    real pitch = D(335) + mul(D(35),sine_r(product(t,D(51))+ONE));
     real cp = cosine_r(pitch), sp = sine_r(pitch), cw = cosine_r(yaw), sw = sine_r(yaw);
     real az = D(-300), e = D(800), sa = sine_r(az), ca = cosine_r(az);
     real h = cosine_r(e), refracted = mul(h,D(1333));
     *out = (camera){
-        .eye={0,-12*ONE+mul(D(400),sine_r(mul(t,D(190)))),0},
+        .eye={0,-12*ONE+mul(D(400),sine_r(product(t,D(190)))),0},
         .forward={mul(sw,cp),sp,-mul(cw,cp)}, .right={cw,0,sw},
         .up={-mul(sw,sp),cp,mul(cw,sp)},
         .sun={mul(sa,h),sine_r(e),-mul(ca,h)},
@@ -26,7 +26,7 @@ bool drift_at(const im_saver_config *cfg, camera *out) {
 }
 
 bool company_at(uint64_t ms, unsigned slot, company *out) {
-    if (!out || ms > SCENE_MAX_MS || slot >= 3) return false;
+    if (!out || slot >= 3) return false;
     unsigned kind = (unsigned)(ms/60000+slot)%SPECIES;
     real age = seconds(ms%60000)+(2-slot)*60*ONE;
     unsigned count = 0;
@@ -45,37 +45,51 @@ static real hidden(real age, int duration) {
     return x >= ONE ? 0 : ONE-mul(mul(x,x),3*ONE-2*x);
 }
 
-static vec path(const school *s, real time) {
-    real a = mul(time,s->span[0]), b = s->span[3];
+static vec path(const school *s, extended time) {
+    extended a = product(time,s->span[0]), b = s->span[3];
     return (vec){
         mul(s->lane[0],sine_r(a+b)),
-        s->lane[1]+mul(s->span[1],sine_r(mul(a,D(1370))+mul(b,D(2100)))),
-        s->lane[2]+mul(s->lane[3],sine_r(mul(a,D(730))+mul(b,D(1700))))
+        s->lane[1]+mul(s->span[1],sine_r(product(a,D(1370))+mul(b,D(2100)))),
+        s->lane[2]+mul(s->lane[3],sine_r(product(a,D(730))+mul(b,D(1700))))
     };
 }
 
-static void fish_at(const school *s, const real *r, real t, real age, swimmer *out) {
+/* Smooth a ratio against two thresholds without a wide division.
+   All normalized school offsets fit in Q20. */
+static real smooth_ratio(real offset, real divisor, real low, real high) {
+    real start = mul(low,divisor), end = mul(high,divisor);
+    if (offset <= start) return 0;
+    if (offset >= end) return ONE;
+    real x = (((offset-start)<<20)/(end-start))<<20;
+    return mul(mul(x,x),3*ONE-2*x);
+}
+
+static void fish_at(const school *s, const real *r, extended t, real age, swimmer *out) {
     const real *e = r+4;
-    real time = t-mul(s->crowd[0],r[0]);
+    extended time = t-mul(s->crowd[0],r[0]);
     vec center = path(s,time);
     center.y -= 26*hidden(age,12);
     vec before = path(s,time-ONE/4), after = path(s,time+ONE/4);
     vec front = unit(plus(after,scale(before,-ONE)));
     vec side = unit((vec){-front.z,0,front.x}), up = cross(side,front);
-    real spread = D(800)+mul(D(300),sine_r(mul(time,D(210))));
+    real spread = D(800)+mul(D(300),sine_r(product(time,D(210))));
     real jitter = mul(D(220),s->form[0]);
     real dx = mul(mul(r[1]+e[2]-ONE,s->crowd[1]),spread)
-            + mul(jitter,sine_r(mul(t,D(710))+40*e[0]));
+            + mul(jitter,sine_r(product(t,D(710))+40*e[0]));
     real dy = mul(mul(r[2]+e[3]-ONE,s->crowd[2]),spread)
-            + mul(jitter,sine_r(mul(t,D(570))+40*e[1]));
+            + mul(jitter,sine_r(product(t,D(570))+40*e[1]));
+    real vertical = smooth_ratio(dy,s->crowd[2]+D(1),D(-750),D(800));
+    real lateral = smooth_ratio(dx < 0 ? -dx : dx,s->crowd[1]+D(1),D(100),D(800));
+    out->cover = mul(D(700),vertical)+mul(D(300),lateral);
+    out->tone = D(700)+mul(D(600),e[0]);
     center.y += dy;
     out->position = plus(plus(center,scale(side,dx)),scale(front,mul(r[3]-ONE/2,s->crowd[3])));
-    out->direction = unit(plus(plus(front,scale(side,sine_r(mul(t,D(600))+30*e[1])/10)),
+    out->direction = unit(plus(plus(front,scale(side,sine_r(product(t,D(600))+30*e[1])/10)),
                                scale(up,sine_r(t/2+50*e[0])/20)));
     out->size = mul(s->form[0],D(860)+mul(D(280),e[0]));
     out->depth = mul(s->form[2],D(910)+mul(D(180),e[1]));
-    out->bank = mul(D(160),sine_r(mul(t,D(830))+44*e[1])) + sine_r(mul(t,D(1700))+31*e[0])/10;
-    out->beat = mul(mul(t,s->form[1]),D(850)+mul(D(300),e[1]))+60*e[2];
+    out->bank = mul(D(160),sine_r(product(t,D(830))+44*e[1])) + sine_r(product(t,D(1700))+31*e[0])/10;
+    out->beat = phase_r(product(product(t,s->form[1]),D(850)+mul(D(300),e[1]))+60*e[2]);
     out->tint = e[2];
     out->scar = e[1];
 }
@@ -83,30 +97,31 @@ static void fish_at(const school *s, const real *r, real t, real age, swimmer *o
 bool swimmer_at(const scene_seeds *seeds, uint64_t ms, unsigned slot, unsigned index, swimmer *out) {
     company group;
     if (!seeds || !out || !company_at(ms,slot,&group) || index >= group.count) return false;
-    real t = seconds(ms), age = group.age;
+    extended t = seconds(ms);
+    real age = group.age;
     *out = (swimmer){.depth=ONE};
     if (group.kind == MANTA) {
         real s = (age-16*ONE)/19-ONE;
         out->position = (vec){-19*s,D(-6600)-mul(D(1100),cosine_r(mul(s,D(2200)))),
                                D(-10500)-mul(D(2200),mul(s,s))};
         out->direction = unit((vec){-19*ONE,mul(D(2420),sine_r(mul(s,D(2200)))),-mul(D(4400),s)});
-        out->beat = mul(t,D(1450));
+        out->beat = phase_r(product(t,D(1450)));
         out->size = D(2150);
     } else if (group.kind == TURTLE) {
         real s = age/90-ONE;
-        out->position = (vec){18*s,D(-8600)+mul(D(450),sine_r(mul(t,D(350)))),
+        out->position = (vec){18*s,D(-8600)+mul(D(450),sine_r(product(t,D(350)))),
                                D(-9600)-mul(D(2200),mul(s,s))};
-        out->direction = unit((vec){18*ONE,cosine_r(mul(t,D(350)))/5,-mul(D(4400),s)});
+        out->direction = unit((vec){18*ONE,cosine_r(product(t,D(350)))/5,-mul(D(4400),s)});
         out->bank = D(220);
-        out->beat = mul(t,D(1150));
+        out->beat = phase_r(product(t,D(1150)));
         out->size = D(1550);
     } else if (group.kind == JELLY) {
         const real *p = pods[index];
-        real cycle = mul(t,D(1650))+p[3];
+        real cycle = phase_r(product(t,D(1650))+p[3]);
         real drift = mul(age < 90*ONE ? D(-16500) : D(16500),hidden(age,18));
         real rise = mul(D(220),sine_r(cycle-D(700)))+mul(D(80),sine_r(2*cycle-D(1200)));
-        out->position = (vec){p[0]+mul(D(350),sine_r(mul(t,D(220))+p[3])),
-                               p[1]+drift+rise,p[2]+cosine_r(mul(t,D(190))+p[3])/4};
+        out->position = (vec){p[0]+mul(D(350),sine_r(product(t,D(220))+p[3])),
+                               p[1]+drift+rise,p[2]+cosine_r(product(t,D(190))+p[3])/4};
         out->direction = (vec){0,ONE,0};
         out->beat = (ONE+sine_r(cycle))/2;
         out->size = mul(D(880),p[4]);

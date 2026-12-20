@@ -1,13 +1,13 @@
 #pragma once
 #include "engine.h"
 
-/* Signed Q24.40. Angles in radians. Native scene evaluation supports
-   absolute times from startup through seven days (including the 10 h proof).
+/* Signed Q24.40. Angles in radians. Time is absolute uint64 milliseconds.
+   Flight distance and curtain time retain 40 fractional bits in wider storage.
    Tables and state belong to the caller. No pointers are retained. */
 typedef int64_t real;
 #define ONE (1LL << 40)
 #define TAU 6908435304715LL
-#define SCENE_MAX_MS 604800000u
+typedef __int128 extended;
 typedef struct { real x,y,z; } vec;
 typedef struct { real v[8]; } instance;
 enum species { YELLOWLINE, JACK, MANTA, SARDINE, JELLY, BARRACUDA, BANNER, TURTLE, TUNA, SPECIES };
@@ -17,16 +17,16 @@ typedef struct {
 } scene_seeds;
 typedef struct { unsigned count, far_z; real gain; } layer;
 typedef struct { real strength, exposure; } finish_settings;
-typedef struct { real distance, speed, roll, x, y, aspect; } flight;
+typedef struct { extended distance; real speed, roll, x, y, aspect; } flight;
 typedef struct { int kx,kz; real k, amplitude, speed, phase; } wave;
 typedef struct { wave waves[46]; real focus; } sea;
 typedef struct { vec eye, forward, right, up, sun, sun_air; real lens_x,lens_y; } camera;
 typedef struct { enum species kind; unsigned count; real age; } company;
 typedef struct {
     vec position, direction;
-    real beat, size, depth, bank, tint, scar;
+    real beat, size, depth, bank, tint, scar, cover, tone;
 } swimmer;
-typedef struct { vec pole; real angle, pitch, lens_x, lens_y, fold[3]; } sky;
+typedef struct { vec pole; real angle, pitch, lens_x, lens_y; extended fold[3]; } sky;
 
 extern const layer star_layers[3]; /* Each starts at index zero in stars. */
 extern const finish_settings finish[IM_SAVER_COUNT];

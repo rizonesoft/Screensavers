@@ -38,15 +38,18 @@ void scene_init(scene_seeds *s, uint32_t seed) {
 }
 
 bool starfield_at(const im_saver_config *cfg, flight *out) {
-    if (!out || !im_engine_validate_config(cfg) || cfg->time_ms > SCENE_MAX_MS) return false;
-    real t = seconds(cfg->time_ms), phase = mul(t,TAU/46);
+    if (!out || !im_engine_validate_config(cfg)) return false;
+    uint64_t ms = cfg->time_ms;
+    extended t = seconds(ms);
+    real phase = (real)(ms%46000)*TAU/46000;
+    extended linear = (extended)(ms/10000)*51*ONE + (real)(ms%10000)*51*ONE/10000;
     real aspect = cfg->width*ONE/cfg->height;
     *out = (flight){
-        mul(D(5100),t)-mul(20124161712970LL,sine_r(phase)),
+        linear-mul(20124161712970LL,sine_r(phase)),
         D(5100)-mul(D(2500),cosine_r(phase)),
-        mul(D(160),sine_r(mul(t,D(41))))+mul(t,D(6)),
-        mul(aspect,sine_r(mul(t,D(83)))/10),
-        mul(D(70),sine_r(mul(t,D(61))+ONE)),aspect
+        phase_r(mul(D(160),sine_r(product(t,D(41))))+product(t,D(6))),
+        mul(aspect,sine_r(product(t,D(83)))/10),
+        mul(D(70),sine_r(product(t,D(61))+ONE)),aspect
     };
     return true;
 }

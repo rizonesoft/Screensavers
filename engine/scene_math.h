@@ -10,12 +10,27 @@ static inline real mul(real a, real b) {
 /* Decimal design parameters in thousandths, rounded to nearest. */
 #define D(n) (((real)(n)*ONE + ((real)(n) < 0 ? -500 : 500))/1000)
 
-static inline real seconds(uint64_t ms) {
-    return (real)(ms/1000)*ONE + (real)(ms%1000)*ONE/1000;
+static inline extended seconds(uint64_t ms) {
+    return (extended)(ms/1000)*ONE + (real)(ms%1000)*ONE/1000;
 }
 
-static inline real sine_r(real a) {
-    a %= TAU;
+/* Split before multiplying. Absolute time spans 95 bits at UINT64_MAX.
+   The largest design multiplier is below 13. No 128-bit divide is needed. */
+static inline extended product(extended a, real b) {
+    return (a >> 40)*b + mul((real)(a & (ONE-1)),b);
+}
+
+static inline real phase_r(extended x) {
+    if (x >= -TAU && x <= TAU) return (real)x;
+    unsigned __int128 magnitude = x < 0 ? -(unsigned __int128)x : (unsigned __int128)x;
+    uint64_t r = (uint64_t)(magnitude >> 64) % TAU;
+    for (int bits=48; bits>=0; bits-=16)
+        r = ((r<<16) | (uint16_t)(magnitude>>bits)) % TAU;
+    return x < 0 ? -(real)r : (real)r;
+}
+
+static inline real sine_r(extended angle) {
+    real a = phase_r(angle);
     if (a > TAU/2) a -= TAU;
     if (a < -TAU/2) a += TAU;
     if (a > TAU/4) a = TAU/2-a;
@@ -28,7 +43,7 @@ static inline real sine_r(real a) {
     return sum;
 }
 
-static inline real cosine_r(real a) { return sine_r(a+TAU/4); }
+static inline real cosine_r(extended a) { return sine_r(a+TAU/4); }
 static inline vec plus(vec a, vec b) { return (vec){a.x+b.x,a.y+b.y,a.z+b.z}; }
 static inline vec scale(vec a, real b) { return (vec){mul(a.x,b),mul(a.y,b),mul(a.z,b)}; }
 static inline real dot(vec a, vec b) { return mul(a.x,b.x)+mul(a.y,b.y)+mul(a.z,b.z); }
