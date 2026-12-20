@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close.
 
 ## Inputs
 
@@ -53,6 +53,10 @@ title: "TODO-03 -- Living scenes"
 | 18 | §18 | Silk in its true shape on every screen | §17, T01 §2 | [ ] |
 | 19 | §19 | Gusts of air through Silk on the CPU | §18 | [ ] |
 | 20 | §20 | Shade and slope light on the living Silk | §17, §19 | [ ] |
+| 21 | §21 | Winter mountains proved in the design page | §17 | [ ] |
+| 22 | §22 | Winter mountains baked for the CPU painter | §21, T01 §15 | [ ] |
+| 23 | §23 | Winter mountains on the GPU | §21, T02 §9, T02 §11 | [ ] |
+| 24 | §24 | Snow that holds up close | §21 | [ ] |
 
 ## 1. A simulated school
 > **Started:** 2026-12-20T15:57Z
@@ -687,9 +691,140 @@ The last of the living Silk on the CPU: `design/SPEC.md` "The living Silk" ("Sha
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0, `python3 tools/check_frames.py silk` and `python3 tools/check_frames.py --living silk` pass, and the living check fails when the shade is set to zero in `engine/silk.c`.
 
+## 21. Winter mountains proved in the design page
+
+The operator said of Aurora on 2026-12-20: "the mountains are pixelated and look unrealistic". The winter land is in `design/screensavers.html` since then, behind `auroraLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The winter land" is its contract. It was drawn and measured from the page's own script and shaders on Mesa llvmpipe, never in a browser, and its pictures in `docs/design-log/aurora-winter/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. It changes no look: a difference from the mockups is a finding, not a new design. Known limits the operator was told before he said "Yes, bring it in": up close the snow's edge is still blotchy (§24), the near snow is a little soft at 3840 x 2160 (§24), and a tall screen shows the left mountain alone, as the approved picture does.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora", "The winter land" and "Pixel acceptance", `design/frames/`, `docs/design-log/aurora-winter/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00 in current Chromium and Firefox, checked through headless Chromium's software renderer on Linux, WSL and Windows; a browser without float render targets, where the maps are `RGBA8`; a lost and restored context; concurrent or interrupted writes of reference frames; a page whose script fails must fail the check, never draw the approved picture in silence; `STATES` and its 22 frames are read by `tools/check_frames.py` and `tests/test_check_frames.py` and must not change here; `tests/test_aurora_mountains.py` holds the approved land and must pass untouched.
+
+**Build order:**
+
+1. Draw the page at both strengths in `design/check_preview.py`. Done when: strength 0 passes the approved frames and strength 1 draws without a WebGL error.
+2. Write the winter frames and their tests. Done when: `tests/test_aurora_winter.py` fails with the winter code switched off.
+
+- [ ] Draw the approved states with the page as it is in `design/check_preview.py`. Done when: `python3 design/check_preview.py --savers aurora` exits 0 with `LIMITS` unchanged, `gl.getError()` is 0 and `python3 -m unittest tests.test_aurora_mountains` passes. Cheaper substitute: the Mesa numbers of `docs/design-log.md`.
+- [ ] Add `aurora-living-3`, `aurora-living-38` and `aurora-living-140` to `LIVING` in `design/check_preview.py`, each `("aurora", t, "auroraLive=1")`, kept in `design/frames/living/`. Done when: `STATES` still has 22 entries and `--living --savers aurora` reads and writes only these three. Cheaper substitute: three more entries in `STATES`.
+- [ ] Write the winter frames with `python3 design/check_preview.py --living --write --savers aurora`. Done when: three 960 x 540 PNGs are in `design/frames/living/`, written whole or not at all, and `python3 design/check_preview.py --living` passes with every planted difference caught. Cheaper substitute: copying the mockups.
+- [ ] Compare each winter frame with its mockup in `tests/test_aurora_winter.py`, using `compare("aurora", ...)`. Done when: `aurora-living-3`, `-38` and `-140` are inside `LIMITS["aurora"]` of `docs/design-log/aurora-winter/aurora-winter-3.png`, `-38.png` and `-140.png`, or the difference is recorded in `docs/design-log.md` with both pictures. Cheaper substitute: a raised limit.
+- [ ] Prove in `tests/test_aurora_winter.py` that strength 1 is not the approved land. Done when: at 38 seconds the worst-channel difference from strength 0 over the land's pixels (alpha of `q.land_` over 0.5) has a mean over 4 steps (Mesa measured 15.2 at 960 x 540 over the pixels that differ above the waterline, 30 percent of them), and the test fails when `fine` is forced to 0 in all three programs. Cheaper substitute: a test that cannot fail.
+- [ ] Prove the near shore in `tests/test_aurora_winter.py`. Done when: read back at strength 1, no texel of the first row of `peaks` (z = 1.4) is above 0.03 (Mesa measured 0.014 at most, and 0.83 in the approved map, the wall the taper removes), and at strength 0 the approved map is unchanged. Cheaper substitute: looking at a picture.
+- [ ] Prove the water's thirteen slopes in `tests/test_aurora_winter.py`. Done when: at 1920 x 1080 and 38 seconds, in the reflection box of columns 950 to 1377 and rows 850 to 969, the mean step of the green channel between neighbours in a row is under 0.6 times the approved water's (Mesa measured 2.85 against 5.82), and the test fails with seven slopes. Cheaper substitute: looking at a picture.
+- [ ] Prove the cache at strength 1 in `tests/test_aurora_winter.py`. Done when: `peaks` builds once, `land` traces 16 `gl.drawArrays` passes once per size and 0 across the next 100 frames, pressing L builds and traces once more, and pressing L again gives the approved frame inside `LIMITS["aurora"]`. Cheaper substitute: reading the script.
+- [ ] Prove the cost at strength 1 in `tests/test_aurora_winter.py`, with `gl.readPixels` as the clock. Done when: the first picture at 960 x 540 takes at most 1.5 times the approved land's in the same session and a later frame at most 1.1 times (Mesa llvmpipe measured 21.4 s against 17.0 s at 3840 x 2160 and 0.95 s against 0.91 s for a later frame at 1920 x 1080), and both pairs are recorded. Cheaper substitute: one size without the approved land beside it.
+- [ ] Draw strength 1 without float render targets in `tests/test_aurora_winter.py`. Done when: with `HDR` forced false the three states draw with zero WebGL errors and the land's mean differs from the float path by under 2 steps. Cheaper substitute: the float path alone.
+- [ ] Lose and restore the context at strength 1 in `tests/test_aurora_winter.py`. Done when: after `WEBGL_lose_context` and its restore the 38 second state equals the one before inside `LIMITS["aurora"]`. Cheaper substitute: a reload.
+- [ ] Draw the winter land in Firefox in `tests/test_aurora_winter.py`. Done when: all three states draw with zero WebGL errors. Cheaper substitute: Chromium alone.
+- [ ] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Winter mountains for Aurora" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
+- [ ] Commit: `design: winter mountains proved in the page`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four and Aurora's three, `python3 -m unittest tests.test_aurora_mountains` passes untouched, and `python3 -m unittest tests.test_aurora_winter` passes and fails when `fine` is forced to 0 in `design/screensavers.html`.
+
+## 22. Winter mountains baked for the CPU painter
+
+The CPU painter draws Aurora's land from `engine/fjord_data.h`, a table of 2240 x 352 facets that `tools/bake_fjord.c` traces through the fixed-point copy of the page's `peaks` and `land` in `engine/fjord.c`. This section adds the winter land of `design/SPEC.md` "The winter land" to that copy and bakes a second table. The approved table stays: `im_engine_render`, `aurora_render` and `aurora_ops` keep drawing it, and a new `aurora_winter_ops`, chosen by the player, draws the winter one, as D01 T03 §19 does for Silk. The water's thirteen slopes are the last step, because they are the only part that costs time in every frame.
+
+Numbers the port must keep, all from the contract: the cubic B-spline weights and their slopes; the taper over 1.2 from z = 1.4; four sets of gullies at 2.5, 5, 10 and 20 cells a unit with weights 0.5, 0.25, 0.125 and 0.0625, slope strength 2 capped at 1.1 over the steepness, branch strength 2 and depth 0.10; crags 0.030, 0.013 and 0.006; the settle between `x - 0.014` and `x + 0.010` in six halvings; snow from 0.56 to 0.70 of the normal's height; lights `(-0.52, 0.72, 0.34)` and `(0.62, 0.64, 0.30)`, both made unit length; wrap 0.20; shadow floor 0.14 with a spread of 0.30; sky light 0.20; gain 1.05.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora", "The winter land" and "Pixel acceptance", `design/frames/` and the winter frames of §21.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; the bake runs on the build machine alone and its output is checked in, so two machines must bake the same bytes; a facet's light is a `uint8_t` and the winter snow is brighter than 255 at the approved scale; the table adds about 3.2 MB to every program that holds it.
+
+**Build order:**
+
+1. Add the smooth reads and the winter `detail` to `engine/fjord.c` under `FJORD_BAKE`. Done when: `tools/check_peaks.py` agrees with the page's `peaks` at strength 1.
+2. Add the winter `trace` and bake `engine/fjord_winter_data.h`. Done when: the CPU frame passes the winter frames of §21.
+3. Draw the water with thirteen slopes. Done when: the frame time is recorded beside the approved painter's.
+
+- [ ] Add `spline_base` to `engine/fjord.c`: the cubic B-spline of the contract over the 192 field with whole-number indices clamped to 0 to 191, returning height, flow, talus, sky light and the height's slope in world units, in Q16. Done when: at 1,000 seeded points it is within 4 of 65,536 of a double-precision copy in `tests/test_fjord_winter.py`. Cheaper substitute: the bilinear `eroded`.
+- [ ] Add `gullies` to `engine/fjord.c` with `fx_cos`, `fx_sin` and `fx_exp`, hashing cell `c` as the page does, `h1(c + 0.5)` and `h1(c + (37.5, 17.5))` with whole parts taken toward zero. Done when: at 1,000 seeded points and four seeded directions its three outputs are within 64 of 65,536 of the double-precision copy. Cheaper substitute: the approved ribs.
+- [ ] Add `detail_winter` to `engine/fjord.c`: taper, four sets of gullies, crags, ledges and boulders, with no spires. Done when: `python3 tools/check_peaks.py --winter` reads the page's `peaks` at `auroraLive = 1` and agrees with the bake's field inside the limit the approved check uses. Cheaper substitute: comparing with the approved map.
+- [ ] Add `spline_peaks` to `engine/fjord.c`: the same spline over the 2048 map, a texel outside the map being height -0.2 with no flow, no talus and full sky light. Done when: it equals `height` to within 0.004 over the land and its slope is continuous across texel borders in `tests/test_fjord_winter.py`. Cheaper substitute: central differences of `height`.
+- [ ] Add `trace_winter` to `engine/fjord.c`: the approved march and halving, then the settle on `spline_peaks`, rock, snow, forest, fine relief with the footprint `fp = t * 0.00104` (a screen 1,080 rows high), the two wide lights with `soft` shadows and the sky light. Done when: 2,000 seeded rays are within 3 of 255 of the page's `land` at strength 1 read back from `q.land_` at 1920 x 1080 for nine in ten rays, and the rest are listed. Cheaper substitute: a visual check.
+- [ ] Store a winter facet's `west` and `east` at half scale (`times(alb, light) >> 8`) and double them where `engine/aurora.c` lights the land. Done when: no facet of the winter table is 255 and the approved table's bytes are unchanged. Cheaper substitute: clipping at 255.
+- [ ] Give `tools/bake_fjord.c` a `--winter` argument that writes `engine/fjord_winter_data.h` through `detail_winter` and `trace_winter`. Done when: two bakes on two machines give the same bytes, and the approved bake still gives `engine/fjord_data.h` byte for byte. Cheaper substitute: one table.
+- [ ] Add `fjord_winter` beside `fjord` in `engine/fjord.c` and `engine/fjord.h`, and `aurora_winter_ops` in `engine/aurora.c`, chosen by the player in `src/saver.c`. Done when: `im_engine_render` and `aurora_render` equal the approved frames byte for byte and the player draws the winter land. Cheaper substitute: replacing the approved table.
+- [ ] Add the winter states to `tools/check_frames.py` as a living set beside Silk's. Done when: the CPU's `aurora-living-3`, `-38` and `-140` pass the frames of §21 inside the limits the approved Aurora states use, or each difference is recorded with both pictures in `docs/design-log.md`. Cheaper substitute: the approved states alone.
+- [ ] Take thirteen slopes a pixel in `water` of `engine/aurora.c` for the winter painter, `j = (i - 6 + ign - 0.5) / 6`. Done when: in the reflection box of §21 the mean step between neighbours in a row is under 0.6 times the approved painter's, and the frame time at 1920 x 1080 is recorded beside the approved painter's. Cheaper substitute: seven slopes.
+- [ ] Record the program's growth in `docs/design-log.md`. Done when: the entry "Winter mountains for Aurora" gives the size of each table and of the engine with and without the winter one. Cheaper substitute: a sentence.
+- [ ] Commit: `aurora: winter mountains in the CPU painter`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, and `tests/test_fjord_winter.py` fails when `detail_winter` or `trace_winter` falls back to the approved function.
+
+## 23. Winter mountains on the GPU
+
+The winter land of `design/SPEC.md` "The winter land" in the GPU painter: the `fine` branches of the page's `peaks`, `land` and `shore`, ported to `src/gpu/peaks.hlsl`, `src/gpu/land.hlsl` and `src/gpu/shore.hlsl`. Strength 0 is the approved picture. The page adds no program for it, so `tools/build_shaders.py` keeps its 32 entry points.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora", "The winter land" and "Pixel acceptance", `design/frames/` and the winter frames of §21.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the pinned `vkd3d-compiler 2.2` unrolls constant loops unless told not to, and `land` now holds a 16-texel loop inside a six-step loop; a card's linear filter has 8 bits of weight, which is why the winter land reads whole texels.
+
+**Build order:**
+
+1. Port the three `fine` branches. Done when: `python3 tools/build_shaders.py --shader peaks land shore` compiles them.
+2. Hold both pictures. Done when: strength 0 passes the approved frames and strength 1 the winter ones.
+
+- [ ] Port `smoothBase` and `gullies` and the `fine` branch of `main` to `src/gpu/peaks.hlsl`, reading texels with `Load`. Done when: the shader compiles for `ps_5_0` and the map read back at strength 1 equals the page's within 0.002 of height at 1,000 seeded texels. Cheaper substitute: `SampleLevel`.
+- [ ] Port `smoothMap`, `micro`, `soft` and the `fine` branch of `main` to `src/gpu/land.hlsl`. Done when: the land read back at 1920 x 1080 and strength 1 is within 2 of 255 of the page's for nine in ten pixels. Cheaper substitute: the approved normal with the winter materials.
+- [ ] Port `ground2` and the thirteen slopes to `src/gpu/shore.hlsl`. Done when: the water of the 38 second state passes the winter frame inside the aurora limits. Cheaper substitute: seven slopes.
+- [ ] Pass the strength as `fine` in the constants of all three and rebuild `peaks` and `land` when it changes, in the GPU painter of D01 T02 §9. Done when: switching strength builds each once and no later frame traces the land. Cheaper substitute: a restart.
+- [ ] Keep the first picture inside its budget. Done when: at 1920 x 1080 on the slowest supported card no single draw of the trace is over 50 ms and the first picture is within the budget D01 T02 §9 sets, or the 16 passes are spread over frames with the approved land shown meanwhile. Cheaper substitute: a longer first frame.
+- [ ] Prove both strengths in the GPU's frame check. Done when: the three approved Aurora states pass at strength 0 and the three winter states of §21 at strength 1. Cheaper substitute: strength 1 alone.
+- [ ] Commit: `aurora: winter mountains on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 24. Snow that holds up close
+
+The winter land answers "pixelated": the grid lines, the stepped facets and the cone trees are gone. It does not yet answer "unrealistic" at every distance. The operator was told this before he accepted it on 2026-12-20: in the close-ups the edge between snow and rock is drawn in soft blots, and at 3840 x 2160 the near snow is a little soft. This section is design work in `design/screensavers.html` alone, behind `auroraLive`. It follows the routine of 2026-12-20: the operator sees a before and after video with the mountains up close, and only his yes changes the contract and the mockups. If §22 or §23 is stamped by then, it is reopened for the changed numbers.
+
+What is known of the two faults, for whoever takes this up. The blots come from `rough`: its largest term, `0.16 * (fbm(13 * p) - 0.5)`, has a wavelength of about 0.08, which at 1920 x 1080 is 25 to 60 pixels on the near mountain, and nothing ties it to the land's own shape. Real snow leaves rock bare on ribs, crests and the steep sides of gullies, in streaks down the fall line. The softness comes from the 2048 map: one texel is 0.0098 wide, the B-spline rounds off anything under three texels, and the fine relief of `micro` changes the light alone, not the outline.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora", "The winter land" and "Pixel acceptance", `docs/design-log/aurora-winter/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00; the approved picture at strength 0 and the tests that hold it must not change; a change the operator has not seen must not reach the contract; the first picture's cost, because the land is traced once per size in 16 passes.
+
+**Build order:**
+
+1. Tie the snow's edge to the land's shape. Done when: a close-up shows streaks down the fall line and no blot wider than a gully.
+2. Give the near land an outline finer than the map. Done when: a 3840 x 2160 close-up is as sharp as the 1920 x 1080 one.
+3. Show the operator. Done when: his words are in `docs/design-log.md`.
+
+- [ ] Read the land's curve from the B-spline in `smoothMap` of `design/screensavers.html`: the second slopes, from the weights' second derivatives `(1 - f, 3f - 2, 1 - 3f, f)`. Done when: `land` has the curve across the fall line at the crossing and a picture of it alone shows ribs light and gullies dark. Cheaper substitute: differences of two more reads.
+- [ ] Bare the ribs and fill the gullies in the `fine` branch of `land`: add the curve across the fall line to `lie` and lower the weight of `fbm(13 * p)` from 0.16 until no rock patch is wider than the gully it lies in. Done when: in the near-left box of §21 at 1920 x 1080 the rock patches' mean width across the fall line is under half their length along it. Cheaper substitute: a higher `streak` weight alone.
+- [ ] Add wind-packed relief to the snow in `micro` of `land`: ridged noise drawn out along `(0.80, -0.60)`, the approved wind, at 300 to 900 cycles a unit, fading under a pixel like the rest. Done when: at 3840 x 2160 the near snow shows a grain and at 960 x 540 no flicker between two sizes one pixel apart. Cheaper substitute: none.
+- [ ] Move the crossing by the fine relief in the settle step of `land`: add `micro` to the smooth map's height inside the six halvings for crossings nearer than 3. Done when: the near skyline at 3840 x 2160 has detail under 4 pixels wide and the first picture costs at most 1.25 times the winter land's. Cheaper substitute: a 4096 map.
+- [ ] Draw the before and after as mockups and a video with the mountains up close at 1920 x 1080 and 3840 x 2160. Done when: the files are in `docs/design-log/aurora-winter/` and the operator has seen the video. Cheaper substitute: stills alone.
+- [ ] Write the operator's words and the changed numbers into `docs/design-log.md` and `design/SPEC.md` "The winter land". Done when: the contract's numbers equal the page's and his words are quoted with their date. Cheaper substitute: the page alone.
+- [ ] Commit: `design: snow that holds up close`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_aurora_mountains` passes untouched, and the operator's words on the new close-up are in `docs/design-log.md`.
+
 ## Verification
 
 - `python3 tools/soak.py --engine drift` runs ten hours with no overlap.
 - Every state of `design/frames/` still passes.
 - Every living state of `design/frames/living/` passes on both Silk painters.
+- Aurora's three winter states of `design/frames/living/` pass on both Aurora painters, and its three approved states still pass at strength 0.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.
