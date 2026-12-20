@@ -9,9 +9,9 @@
 static uint8_t pixels[1920 * 1080 * 4], reduced[sizeof pixels];
 static int compare_cost(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
 
-static int64_t elapsed_ns(void) {
+static int64_t now_ns(clockid_t id) {
     struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts)) exit(3);
+    if (clock_gettime(id, &ts)) exit(3);
     return ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
 
@@ -30,19 +30,29 @@ int main(int argc, char **argv) {
     void *state = malloc(starfield_ops.bytes);
     if (!saver_init(&s, starfield_ops, state, starfield_ops.bytes, cfg, hz)) return 1;
     canvas full = {pixels, sizeof pixels, 1920, 1080}, scratch = {reduced, sizeof reduced, 1920, 1080};
-    int costs[120];
+    int costs[120], cpu[120];
+    unsigned levels[5] = {0};
     for (unsigned i = 0; i < 180; ++i) {
-        int64_t start = elapsed_ns();
+        int64_t start = now_ns(CLOCK_MONOTONIC);
+        int64_t cpu_start = now_ns(CLOCK_THREAD_CPUTIME_ID);
         frame_result frame = saver_frame(&s, cfg, (i * 1000000ULL + hz - 1) / hz, full, scratch);
         if (frame != FRAME_PAINTED || s.elapsed_us != (i * 1000000ULL + hz - 1) / hz || s.level > 4) return 2;
-        int us = (int)((elapsed_ns() - start + 999) / 1000);
+        int64_t cpu_delta = now_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
+        int us = (int)((now_ns(CLOCK_MONOTONIC) - start + 999) / 1000);
         unsigned level = s.level;
         saver_cost(&s, us);
         if (s.level != level) printf("frame %u, %d us, level %u to %u\n", i, us, level, s.level);
-        if (i >= 60) costs[i - 60] = us;
+        if (i >= 60) {
+            costs[i - 60] = us;
+            cpu[i - 60] = (int)((cpu_delta + 999) / 1000);
+            ++levels[level];
+        }
     }
     qsort(costs, 120, sizeof *costs, compare_cost);
     printf("1080p median %d us, p95 %d us, final level %u\n", costs[60], costs[114], s.level);
+    qsort(cpu, 120, sizeof *cpu, compare_cost);
+    printf("thread CPU median %d us, p95 %d us, measured frames by level %u %u %u %u %u\n",
+           cpu[60], cpu[114], levels[0], levels[1], levels[2], levels[3], levels[4]);
     saver_end(&s);
     free(state);
     return costs[60] >= 1000000 / (int)hz;
