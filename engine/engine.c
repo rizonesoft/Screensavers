@@ -1,3 +1,4 @@
+#include "aurora.h"
 #include "starfield.h"
 #include "clock.h"
 #include "glyphfall.h"
@@ -114,6 +115,8 @@ bool im_engine_render(const im_saver_config *cfg, uint8_t *rgba_pixels) {
             starfield_render(cfg, rgba_pixels);
             return true;
         case IM_SAVER_AURORA:
+            aurora_render(cfg, rgba_pixels);
+            return true;
         case IM_SAVER_DRIFT:
             return render_test_pattern(cfg, rgba_pixels);
         default:

@@ -12,13 +12,17 @@ bool aurora_at(const im_saver_config *cfg, sky *out) {
 
 bool sky_star(const sky *s, const scene_seeds *seeds, unsigned index, vec *out) {
     if (!s || !seeds || !out || index >= 2600) return false;
-    const real *r = seeds->sky[index].v;
+    *out = sky_direction(s, seeds->sky + index);
+    return true;
+}
+
+vec sky_direction(const sky *s, const instance *star) {
+    const real *r = star->v;
     real y = 2*r[0]-ONE, f = mul(r[1],TAU), radius = root_r(ONE-mul(y,y));
     vec d = {mul(radius,cosine_r(f)),y,mul(radius,sine_r(f))};
     real c = cosine_r(s->angle);
-    *out = plus(plus(scale(d,c),scale(cross(s->pole,d),sine_r(s->angle))),
+    return plus(plus(scale(d,c),scale(cross(s->pole,d),sine_r(s->angle))),
                 scale(s->pole,mul(dot(s->pole,d),ONE-c)));
-    return true;
 }
 
 bool curtain_z(const sky *state, unsigned k, real x, real *out) {

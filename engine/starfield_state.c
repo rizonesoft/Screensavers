@@ -29,9 +29,13 @@ static uint32_t fill(instance *out, unsigned n, uint32_t seed) {
 }
 
 /* Advance the page stream in one place, storing only requested populations. */
-static uint32_t before_stars(scene_seeds *s, uint32_t seed) {
+uint32_t sky_stream(uint32_t seed) {
     for (unsigned i=0; i<2800*6+256*256; ++i) rand_next(&seed);
-    seed = fill(s ? s->sky : NULL, sizeof s->sky / sizeof(instance), seed);
+    return seed;
+}
+
+static uint32_t before_stars(scene_seeds *s, uint32_t seed) {
+    seed = fill(s ? s->sky : NULL, sizeof s->sky / sizeof(instance), sky_stream(seed));
     seed = fill(s ? s->yellow : NULL, sizeof s->yellow / sizeof(instance), seed);
     return fill(s ? s->snow : NULL, sizeof s->snow / sizeof(instance), seed);
 }

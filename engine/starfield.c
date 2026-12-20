@@ -8,12 +8,6 @@ typedef struct {
     rgb tint;
 } streak;
 
-static int film(int light) {
-    if (light >= 8 * Q) return 65280;
-    int i = light >> 5;
-    return grade[i] + ((grade[i + 1] - grade[i]) * (light & 31) >> 5);
-}
-
 static haze sky_pixel(const view *v, int i, int j, int w, int h, int nx, int ny) {
     i = high(0, low(i, nx - 1));
     j = high(0, low(j, ny - 1));
