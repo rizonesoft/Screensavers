@@ -174,6 +174,7 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 > **Review:** `docs/reviews/d01-t01-s3.json`
 
 ## 4. Windows screensaver contract
+> **Started:** 2026-12-20T14:55Z
 
 Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave at once.
 
@@ -186,21 +187,24 @@ Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave
 **Chrome:** none while running.
 **Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
 
+**Corrected 2026-12-20:** The executable must run a moving saver. The pinned SDK exposes neither raw arguments nor the required window modes. Use its public Windows layer when delivered (impossible/apps request 1797778456328014-c069fd). This section owns settings mode selection and forwarding the optional owner handle. §5 supplies the actual settings window and verifies it opens through every configuration route. §11 supplies saved choices for both preview and fullscreen and verifies a nondefault colour and clock format after relaunch. §9 adds individual program names. §10 extends primary screen coverage to every monitor.
+
 **Build order:**
 
-1. Write `src/saver.c`. Done when: each way in runs and ends cleanly.
-2. Walk it on a real desktop. Done when: the walk in `tests/test_windows.py` passes.
+1. Parse the argument tail, select the painter and define exit policy. Done when: deterministic command and physical input tables pass on Windows, including malformed input and extreme coordinates.
+2. Register every source in CMake and dispatch from `src/main.c` into `src/saver.c`, preview or the settings entry point. Done when: the production executable selects the requested saver (Silk by default), forwards the owner, and both drawing modes use the live frame loop, current local Clock time, refresh scheduling, monotonic elapsed time and measured cost. Compare captures at controlled times with the CPU painter. Bound startup failures, external close and session termination, release all resources and permit immediate relaunch after buffer, init, paint, presentation and window failures.
+3. Walk it on a real desktop. Done when: the walk in `tests/test_windows.py` passes.
 
-- [ ] Read `/s`, `/p <handle>`, `/c`, `/c:<handle>` and no argument, in either case, in `src/arguments.c`. Done when: a table of 40 command lines gives the right action, and text that is none of them opens the settings. Cheaper substitute: `/s` only.
-- [ ] Open a borderless top window over the screen in `src/saver.c`. Done when: the first frame is drawn before the window is shown, so nothing white flashes. Cheaper substitute: a maximised window.
-- [ ] Draw inside the window given with `/p` in `src/preview.c`. Done when: the preview ends within 200 ms of its parent closing and refuses a handle that is not a window. Cheaper substitute: a window of its own.
-- [ ] Leave at a key, a click, a touch or 8 pixels of real pointer movement in `src/leave.c`. Done when: the event table passes, with the first stray movement and movement back to the start ignored. Cheaper substitute: any event.
-- [ ] Hide the pointer while running and give it back in `src/saver.c`. Done when: the pointer is back after every way out, a crash of the painter included. Cheaper substitute: hiding for good.
-- [ ] Run one saver at a time in `src/saver.c`. Done when: a second start ends at once with code 0. Cheaper substitute: two on top of each other.
+- [ ] Read `/s`, `/p <handle>`, `/c`, `/c:<handle>` and no argument, in either case, in `src/arguments.c`. Done when: at least 40 cases select the right saver and mode. Accept an optional saver name before the switch. Unknown text selects settings. Refuse malformed preview or owner operands (missing, zero, signed, nondecimal, overflow or trailing text) without starting a window. Preserve pointer width. Cheaper substitute: `/s` only.
+- [ ] Open a borderless top window over the screen in `src/saver.c`. Done when: the first frame is drawn before show, the focused topmost window covers the primary monitor without chrome or white erase, and exposure and resize repaint correctly. Cheaper substitute: a maximised window.
+- [ ] Draw inside the window given with `/p` in `src/preview.c`. Done when: the visible child fits the parent client on first frame, resize and repaint without activating, hiding the cursor or capturing input. Refuse non-window handles. End within 200 ms of parent destruction even during startup or painting. Cheaper substitute: a window of its own.
+- [ ] Leave at a key, a click, a touch or 8 pixels of real pointer movement in `src/leave.c`. Done when: the event table and desktop checks pass. Measure Euclidean displacement from the launch pointer in physical pixels. Ignore the first stray move and returns to origin. Exit within 200 ms at eight pixels or on any key, mouse button or touch. Cheaper substitute: any event.
+- [ ] Hide the pointer while running and give it back in `src/saver.c`. Done when: it stays hidden through cursor updates over fullscreen only and returns on normal exit, painter failure and process death. Cheaper substitute: hiding for good.
+- [ ] Run one saver at a time in `src/saver.c`. Done when: simultaneous fullscreen starts across saver names in one session leave one running and every duplicate exits promptly with code 0. Preview and settings are independent. Killing the survivor permits a fresh start. Cheaper substitute: two on top of each other.
 - [ ] Raise the program from tier 0 to tier 1 in `app.json` and `CMakeLists.txt` with the first window call. Done when: the build's measured tier equals the declared one (the SDK refuses more than is used). Cheaper substitute: the highest tier.
 - [ ] Commit: `savers: the Windows contract`
 
-**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and discovers tests/test_windows.py against the committed production binary. Check actual window geometry, frame contents, messages and lifecycle on the private desktop. Verify physical input and cursor visibility on an input desktop. No required case may skip. Independently remove each behaviour and verify its test fails.
 
 ## 5. Settings windows
 
@@ -224,7 +228,7 @@ Each saver opens its own window, on Windows through the Settings button and in I
 - [ ] Show the saver live at 16 to 9 above the controls in `src/settings_window.c`. Done when: a changed setting is in the next frame drawn. Cheaper substitute: a still picture.
 - [ ] Add the colour picker and Reset for Glyphfall in `src/settings_window.c`. Done when: a chosen colour is in the next frame and Reset gives `#248CFF`. Cheaper substitute: a list of five colours.
 - [ ] Add the 24-hour toggle for Clock in `src/settings_window.c`. Done when: a first run follows the system's format and `clock-38-12h` passes with it off. Cheaper substitute: always 24 hours.
-- [ ] Say that there is nothing to set for Silk, Aurora, Drift and Starfield in `src/settings_window.c`. Done when: each opens with its picture, one sentence and a Close button. Cheaper substitute: no window.
+- [ ] Say that there is nothing to set for Silk, Aurora, Drift and Starfield in `src/settings_window.c`. Done when: each opens with its picture, one sentence and a Close button. Verify every configuration route from §4 and the owner window. Cheaper substitute: no window.
 - [ ] Keep on OK and bring back on Cancel and Escape in `src/settings_window.c`. Done when: the file is unchanged byte for byte after Cancel. Cheaper substitute: saving at each change.
 - [ ] Say in the window when a choice could not be kept, in `src/settings_window.c`. Done when: with a folder that cannot be written the message is there, named for assistive technology, and the window stays open. Cheaper substitute: silence.
 - [ ] Walk all windows by keyboard and read their names in `tests/test_windows.py`. Done when: every control is reached, worked and named, in light, dark and high contrast. Cheaper substitute: a look.
@@ -410,7 +414,7 @@ A small file in the user's folder, which nothing can make the savers fail over.
 **Build order:**
 
 1. Write `engine/choices.c` for the format. Done when: every broken file is survived.
-2. Write `src/choices_file.c` for the disk. Done when: a kill leaves the old or the new file.
+2. Write `src/choices_file.c` for the disk. Done when: a kill leaves the old or the new file. Relaunch fullscreen and preview after saving a nondefault Glyphfall colour and Clock format and verify both choices in the rendered output.
 
 - [ ] Write the format with version and checksum in `engine/choices.c`. Done when: every value read back equals what was written. Cheaper substitute: plain text with no check.
 - [ ] Read any bytes in `engine/choices.c`. Done when: each cut-off prefix and 100,000 random files give the defaults or the choices and never a crash. Cheaper substitute: trusting the file.
