@@ -9,7 +9,7 @@ void sample(int w, int h, int ms, int m, int y, double *out) {
         ribbon pair[2];
         for (int j=0; j<2; ++j)
             geometry(pair+j,(2*(x+j)+1)*ONE/(2*w),seconds(ms),h,m);
-        for (int j=0; j<2; ++j) {
+        for (int j=0; j<2 && x+j<w; ++j) {
             const ribbon *r=pair+j;
             int64_t pos=r->start+y*r->step;
             *out++=(double)r->centre/ONE;

@@ -196,6 +196,10 @@ if __name__ == "__main__":
     probe = ct.CDLL(str(path))
     for f in (probe.sample, probe.mesh_patch):
         f.restype = None
+    for width in (1, 113):
+        samples = np.full((width + 1, 10), 123.0)
+        probe.sample(width, 1, 3000, 0, 0, ct.c_void_p(samples.ctypes.data))
+        assert (samples[width] == 123.0).all() and (samples[:width, 0] != 123.0).all()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             channel="chromium",
