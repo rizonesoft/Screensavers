@@ -330,6 +330,7 @@ The approved rain at one strength for ever becomes weather, with the approved fr
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
 
 ## 11. A clock in living light
+> **Started:** 2026-12-20T18:19Z
 
 The approved clock under a light that moves, as on a wall through a day.
 
@@ -342,20 +343,22 @@ The approved clock under a light that moves, as on a wall through a day.
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
+**Corrected 2026-12-20:** The original plan omitted integration, timing and locale inputs. Keep the seekable reference via im_engine_render, clock_ops and saver-frames with the original light, English and no glass. The player selects clock_live_ops sharing the painter. Cache the static dial by radius and light direction, including resize and interleaved instances. Supply a bounded host UTF-16 date tagged with the civil day, rejecting stale, malformed or unsupported text in favour of English. The Tier 0 system formatter belongs to Impossible SDK (1797790756146068-28cea2).
+
 **Build order:**
 
-1. Write `engine/clock_light.c`. Done when: the shine moves.
+1. Register `engine/clock_light.c` in CMake and host probes and wire its live painter to the player. Done when: the shine moves.
 2. Hold the design's light. Done when: the approved frames pass.
 
-- [ ] Move the light slowly round the dial in `engine/clock_light.c`. Done when: rim, facets and shadows agree on where it is at 100 times. Cheaper substitute: a shine on its own.
-- [ ] Lay a faint reflection of glass over the dial in `engine/clock.c`. Done when: the hands stay readable: their contrast falls by under 10 percent. Cheaper substitute: a white streak.
-- [ ] Dim the clock at night in `engine/clock_light.c`. Done when: from 22:00 to 06:00 it has half the light, and the change takes ten minutes. Cheaper substitute: a switch.
-- [ ] Change the figures of a new minute by a half-second fade in `engine/clock.c`. Done when: the right minute is readable at every moment of it. Cheaper substitute: a slide.
+- [ ] Move the light slowly round the dial in `engine/clock_light.c`. Done when: rim, facets and shadows agree on where it is at 100 times in an hour. One revolution takes two elapsed hours. Compare cached and uncached output. Cheaper substitute: a shine on its own.
+- [ ] Lay a faint reflection of glass over the dial in `engine/clock.c`. Done when: the hands stay readable: their contrast falls by under 10 percent and a moving curved reflection measurably alters dial pixels. Cheaper substitute: a white streak.
+- [ ] Dim the clock at night in `engine/clock_light.c`. Done when: from 22:00 to 06:00 it has half the light, and the change takes ten minutes. Ramp down from 21:50 and up from 06:00 by wall time, halving displayed RGB values throughout the scene. Cheaper substitute: a switch.
+- [ ] Change the figures of a new minute by a half-second fade in `engine/clock.c`. Done when: the right minute is readable at every moment of it. Fade the new figures from 75 percent to full over the first 500 wall milliseconds, never showing stale digits, including sleep, edits and midnight. Disabled animation shows full intensity. Cheaper substitute: a slide.
 - [ ] Follow the system's language for date and order in `engine/clock.c`. Done when: a table of 20 languages gives the system's own short form and English gives `THU 17 DEC`. Cheaper substitute: English only.
-- [ ] Keep the design's light as a fixture in `tools/check_frames.py`. Done when: the four clock states pass with it. Cheaper substitute: new frames.
+- [ ] Keep the design's light as a fixture in `tools/check_frames.py`. Done when: the four clock states pass with it at 960 x 540, 1080p and 4K. Cheaper substitute: new frames.
 - [ ] Commit: `clock: living light`
 
-**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted. Run tools/check_clock.py, the live Clock probe, UBSan, design lint and python3 tools/check_frames.py clock at all three sizes.
 
 ## 12. Star clouds that look like clouds
 
