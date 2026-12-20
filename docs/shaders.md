@@ -1,6 +1,8 @@
 # GPU Shaders and Compiler Findings
 
-All 24 WebGL 2 shader programs from `design/screensavers.html` (plus the shared fullscreen triangle vertex shader) are ported to HLSL Shader Model 5.0 (`vs_5_0` / `ps_5_0`) under `src/gpu/` and compiled to DXBC 5.0 C byte arrays by `python3 tools/build_shaders.py` using the pinned Impossible SDK compiler (`sdk.json` commit `a5ddf3e5de0a97b91c9dbed7552184d213d7b8f1`, `vkd3d-compiler 2.2`).
+Windows proof stages the exported SDK without Git history. For a WSL checkout, set `paths.windows_sdk_repo` in the ignored `.private/local.toml` to the Windows path reported by `wslpath -w "$(realpath ../SDK)"` (a TOML literal string preserves backslashes). An explicit `IMPOSSIBLE_SDK_REPO` takes precedence. The builder still verifies the exact `sdk.json` commit through `app_build.sdk_at`.
+
+All 24 WebGL 2 shader programs from `design/screensavers.html` (plus the shared fullscreen triangle vertex shader) are ported to HLSL Shader Model 5.0 (`vs_5_0` / `ps_5_0`) under `src/gpu/` and compiled to DXBC 5.0 C byte arrays by `python3 tools/build_shaders.py` using the pinned Impossible SDK compiler (commit selected by `sdk.json`, `vkd3d-compiler 2.2`).
 
 ## Target Inventory
 

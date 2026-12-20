@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -313,6 +314,20 @@ def extract_c_array_bytes(c_text, symbol):
     return raw
 
 
+def sdk_repository():
+    """The staged SDK is a verified export. sdk_at needs its Git repository."""
+    explicit = os.environ.get("IMPOSSIBLE_SDK_REPO")
+    if explicit:
+        return Path(explicit)
+    local = ROOT / ".private" / "local.toml"
+    if os.name == "nt" and local.is_file():
+        with local.open("rb") as stream:
+            configured = tomllib.load(stream).get("paths", {}).get("windows_sdk_repo")
+        if configured:
+            return Path(configured)
+    return ROOT.parent / "SDK"
+
+
 def resolve_pinned_sdk(sdk_json_path=DEFAULT_SDK_JSON):
     """Resolve the exact pinned SDK directory from sdk.json via app_build.sdk_at without fallback."""
     sdk_json_path = Path(sdk_json_path)
@@ -323,10 +338,10 @@ def resolve_pinned_sdk(sdk_json_path=DEFAULT_SDK_JSON):
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise SystemExit(f"build_shaders: {sdk_json_path} commit {commit!r} is not a 40-char SHA")
 
-    sdk_repo = Path(os.environ.get("IMPOSSIBLE_SDK_REPO", ROOT.parent / "SDK"))
+    sdk_repo = sdk_repository()
     app_build_path = sdk_repo / "tools" / "app_build.py"
     if not app_build_path.is_file():
-        raise SystemExit(f"build_shaders: Impossible SDK repo not found at {sdk_repo}")
+        raise SystemExit(f"build_shaders: Impossible SDK repo not found at {sdk_repo}. Set IMPOSSIBLE_SDK_REPO or paths.windows_sdk_repo in .private/local.toml")
 
     sdk_tools = str(sdk_repo / "tools")
     if sdk_tools not in sys.path:

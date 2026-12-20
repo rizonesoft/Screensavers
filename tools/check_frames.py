@@ -86,8 +86,8 @@ def discover_exe(explicit=None):
         candidates.append(Path(env_build) / "saver-frames.exe")
     if os.name == "nt":
         candidates.append(ROOT / "build" / "windows" / "saver-frames.exe")
-    else:
-        candidates.append(ROOT / "build" / "linux" / "saver-frames.exe")
+    # prove.py stages the WSL cross-build under build/linux on Windows.
+    candidates.append(ROOT / "build" / "linux" / "saver-frames.exe")
     candidates.append(ROOT / "build" / "saver-frames.exe")
     for cand in candidates:
         if cand.is_file() and not CP.has_link_or_junction_ancestor(cand):
