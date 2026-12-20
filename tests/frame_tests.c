@@ -167,8 +167,12 @@ static int lifecycle(void) {
     canvas short_row = {pixels,44,12,1};
     CHECK(saver_frame(&a,cfg,10450000,short_row,tmp) == FRAME_INVALID && p.ticks == 17, 97);
     CHECK(saver_frame(&a,cfg,10450000,out,tmp) == FRAME_INVALID && p.ticks == 17, 84);
+    uint8_t new_pixels[48], new_work[48];
+    canvas resized = {new_pixels,48,12,1}, replacement = {new_work,48,12,1};
+    CHECK(saver_frame(&a,cfg,10450000,resized,replacement) == FRAME_PAINTED, 85);
+    CHECK(p.ticks == 19 && new_pixels[44] == 26 && new_pixels[45] == 12 &&
+          new_pixels[47] == 255 && seen.width == 12 && seen.time_ms == 316, 127);
     cfg.width = 11;
-    CHECK(saver_frame(&a,cfg,10450000,out,tmp) == FRAME_PAINTED && p.ticks == 19, 85);
     const uint8_t widths[] = {10,8,7,6,6,7,8,10,11};
     uint64_t now = 10450000;
     for (int i = 0; i < 9; ++i) {
