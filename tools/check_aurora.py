@@ -188,9 +188,71 @@ def reflection(lib):
     print("Seven reflected directions, projected source positions and weights passed")
 
 
+def film(x):
+    return 255 * np.minimum(
+        1, x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14)
+    ) ** (1 / 2.2)
+
+
+def attenuation(lib):
+    # Outside the fjord extent, a dim white star can approach the
+    # horizon without any mountain between the camera and the star.
+    for w, x, rows in [
+        (7680, 7550, [385, 362, 320, 240, 130, 40]),
+        (960, 530, [306, 290, 270, 200]),
+    ]:
+        image = np.zeros((540, w, 4), np.uint8)
+        for y in rows:
+            lib.point_star(ptr(image), x, y, w, 4)
+            u = (x + 0.5 - w / 2) * 0.56 / 270
+            v = (269.5 - y) * 0.56 / 270
+            elevation = (math.sin(0.235) + v * math.cos(0.235)) / math.hypot(1, u, v)
+            brightness = 540 / 800 * (0.05 + 0.22 * 0.5**2 + 2.2 * 0.5**9)
+            vignette = 1 - 0.42 * (
+                ((x + 0.5) / w - 0.5) ** 2 + ((y + 0.5) / 540 - 0.5) ** 2
+            )
+            expected = film(1.5 * vignette * brightness * smooth(0, 0.22, elevation))
+            assert abs(int(image[y, x, 0]) - expected) < 1.5, (
+                x,
+                y,
+                image[y, x, 0],
+                expected,
+            )
+
+
+def finish_test(lib):
+    # The page exposes by 1.5 and blooms with strength .30. Compare
+    # below threshold, through the knee, and at full bloom.
+    for pulse in [512, 8192, 24576]:
+        result = np.zeros((448, 2), np.int32)
+        lib.finish_sample(ptr(result), pulse)
+        green = result[:, 0] / 65536
+        observed = result[:, 1] / 64
+        vignette = 1 - 0.42 * (
+            ((np.arange(448) + 0.5) / 448 - 0.5) ** 2 + (0.5 / 252 - 0.5) ** 2
+        )
+        raw = green * 1.5 * vignette
+        halo = np.convolve(
+            raw * 0.30 * smooth(0.35, 1.5, green), np.array([1, 2, 3, 2, 1]) / 9, "same"
+        )
+        expected = film(raw + halo)
+        assert abs(expected - observed).max() < 0.25, (
+            pulse,
+            abs(expected - observed).max(),
+        )
+        if pulse == 512:
+            assert abs(film(raw / 1.5) - observed).min() > 10
+        else:
+            neighbour = (green < 0.1) & (halo > 0.001)
+            assert (
+                neighbour.any()
+                and (observed[neighbour] - film(raw[neighbour])).max() > 2
+            )
+
+
 def occlusion(lib):
     image = np.zeros((540, 960, 4), np.uint8)
-    lib.ridge(ptr(image), 273, 239)
+    lib.point_star(ptr(image), 273, 239, 960, 8)
     # On this edge the three pixels above the star are open sky,
     # the side pixels have 1/4 and 3/4 land and the row below is rock.
     r = image[238:241, 272:275, 0]
@@ -291,5 +353,7 @@ if __name__ == "__main__":
     sheets(lib)
     reflection(lib)
     occlusion(lib)
+    attenuation(lib)
+    finish_test(lib)
     frames(lib)
     motion(lib)

@@ -117,16 +117,17 @@ int reflection(int *out, int ms, int a, int b, int jitter) {
 }
 
 /* Place a single bright star exactly across a known ridge. */
-void ridge(uint8_t *pixels, int x, int y) {
+void point_star(uint8_t *pixels, int x, int y, int width, int value) {
     static instance seeds[2600];
-    im_saver_config cfg = config(960, 540, 0, 12345);
+    im_saver_config cfg = config(width, 540, 0, 12345);
     sky s;
     aurora_at(&cfg, &s);
     double v = (270 - y - .5) * .56 / 270;
-    double dx = (x + .5 - 480) * .56 / 270, dy = sin(.235) + v * cos(.235), dz = cos(.235) - v * sin(.235);
+    double dx = (x + .5 - width / 2) * .56 / 270, dy = sin(.235) + v * cos(.235),
+           dz = cos(.235) - v * sin(.235);
     seeds[0].v[0] = (real)((1 + dy / sqrt(dx * dx + dy * dy + dz * dz)) * ONE / 2);
     seeds[0].v[1] = (real)((atan2(dz, dx))*ONE / 6.283185307179586);
-    seeds[0].v[2] = ONE;
+    seeds[0].v[2] = value * (ONE / 8);
     stars(&s, &cfg, seeds, pixels);
 }
 void components(int *out) {
@@ -140,4 +141,25 @@ void components(int *out) {
         *out++ = bands(0, 0, 2 * Q, (int[]){0, K(150), Q, 2 * Q}[i], seconds(38000)).light;
     for (int i = 0; i < 4; i++)
         *out++ = bands(0, 0, (int[]){7 * Q, 9 * Q, 11 * Q, 13 * Q}[i], Q, seconds(38000)).light;
+}
+
+/* Feed a narrow green source through the actual row finish. Return
+   ungraded light and the packed result, never a second film calculation. */
+void finish_sample(int *out, int pulse) {
+    static night n;
+    n.cs = narrow(cosine_r(D(235)));
+    n.sn = narrow(sine_r(D(235)));
+    n.lens = Q;
+    n.span = K(1200);
+    for (int i = 0; i < W; i++)
+        for (int j = 0; j < H; j++)
+            n.field[i][j] = (radiance){0, i == W / 2 ? pulse : 512, 0};
+    line(&n, n.lines[0], WIDTH, 0, SHORE + SEA_ROWS, 0);
+    int y = times(Q - 2 * (Q / (2 * ROWS)), K(560));
+    int z = n.cs - times(y, n.sn), b = divq(n.sn + times(y, n.cs), z);
+    for (int i = 0; i < WIDTH; i++) {
+        int u = (2 * i + 1) * Q / (2 * WIDTH);
+        *out++ = scene(&n, divq(2 * u - Q, z), b, u).y;
+        *out++ = (n.lines[0][i] >> 21) & 16383;
+    }
 }
