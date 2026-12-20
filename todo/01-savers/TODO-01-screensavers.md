@@ -532,22 +532,25 @@ Once Impossible SDK exposes `bool im_is_link(const char *path)` in Tier 0 `<impo
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` succeeds and `python3 -m unittest tests.test_check_frames` passes including native `saver-frames.exe` Windows junction refusal.
 
 ## 18. Align 22-state wording in frame checker tests
+> **Started:** 2026-12-20T01:20Z
 
-`D01 T03 §14` (`22ca9cb`) expanded `design/SPEC.md` and `design/check_preview.py` from 20 to 22 states (adding `drift-345` and `drift-490`). Align remaining "20 states" labels in `tests/test_check_frames.py` (such as `test_all_20_states_mapping`) and verify the 22-state checkpoint wording.
+`D01 T03 §14` (`bb698b7`) expanded `design/SPEC.md` and `design/check_preview.py` from 20 to 22 states (adding `drift-345` and `drift-490`). Align remaining "20 states" labels in `tests/test_check_frames.py` (such as `test_all_20_states_mapping`) and verify the 22-state checkpoint wording.
 
 **Phase:** 1
 **Needs:** none
 **Surface:** no
 **Threat model:** local Python test suite and documentation; no runtime or security boundary changes.
 
+**Corrected 2026-12-20:** The original citation `22ca9cb` changed wording only. Check the renamed method and stale labels directly since discovery also passes under the old name.
+
 **Build order:**
 
-1. Rename remaining "20 states" test labels/comments in `tests/test_check_frames.py` to match the 22-state contract in `design/SPEC.md` and `design/check_preview.py`. Done when: `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
+1. Rename remaining "20 states" test labels/comments in `tests/test_check_frames.py` to match the 22-state contract in `design/SPEC.md` and `design/check_preview.py`. Done when: `python3 -m unittest tests.test_check_frames.CheckFramesTests.test_all_22_states_mapping` passes, `git grep -niE "20[ _-]states?" tests/test_check_frames.py` returns 1, `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
 
-- [ ] Rename `test_all_20_states_mapping` and remaining "20 states" comments in `tests/test_check_frames.py` to 22 states matching `design/SPEC.md:145`. Done when: `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`. Cheaper substitute: leaving stale 20-state labels in tests.
+- [x] Rename `test_all_20_states_mapping` and remaining "20 states" comments in `tests/test_check_frames.py` to 22 states matching `design/SPEC.md:145`. Done when: `python3 -m unittest tests.test_check_frames.CheckFramesTests.test_all_22_states_mapping` passes, `git grep -niE "20[ _-]states?" tests/test_check_frames.py` returns 1, `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`. Cheaper substitute: leaving stale 20-state labels in tests.
 - [ ] Commit: `tests: align 22-state wording in test_check_frames`
 
-**Test checkpoint:** `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
+**Test checkpoint:** `python3 -m unittest tests.test_check_frames.CheckFramesTests.test_all_22_states_mapping` passes, `git grep -niE "20[ _-]states?" tests/test_check_frames.py` returns 1, `python3 -m unittest tests.test_check_frames` passes and `python3 design/check_preview.py` prints `22 states match, and every planted difference is caught`.
 
 ## Verification
 

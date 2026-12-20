@@ -103,7 +103,7 @@ class CheckFramesTests(unittest.TestCase):
         cmd = [sys.executable, "-B", str(ROOT / "design" / "check_preview.py"), *args]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env)
 
-    def test_all_20_states_mapping(self):
+    def test_all_22_states_mapping(self):
         expected = {f"{s}-{t}" for s in CP.SAVERS for t in (3, 38, 140)} | {
             "drift-345", "drift-490", "glyphfall-38-green", "clock-38-12h"
         }
@@ -1072,7 +1072,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
     def test_end_to_end_check_frames_native_pipeline_without_env_override(self):
-        # Generate independent expected references for ALL 20 states at 64x36.
+        # Generate independent expected references for ALL 22 states at 64x36.
         ref_dir = self.root / "native_refs"
         ref_dir.mkdir()
         for state, (saver, time_s, _) in CP.STATES.items():
@@ -1081,7 +1081,7 @@ class NativeSaverFramesTests(unittest.TestCase):
             arr = expected_harness_rgb(saver, time_s, 64, 36, colour_rgb=colour, hour_24=hour_24)
             Image.fromarray(arr).save(ref_dir / f"{state}.png")
 
-        # Verify exact pixel-for-pixel lossless BMP-to-PNG conversion across all 20 states.
+        # Verify exact pixel-for-pixel lossless BMP-to-PNG conversion across all 22 states.
         png_out = self.root / "lossless_pngs"
         png_out.mkdir()
         faults = CF.render_native_states(self.exe, list(CP.STATES.keys()), (64, 36), png_out, test_pattern=True)
