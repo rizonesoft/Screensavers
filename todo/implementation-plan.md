@@ -86,7 +86,7 @@ Sections: 13 | Checklist items: 86
 | [ ]    | D01 T03 §8  | A night of northern lights              | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §9  | Places to fly through                   | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers              | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §11 | A clock in living light                 | none                                   | 7     |
+| [ ]    | D01 T03 §11 | A clock in living light                 | sdk-short-date                         | 7     |
 | [ ]    | D01 T03 §15 | Schools that behave like real schools   | none                                   | 10    |
 | [ ]    | D01 T03 §16 | A slow glide through the fjord          | windows-host, display-session, sdk-gpu | 7     |
 
@@ -111,4 +111,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 16/54 verified sections, 3 ready to run now.
 
-Checklist: 117/336 items completed (includes Commit items).
+Checklist: 122/336 items completed (includes Commit items).

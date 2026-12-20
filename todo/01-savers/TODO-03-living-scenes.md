@@ -335,7 +335,9 @@ The approved rain at one strength for ever becomes weather, with the approved fr
 The approved clock under a light that moves, as on a wall through a day.
 
 **Phase:** 4
-**Needs:** none
+**Needs:** sdk-short-date
+
+**Parked 2026-12-20:** Impossible SDK owns system date formatting. Requests 1797790756146068-28cea2 and 1797791344210107-c10a2c ask impossible/apps for Tier 0 im_short_date with regional order and punctuation in D06 T01 §13. The player accepts a bounded UTF-16 date stamped with the civil day, with English fallback. After the SDK ships, pin a green build, supply the label from the host and compare 20 cultures against the system before sign-off.
 **Surface:** yes
 **Fidelity:** `design/SPEC.md` "Clock" and "Pixel acceptance", `design/frames/`.
 **Job:** rest the eyes, and go away at a touch.
@@ -350,12 +352,12 @@ The approved clock under a light that moves, as on a wall through a day.
 1. Register `engine/clock_light.c` in CMake and host probes and wire its live painter to the player. Done when: the shine moves.
 2. Hold the design's light. Done when: the approved frames pass.
 
-- [ ] Move the light slowly round the dial in `engine/clock_light.c`. Done when: rim, facets and shadows agree on where it is at 100 times in an hour. One revolution takes two elapsed hours. Compare cached and uncached output. Cheaper substitute: a shine on its own.
-- [ ] Lay a faint reflection of glass over the dial in `engine/clock.c`. Done when: the hands stay readable: their contrast falls by under 10 percent and a moving curved reflection measurably alters dial pixels. Cheaper substitute: a white streak.
-- [ ] Dim the clock at night in `engine/clock_light.c`. Done when: from 22:00 to 06:00 it has half the light, and the change takes ten minutes. Ramp down from 21:50 and up from 06:00 by wall time, halving displayed RGB values throughout the scene. Cheaper substitute: a switch.
-- [ ] Change the figures of a new minute by a half-second fade in `engine/clock.c`. Done when: the right minute is readable at every moment of it. Fade the new figures from 75 percent to full over the first 500 wall milliseconds, never showing stale digits, including sleep, edits and midnight. Disabled animation shows full intensity. Cheaper substitute: a slide.
+- [x] Move the light slowly round the dial in `engine/clock_light.c`. Done when: rim, facets and shadows agree on where it is at 100 times in an hour. One revolution takes two elapsed hours. Compare cached and uncached output. Cheaper substitute: a shine on its own.
+- [x] Lay a faint reflection of glass over the dial in `engine/clock.c`. Done when: the hands stay readable: their contrast falls by under 10 percent and a moving curved reflection measurably alters dial pixels. Cheaper substitute: a white streak.
+- [x] Dim the clock at night in `engine/clock_light.c`. Done when: from 22:00 to 06:00 it has half the light, and the change takes ten minutes. Ramp down from 21:50 and up from 06:00 by wall time, halving displayed RGB values throughout the scene. Cheaper substitute: a switch.
+- [x] Change the figures of a new minute by a half-second fade in `engine/clock.c`. Done when: the right minute is readable at every moment of it. Fade the new figures from 75 percent to full over the first 500 wall milliseconds, never showing stale digits, including sleep, edits and midnight. Disabled animation shows full intensity. Cheaper substitute: a slide.
 - [ ] Follow the system's language for date and order in `engine/clock.c`. Done when: a table of 20 languages gives the system's own short form and English gives `THU 17 DEC`. Cheaper substitute: English only.
-- [ ] Keep the design's light as a fixture in `tools/check_frames.py`. Done when: the four clock states pass with it at 960 x 540, 1080p and 4K. Cheaper substitute: new frames.
+- [x] Keep the design's light as a fixture in `tools/check_frames.py`. Done when: the four clock states pass with it at 960 x 540, 1080p and 4K. Cheaper substitute: new frames.
 - [ ] Commit: `clock: living light`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted. Run tools/check_clock.py, the live Clock probe, UBSan, design lint and python3 tools/check_frames.py clock at all three sizes.

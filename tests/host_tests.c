@@ -1,4 +1,5 @@
 #include "../src/host.h"
+#include "clock.h"
 #include "drift.h"
 #include <impossible/base.h>
 
@@ -90,6 +91,10 @@ static int events(void) {
 static bool matches(player *p, im_saver_config cfg) {
     if (!im_engine_render(&cfg, p->scratch.data)) return false;
     bool same = !memcmp(p->output.data, p->scratch.data, p->output.bytes);
+    if (cfg.saver == IM_SAVER_CLOCK) {
+        clock_live_render(&cfg, p->scratch.data);
+        return !same && !memcmp(p->output.data, p->scratch.data, p->output.bytes);
+    }
     if (cfg.saver != IM_SAVER_DRIFT) return same;
     // The fixture keeps its procedural motion. Compare production
     // against a separate population stepped one tick at a time.

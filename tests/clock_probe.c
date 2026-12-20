@@ -22,8 +22,7 @@ static im_saver_config config(int w, int h, uint64_t ms, int date, int wall, int
 
 int inspect(int w, int h, uint64_t ms, int date, int wall, int twelve, clock_face *p, int *widths) {
     im_saver_config cfg = config(w, h, ms, date, wall, twelve);
-    if (!clock_layout(&cfg, p))
-        return 0;
+    if (!clock_layout(&cfg, p)) return 0;
     widths[0] = width_of(p->date, face600, part(p->r, 133));
     widths[1] = width_of(p->time, face300, part(p->r, 590));
     widths[2] = width_of(p->period, face600, part(p->r, 105));
@@ -33,15 +32,13 @@ int inspect(int w, int h, uint64_t ms, int date, int wall, int twelve, clock_fac
 int capture(int w, int h, uint64_t ms, int date, int wall, int twelve, uint8_t *out, int mode) {
     im_saver_config cfg = config(w, h, ms, date, wall, twelve);
     clock_face f;
-    if (!clock_layout(&cfg, &f))
-        return 0;
+    if (!clock_layout(&cfg, &f)) return 0;
     if (mode == 1)
         field(&f, w, h, out);
     else if (mode == 2) {
         size_t n = clock_bytes(w, h);
         unsigned char *memory = malloc(n + 1);
-        if (!memory)
-            return 0;
+        if (!memory) return 0;
         memory[n] = 17;
         if (!clock_ops.init(memory, n, &cfg)) {
             free(memory);
@@ -113,16 +110,13 @@ int minutes(const char *date, const char *labels, int twelve) {
             for (int y = 0; y < H; y++)
                 for (int x = start; x < W; x++) {
                     int index = (y * W + x) * 4;
-                    if (memcmp(a + index, b + index, 4))
-                        ok = 0;
+                    if (memcmp(a + index, b + index, 4)) ok = 0;
                     if (a[index] > 128) {
                         lit++;
-                        if (x == start || x == W - 1 || y == 0 || y == H - 1 || x * Q > f.tx + f.r)
-                            ok = 0;
+                        if (x == start || x == W - 1 || y == 0 || y == H - 1 || x * Q > f.tx + f.r) ok = 0;
                     }
                 }
-            if (!lit)
-                ok = 0;
+            if (!lit) ok = 0;
         }
         clock_ops.end(mem);
     }
@@ -164,5 +158,41 @@ void digits_image(uint8_t *pixels, int semibold) {
     for (int i = 0; i < 10; ++i) {
         char value[2] = {(char)('0' + i), 0};
         label(pixels, 1000, 128, (50 + i * 100) * Q, 64 * Q, 96 * Q, value, semibold, 0xffffff);
+    }
+}
+
+/* Use the same painter with one optical contribution removed at a
+   time. Return layout and light so the host can check actual pixels. */
+int live_clock(int w, int h, uint64_t ms, int wall, int mode, uint16_t *text, uint8_t *out, int *info) {
+    im_saver_config cfg = config(w, h, ms, 20261217, wall, mode == 5);
+    cfg.still_clock = mode == 4;
+    cfg.label_yyyymmdd = mode == 6 ? 20261216 : 20261217;
+    if (text) memcpy(cfg.date_label, text, sizeof cfg.date_label);
+    clock_face f;
+    if (!clock_layout(&cfg, &f)) return 0;
+    illumination sun = clock_light(&cfg);
+    if (mode == 1) sun.exposure = Q;
+    if (mode == 2) sun.reflection = 0;
+    if (mode == 3) sun.figures = Q;
+    int data[] = {f.x, f.y, f.r, f.tx, f.ty, sun.x, sun.y, sun.exposure, sun.figures};
+    memcpy(info, data, sizeof data);
+    if (mode == 0 || mode >= 4)
+        clock_live_render(&cfg, out);
+    else
+        draw(&cfg, out, NULL, 4 * w > 5 * h, sun);
+    return 1;
+}
+
+void optical_sample(unsigned ms, uint8_t *pixels, int *ring) {
+    im_saver_config cfg = config(256, 256, ms, 20261217, 36516000, 0);
+    illumination sun = clock_light(&cfg);
+    clock_face f = {.x = 128 * Q, .y = 128 * Q, .r = 112 * Q};
+    memset(pixels, 120, 256 * 256 * 4);
+    hand(&f, 256, 256, pixels, 0, K(800), K(38), false, sun);
+    for (int j = 0; j < 128; j++) {
+        int a = j * Q / 128;
+        int x = 128 + times(fx_cos(a), 110), y = 128 + times(fx_sin(a), 110);
+        colour c = dial(x, y, 257, f.r, sun);
+        ring[j] = c.r + c.g + c.b;
     }
 }

@@ -1,6 +1,6 @@
 """Independent CPU Drift checks. Build in scratch with
 
-clang -O3 -shared -fPIC -Iengine tests/drift_probe.c engine/{engine,school,school_grid,drift_state,fish_mesh,aurora,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,clock,starfield_state,starfield,clouds}.c -o "$scratch/drift.so"
+clang -O3 -shared -fPIC -Iengine tests/drift_probe.c engine/{engine,clock_light,school,school_grid,drift_state,fish_mesh,aurora,aurora_state,sea_state,fjord,frame,paint,maths,random,noise,silk,glyphfall,clock,starfield_state,starfield,clouds}.c -o "$scratch/drift.so"
 python3 tools/check_drift.py "$scratch/drift.so"
 """
 

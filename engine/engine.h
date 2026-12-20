@@ -38,6 +38,11 @@ typedef struct im_saver_config {
        for uint64_t. Live painters use their own instance storage. */
     void *workspace;
     size_t workspace_bytes;
+    /* Optional host date, uppercase UTF-16, NUL terminated. The day tag
+       prevents an old label surviving midnight or a system clock edit. */
+    uint32_t label_yyyymmdd;
+    uint16_t date_label[24];
+    uint8_t still_clock;
 } im_saver_config;
 
 int32_t engine_version(void);

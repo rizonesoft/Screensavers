@@ -1,4 +1,5 @@
 #include "clock.h"
+#include "clock_light.h"
 #include "maths.h"
 #include "scene_math.h"
 #include "clock_tables.h"
@@ -183,13 +184,15 @@ static int circle_coverage(int px, int py, int radius, int dist) {
     }
     return hits;
 }
-static colour dial(int ix, int iy, int n, int r) {
+static colour dial(int ix, int iy, int n, int r, illumination sun) {
     int x = ratio(ix * Q + Q / 2 - n * Q / 2, r), y = ratio(iy * Q + Q / 2 - n * Q / 2, r);
     int d2 = times(x, x) + times(y, y);
     if (d2 > K(1100)) return (colour){0};
     int d = fx_sqrt(d2), t = angle(x, y);
     /* Intersect the ray from the offset gradient origin with the rim. */
-    int u = x + K(220), v = y + K(360), dot = times(u, K(220)) + times(v, K(360));
+    int ox = sun.live ? -times(sun.x, K(422)) : K(220);
+    int oy = sun.live ? -times(sun.y, K(422)) : K(360);
+    int u = x + ox, v = y + oy, dot = times(u, ox) + times(v, oy);
     int g = ratio(fx_sqrt(times(dot, dot) + times(K(822), times(u, u) + times(v, v))) - dot, K(822));
     static const int blues[] = {0x254560, 0x122a40, 0x08131e, 0x02060d};
     int bias = grain_bias(ix, iy, false);
@@ -206,7 +209,14 @@ static colour dial(int ix, int iy, int n, int r) {
     }
     static const int copper[] = {0xf7d1a0, 0x703921, 0xffe7bd, 0x7f4127, 0xeeb983,
                                  0x604130, 0xeec397, 0x542717, 0xffdcb3, 0xf7d1a0};
-    colour metal = gradient(copper, 9, (t - 2295) & 65535, bias);
+    // The first harmonic of the nine copper stops peaks 0.023 turns
+    // after their origin. Align it with the moving upper-left light.
+    int origin = sun.live ? sun.phase + K(602) : 2295;
+    colour metal = gradient(copper, 9, (t - origin) & 65535, bias);
+    if (sun.live && d > K(770)) {
+        int incidence = times(x, sun.x) + times(y, sun.y);
+        metal = blend(metal, rgb24(0xffebca), times(K(520), limit(incidence)));
+    }
     int px = ix * Q + Q / 2 - n * Q / 2, py = iy * Q + Q / 2 - n * Q / 2, dist = times(d, r);
     colour face = c;
     int mask = circle_coverage(px, py, r, dist), metal_mask = 0, black = 0;
@@ -240,6 +250,20 @@ static colour dial(int ix, int iy, int n, int r) {
     if (absolute(dist - part(r, 955)) < Q) {
         c = blend(c, blend(rgb24(0x150d09), metal, edge(d - K(955), r)), Q / 8);
     }
+    // Integrate the moving copper bands by radial distance rather
+    // than quantizing their coverage to four sample locations.
+    if (sun.live && r >= 24 * Q) {
+        if (absolute(dist - part(r, 790)) < r / 800 + Q) {
+            int half = larger(Q / 800, ratio(K(360), r));
+            c = blend(face, metal, times(K(740), stroke(d - K(790), half, r)));
+        }
+        if (d > K(985)) {
+            int inner = edge(K(1001) - d, r);
+            int outer = edge(K(1009) - d, r) - edge(K(1003) - d, r);
+            opacity = limit(inner + outer);
+            c = metal;
+        }
+    }
     if (d > K(750) && d < K(920)) {
         int tick = (((t + Q / 4) & 65535) * 60 + Q / 2) >> 16;
         int a = (tick * Q + 30) / 60;
@@ -260,7 +284,7 @@ static colour dial(int ix, int iy, int n, int r) {
 
 typedef struct {
     unsigned builds;
-    int r;
+    int r, light;
     uint8_t pixels[];
 } dial_cache;
 typedef struct {
@@ -276,18 +300,20 @@ size_t clock_bytes(unsigned w, unsigned h) {
 }
 unsigned clock_dial_builds(const void *state) { return ((const clock_state *)state)->cache->builds; }
 
-static colour sample_dial(const dial_cache *cache, int i, int j, int n, int r) {
+static colour sample_dial(const dial_cache *cache, int i, int j, int n, int r, illumination sun) {
     if (i < 0 || j < 0 || i >= n || j >= n) return (colour){0};
-    return cache ? read_pixel(cache->pixels + 4 * (j * n + i)) : dial(i, j, n, r);
+    return cache ? read_pixel(cache->pixels + 4 * (j * n + i)) : dial(i, j, n, r, sun);
 }
-static void place(const clock_face *f, int w, int h, uint8_t *out, dial_cache *cache) {
+static void place(const clock_face *f, int w, int h, uint8_t *out, dial_cache *cache, illumination sun) {
     int r = f->r, n = diameter(r);
-    if (cache && cache->r != r) {
+    int key = sun.live ? sun.phase : -1;
+    if (cache && (cache->r != r || cache->light != key)) {
+        cache->light = key;
         cache->r = r;
         cache->builds++;
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
-                write_pixel(cache->pixels + 4 * (y * n + x), dial(x, y, n, r));
+                write_pixel(cache->pixels + 4 * (y * n + x), dial(x, y, n, r, sun));
     }
     int left = f->x - n * Q / 2, top = f->y - n * Q / 2;
     int first = larger(0, left >> 16), last = smaller(w, (left >> 16) + n + 2);
@@ -297,9 +323,10 @@ static void place(const clock_face *f, int w, int h, uint8_t *out, dial_cache *c
         for (int x = first; x < last; x++) {
             int u = (x * Q - left + 2048) & ~4095, i = u >> 16;
             if (x == first)
-                a = blend(sample_dial(cache, i, j, n, r), sample_dial(cache, i, j + 1, n, r), v & 65535);
-            colour b =
-                blend(sample_dial(cache, i + 1, j, n, r), sample_dial(cache, i + 1, j + 1, n, r), v & 65535);
+                a = blend(sample_dial(cache, i, j, n, r, sun), sample_dial(cache, i, j + 1, n, r, sun),
+                          v & 65535);
+            colour b = blend(sample_dial(cache, i + 1, j, n, r, sun),
+                             sample_dial(cache, i + 1, j + 1, n, r, sun), v & 65535);
             colour c = blend(a, b, u & 65535);
             a = b;
             if (!c.a) continue;
@@ -315,7 +342,7 @@ static void place(const clock_face *f, int w, int h, uint8_t *out, dial_cache *c
 static int width_of(const char *text, const letter *face, int size) {
     int units = 0;
     for (int i = 0; text[i]; i++)
-        units += face[(int)text[i]].advance;
+        units += face[(unsigned char)text[i]].advance;
     return (int)((int64_t)units * size / 2048);
 }
 static void label(uint8_t *out, int w, int h, int x, int y, int size, const char *text, bool small, int ink) {
@@ -329,7 +356,7 @@ static void label(uint8_t *out, int w, int h, int x, int y, int size, const char
     if (small && size >= Q)
         size = (int)(((int64_t)((times((size + Q / 2) & ~65535, K(700)) + Q / 2) >> 16) * Q * 10) / 7);
     for (int i = 0; text[i]; i++) {
-        letter g = face[(int)text[i]];
+        letter g = face[(unsigned char)text[i]];
         int origin = (left + 8192) & ~16383;
         int base = baseline;
         int fitted = size;
@@ -380,17 +407,22 @@ static int hand_distance(int x, int y, int length, int width) {
     return smaller(smaller(length - y, y + K(170)), times(width, f) - absolute(x));
 }
 
-static void hand(const clock_face *p, int w, int h, uint8_t *out, int a, int length, int width, bool sweep) {
+static void hand(const clock_face *p, int w, int h, uint8_t *out, int a, int length, int width, bool sweep,
+                 illumination sun) {
     int sn = fx_sin(a), cs = fx_cos(a), r = p->r;
     colour dark = rgb24(0x804c30), light = rgb24(0xffeed0);
-    colour left = blend(dark, light, (Q + fx_cos(a - Q / 8)) / 2);
-    colour right = blend(dark, light, (Q + fx_cos(a + 3 * Q / 8)) / 2);
+    colour left = blend(dark, light, (Q + fx_cos(a - sun.phase - Q / 8)) / 2);
+    colour right = blend(dark, light, (Q + fx_cos(a - sun.phase + 3 * Q / 8)) / 2);
     int x0 = p->x - times(sn, r / 4), x1 = p->x + times(sn, r);
     int y0 = p->y + times(cs, r / 4), y1 = p->y - times(cs, r);
     int margin = r / 7 + Q;
     int first = larger(0, (smaller(x0, x1) - margin) >> 16),
         last = smaller(w, 1 + ((larger(x0, x1) + margin) >> 16));
     int shiftx = sweep ? K(14) : K(12), shifty = sweep ? K(30) : K(26);
+    if (sun.live) {
+        shiftx = -times(sun.x, sweep ? K(33) : K(29));
+        shifty = -times(sun.y, sweep ? K(33) : K(29));
+    }
     int du = times(shiftx, cs) + times(shifty, sn), dv = times(shiftx, sn) - times(shifty, cs);
     for (int y = larger(0, (smaller(y0, y1) - margin) >> 16);
          y < smaller(h, 1 + ((larger(y0, y1) + margin) >> 16)); y++) {
@@ -434,18 +466,69 @@ static void hand(const clock_face *p, int w, int h, uint8_t *out, int a, int len
     }
 }
 
-static void draw(const im_saver_config *cfg, uint8_t *out, dial_cache *cache, bool wide) {
+/* Map an entire civil date or use the English fixture. No untrusted
+   index reaches a font table. Glyph indices above 127 are private. */
+static bool local_date(const im_saver_config *cfg, char *out) {
+    if (cfg->label_yyyymmdd != (uint32_t)cfg->year * 10000 + cfg->month * 100 + cfg->day) return false;
+    bool letters = false, digits_seen = false;
+    for (int i = 0; i < 24; i++) {
+        unsigned c = cfg->date_label[i];
+        if (!c) {
+            out[i] = 0;
+            return letters && digits_seen;
+        }
+        if (c >= 128) {
+            unsigned k = 0;
+            while (k < sizeof date_extra / sizeof *date_extra && date_extra[k] != c)
+                k++;
+            if (k == sizeof date_extra / sizeof *date_extra) return false;
+            c = 128 + k;
+        }
+        if (!face600[c].advance) return false;
+        letters |= c >= 'A';
+        digits_seen |= c >= '0' && c <= '9';
+        out[i] = (char)c;
+    }
+    return false;
+}
+
+static void glass(const clock_face *f, uint8_t *out, int w, int h, illumination sun) {
+    // Broad off-axis reflection of a window in convex glass.
+    int r = f->r;
+    for (int y = larger(0, (f->y - r) >> 16); y < h && y * Q < f->y + r; y++) {
+        int dy = ratio(y * Q + Q / 2 - f->y, r);
+        for (int x = larger(0, (f->x - r) >> 16); x < w && x * Q < f->x + r; x++) {
+            int dx = ratio(x * Q + Q / 2 - f->x, r);
+            int rr = times(dx, dx) + times(dy, dy);
+            if (rr >= K(888)) continue;
+            int toward = times(dx, sun.x) + times(dy, sun.y);
+            int arc = limit(3 * (toward + rr / 4 - K(330)));
+            int amount = times(sun.reflection, times(arc, limit(10 * (K(888) - rr))));
+            if (amount) over(out + 4 * (y * w + x), rgb24(0xd5eaff), amount);
+        }
+    }
+}
+
+static void draw(const im_saver_config *cfg, uint8_t *out, dial_cache *cache, bool wide, illumination sun) {
     clock_face f;
     if (!layout(cfg, &f, wide)) return;
     int w = cfg->width, h = cfg->height, r = f.r;
     field(&f, w, h, out);
-    place(&f, w, h, out, cache);
-    label(out, w, h, f.tx, f.ty - part(r, 314), part(r, 133), f.date, true, 0xebcfab);
-    label(out, w, h, f.tx, f.ty + part(r, 110), part(r, 590), f.time, false, 0xfff0d5);
-    if (!cfg->hour_24) label(out, w, h, f.tx, f.ty + part(r, 535), part(r, 105), f.period, true, 0xfff0d5);
-    hand(&f, w, h, out, f.hour, K(520), K(52), false);
-    hand(&f, w, h, out, f.minute, K(800), K(38), false);
-    hand(&f, w, h, out, f.second, K(881), K(4), true);
+    place(&f, w, h, out, cache, sun);
+    char localized[24];
+    const char *date = sun.live && local_date(cfg, localized) ? localized : f.date;
+    int size = part(r, 133), span = width_of(date, face600, size);
+    if (span > part(r, 1760)) size = times(size, ratio(part(r, 1760), span));
+    colour figure = blend(rgb24(0), rgb24(0xfff0d5), sun.figures);
+    int ink = (figure.r << 16) | (figure.g << 8) | figure.b;
+    label(out, w, h, f.tx, f.ty - part(r, 314), size, date, true, 0xebcfab);
+    label(out, w, h, f.tx, f.ty + part(r, 110), part(r, 590), f.time, false, ink);
+    if (!cfg->hour_24)
+        label(out, w, h, f.tx, f.ty + part(r, sun.live ? 463 : 535), part(r, sun.live ? 133 : 105), f.period,
+              true, 0xfff0d5);
+    hand(&f, w, h, out, f.hour, K(520), K(52), false, sun);
+    hand(&f, w, h, out, f.minute, K(800), K(38), false, sun);
+    hand(&f, w, h, out, f.second, K(881), K(4), true, sun);
     int m = part(r, 54) + Q;
     for (int y = larger(0, (f.y - m) >> 16); y < h && y * Q < f.y + m; y++)
         for (int x = larger(0, (f.x - m) >> 16); x < w && x * Q < f.x + m; x++) {
@@ -454,9 +537,19 @@ static void draw(const im_saver_config *cfg, uint8_t *out, dial_cache *cache, bo
             over(out + 4 * (y * w + x), rgb24(0xf4c391), edge(K(54) - d, r));
             over(out + 4 * (y * w + x), rgb24(0x10131b), edge(K(28) - d, r));
         }
+    if (sun.reflection) glass(&f, out, w, h, sun);
+    if (sun.exposure != Q) {
+        for (int i = 0; i < w * h; i++)
+            for (int channel = 0; channel < 3; channel++)
+                out[i * 4 + channel] = times(out[i * 4 + channel], sun.exposure);
+    }
+}
+static const illumination fixture = {.exposure = Q, .figures = Q};
+void clock_live_render(const im_saver_config *cfg, uint8_t *pixels) {
+    draw(cfg, pixels, NULL, 4 * cfg->width > 5 * cfg->height, clock_light(cfg));
 }
 void clock_render(const im_saver_config *cfg, uint8_t *pixels) {
-    draw(cfg, pixels, NULL, 4 * cfg->width > 5 * cfg->height);
+    draw(cfg, pixels, NULL, 4 * cfg->width > 5 * cfg->height, fixture);
 }
 static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
     clock_state *s = state;
@@ -467,14 +560,21 @@ static bool init(void *state, size_t capacity, const im_saver_config *cfg) {
     s->cache->builds = 0;
     return true;
 }
-static void paint(const void *state, const im_saver_config *cfg, canvas target, unsigned display_w,
-                  unsigned display_h) {
+static void paint_with(const void *state, const im_saver_config *cfg, canvas target, unsigned display_w,
+                       unsigned display_h, illumination sun) {
     const clock_state *s = state;
     if (cfg->use_test_pattern)
         im_engine_render(cfg, target.data);
     else
         draw(cfg, target.data, clock_bytes(cfg->width, cfg->height) <= s->capacity ? s->cache : NULL,
-             4 * display_w > 5 * display_h);
+             4 * display_w > 5 * display_h, sun);
+}
+static void paint(const void *state, const im_saver_config *cfg, canvas target, unsigned w, unsigned h) {
+    paint_with(state, cfg, target, w, h, fixture);
+}
+static void paint_live(const void *state, const im_saver_config *cfg, canvas target, unsigned w, unsigned h) {
+    paint_with(state, cfg, target, w, h, clock_light(cfg));
 }
 static void idle(void *state) { (void)state; }
 const saver_ops clock_ops = {sizeof(clock_state), _Alignof(clock_state), init, idle, paint, idle};
+const saver_ops clock_live_ops = {sizeof(clock_state), _Alignof(clock_state), init, idle, paint_live, idle};

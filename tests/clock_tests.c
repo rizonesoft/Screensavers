@@ -1,4 +1,5 @@
 #include "clock.h"
+#include "clock_light.h"
 #define CHECK(test, code)                                                                                    \
     do {                                                                                                     \
         if (!(test)) return code;                                                                            \
@@ -104,5 +105,42 @@ int clock_tests(void) {
         *(uint8_t *)&c.use_test_pattern = (uint8_t)i;
         CHECK(!im_engine_validate_config(&c), 222);
     }
+    c.use_test_pattern = 0;
+    c.hour = 12;
+    front.w = 192;
+    c.time_ms = 0;
+    CHECK(saver_init(&a, clock_live_ops, states[0], size, c, 60) &&
+              saver_init(&b, clock_live_ops, states[1], size, c, 60),
+          223);
+    for (unsigned i = 0; i < 100; i++) {
+        c.time_ms = i * 36000;
+        c.width = front.w = ref.w = i == 50 ? 150 : 192;
+        a.ops.paint(a.state, &c, front, c.width, c.height);
+        clock_live_render(&c, ref.data);
+        for (unsigned j = 0; j < c.width * c.height * 4; j++)
+            CHECK(front.data[j] == ref.data[j], 224);
+        b.ops.paint(b.state, &c, scratch, c.width, c.height);
+        a.ops.paint(a.state, &c, front, c.width, c.height);
+        CHECK(clock_dial_builds(a.state) == i + 1 && clock_dial_builds(b.state) == i + 1, 225);
+    }
+    c.still_clock = 1;
+    c.time_ms = 0;
+    CHECK(clock_light(&c).exposure == 65536, 226);
+    c.hour = 0;
+    clock_live_render(&c, front.data);
+    CHECK(clock_light(&c).exposure == 32768, 226);
+    for (unsigned i = 0; i < front.bytes; i++)
+        CHECK(i % 4 == 3 ? front.data[i] == 255 : front.data[i] <= 128, 226);
+    c.label_yyyymmdd = 20270101;
+    for (unsigned i = 0; i < 24; i++)
+        c.date_label[i] = 'X';
+    clock_live_render(&c, ref.data);
+    CHECK(same(front, ref), 227);
+    c.date_label[0] = 0xd800;
+    c.date_label[1] = 0;
+    clock_live_render(&c, ref.data);
+    CHECK(same(front, ref) && states[0][size] == 99, 228);
+    saver_end(&a);
+    saver_end(&b);
     return 0;
 }

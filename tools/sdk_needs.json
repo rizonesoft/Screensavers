@@ -6,6 +6,12 @@
       "include/impossible/window.h": ["im_window_open_fullscreen", "im_window_open_child", "im_window_hide_cursor"]
     }
   },
+  "short-date": {
+    "what": "System date API from Impossible SDK D06 T01 §13, Heliograph 1797790756146068-28cea2",
+    "api": {
+      "include/impossible/base.h": ["im_short_date"]
+    }
+  },
   "gpu": {
     "what": "Direct3D 11 drawing for the savers: depth, samples, smaller levels, a 3D noise texture, instanced draws and textures read in the vertex shader",
     "header": ["IM_GPU_LOST"],

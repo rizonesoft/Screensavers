@@ -2,6 +2,7 @@
 """Whether Impossible SDK has what a Need of the plan waits for: exit 0 when it has.
 
     python3 tools/sdk_ready.py windows    public host primitives for the Windows saver
+    python3 tools/sdk_ready.py short-date    regional Clock dates
     python3 tools/sdk_ready.py gpu    the probe of the Need sdk-gpu in todo/plan.json
 
 tools/sdk_needs.json lists what is needed. It is looked for in one commit, the SDK's main on GitHub, never in its

@@ -8,7 +8,7 @@
 #include <impossible/base.h>
 
 static const saver_ops *const painters[IM_SAVER_COUNT] = {&silk_ops,      &aurora_ops,    &drift_live_ops,
-                                                          &starfield_ops, &glyphfall_ops, &clock_ops};
+                                                          &starfield_ops, &glyphfall_ops, &clock_live_ops};
 
 static bool buffers(player *p, unsigned w, unsigned h) {
     size_t bytes = (size_t)w * h * 4;

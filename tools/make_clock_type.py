@@ -25,7 +25,9 @@ def glyphs(weight, em, chars):
     tt = io.BytesIO()
     font.save(tt)
     data = io.BytesIO(
-        subprocess.check_output([sys.argv[1], str(em), chars], input=tt.getvalue())
+        subprocess.check_output(
+            [sys.argv[1], str(em), *(str(ord(c)) for c in chars)], input=tt.getvalue()
+        )
     )
     n = em * 5 // 4
     for char in chars:
@@ -38,16 +40,25 @@ def glyphs(weight, em, chars):
 
 def header():
     yield "/* SDK Selenium coverage from tools/make_clock_type.py. See licenses/Selenium-UI.txt. */"
+    extra = (
+        "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞĀĂĄĆĊČĎĐĒĖĘĚĞĠĢĦĪĮİĶĹĻĽŁŃŅŇŌŐŒŔŘŚŞŠŢŤŪŮŰŲŹŻŽȘȚ"
+    )
+    yield (
+        "static const uint16_t date_extra[] = {"
+        + ",".join(str(ord(c)) for c in extra)
+        + "};"
+    )
     rows, edges = [], []
     for weight, em, chars in [
         (300, 1024, "0123456789:"),
-        (600, 256, " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+        (600, 256, " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,-" + extra),
     ]:
-        yield f"static const letter face{weight}[128] = {{"
+        yield f"static const letter face{weight}[{256 if weight == 600 else 128}] = {{"
         for char, advance, image in glyphs(weight, em, chars):
             ys = np.nonzero(image.max(axis=1))[0]
             top, end = (ys[0], ys[-1] + 1) if len(ys) else (em, em)
-            yield f"    ['{char}'] = {{{advance},{top - em},{end - em},{len(rows)}}},"
+            key = repr(char) if char.isascii() else str(128 + extra.index(char))
+            yield f"    [{key}] = {{{advance},{top - em},{end - em},{len(rows)}}},"
             for line in image[top:end]:
                 rows.append(len(edges))
                 stops = np.flatnonzero(np.diff((line >= 128).astype(int)))

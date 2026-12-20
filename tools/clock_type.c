@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     im_font font;
     im_allocator alloc = {allocate, resize, release, NULL};
     size_t len = fread(data, 1, sizeof data, stdin);
-    if (argc != 3 || !im_font_init(&font, data, len) || im_font_get_metrics(&font).units_per_em != 2048)
+    if (argc < 3 || !im_font_init(&font, data, len) || im_font_get_metrics(&font).units_per_em != 2048)
         return 1;
     int em = atoi(argv[1]);
     if (em < 16 || em > 2048) return 2;
@@ -33,8 +33,8 @@ int main(int argc, char **argv) {
     uint32_t *pixels = calloc(n * n, sizeof *pixels);
     if (!pixels) return 3;
     im_surface surface = {.width = n, .height = n, .stride = n, .pixels = pixels, .scale = 65536};
-    for (const char *p = argv[2]; *p; ++p) {
-        uint16_t id = im_font_glyph_index(&font, *p);
+    for (int i = 2; i < argc; ++i) {
+        uint16_t id = im_font_glyph_index(&font, strtoul(argv[i], NULL, 10));
         im_glyph_metrics metrics;
         memset(pixels, 0, n * n * sizeof *pixels);
         if (!id || !im_font_glyph_metrics(&font, id, &metrics) ||

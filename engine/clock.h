@@ -9,7 +9,8 @@ typedef struct {
 
 bool clock_layout(const im_saver_config *cfg, clock_face *face);
 void clock_render(const im_saver_config *cfg, uint8_t *pixels);
-extern const saver_ops clock_ops;
+extern const saver_ops clock_ops, clock_live_ops;
+void clock_live_render(const im_saver_config *cfg, uint8_t *pixels);
 /* Supply this much aligned state for the largest planned canvas.
    A larger dial still renders correctly without retaining the image. */
 size_t clock_bytes(unsigned w, unsigned h);
