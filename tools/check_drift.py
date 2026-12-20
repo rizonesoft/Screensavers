@@ -545,7 +545,59 @@ def finishing(lib, t):
     )
 
 
+def transitions(lib):
+    moments = json.loads(
+        subprocess.check_output(
+            ["node", "tools/scene_reference.mjs", "--transitions"], cwd=ROOT
+        )
+    )
+    assert [r[0] for r in moments] == [
+        minute * 60000 + dt for minute in range(1, 10) for dt in (-1, 0, 1)
+    ]
+    total = 0
+    for ms, rows in moments:
+        assert lib.setup(ms)
+        got = np.zeros((420, 27), np.int32)
+        n = lib.school_at(ms, ptr(got))
+        got = got[:n]
+        actual = {tuple(r[:2]): r for r in got}
+        expected = {}
+        for kind, index, x, y, z, px, py, depth, size in rows:
+            # The painter retains a full body margin for partially visible fins.
+            margin = max(1, 2 * size * 540 / depth)
+            if (
+                depth >= 0.2
+                and -margin <= px <= 960 + margin
+                and -margin <= py <= 540 + margin
+            ):
+                expected[kind, index] = (x, y, z, px, py, depth)
+        assert len(actual) == n and actual.keys() == expected.keys(), (
+            ms,
+            actual.keys() ^ expected.keys(),
+        )
+        for key, (x, y, z, px, py, depth) in expected.items():
+            a = actual[key]
+            assert max(abs(a[5:8] / Q - [x, y, z])) < 0.0001, (
+                ms,
+                key,
+                a[5:8] / Q,
+                [x, y, z],
+            )
+            assert abs(a[4] / Q - depth) < 0.002
+            assert max(abs(a[2:4] / 16 - [px, py])) < 0.15, (
+                ms,
+                key,
+                a[2:4] / 16,
+                [px, py],
+            )
+        total += n
+    print(
+        total, "individual swimmer projections verified across nine minute boundaries"
+    )
+
+
 def motion(lib):
+    transitions(lib)
     for ms in (59000, 38000, 140000, 345000, 490000):
         frames = np.stack(
             [render(lib, 320, 180, ms + round(i * 1000 / 60)) for i in range(121)]

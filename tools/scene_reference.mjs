@@ -32,6 +32,20 @@ const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u]
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0)
 const axis=unit([.25,.8,.55])
 const q=x=>Math.round(x*2**40)
+if(process.argv[2]==='--transitions'){
+  const moments=[]
+  for(let minute=1;minute<=9;minute++)for(const delta of [-1,0,1]){
+    const ms=60000*minute+delta,t=ms/1000,cam=ref.view(t,960,540)
+    const rows=ref.chooseCompany(t).flatMap(({kind,age})=>animals(kind,t,age).map((v,i)=>{
+      const p=v.slice(0,3).map((a,j)=>a-cam[j]),depth=dot(p,cam.slice(3,6))
+      const x=480+450*dot(p,cam.slice(6,9))/depth,y=270-450*dot(p,cam.slice(9,12))/depth
+      return [ref.KINDS.indexOf(kind),i,...v.slice(0,3),x,y,depth,v[7]]
+    }))
+    moments.push([ms,rows])
+  }
+  await new Promise(resolve=>process.stdout.write(JSON.stringify(moments),resolve))
+  process.exit(0)
+}
 const row=(...values)=>console.log('    {'+values.join(',')+'},')
 const table=(name,width)=>console.log('};\nstatic const int64_t '+name+'[]['+width+'] = {')
 console.log('/* Reference outputs from tools/scene_reference.mjs */')
