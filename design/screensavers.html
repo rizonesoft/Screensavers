@@ -261,14 +261,44 @@ function mesh(sets,instances){
 }
 const seeds=n=>Array.from({length:n*8},rand)
 
-// ---------------------------------------------------------------- Silk: the approved picture, per pixel on the GPU
+// ---------------------------------------------------------------- Silk: the approved picture, per pixel on the GPU, and the air that moves it
+// silkLive is the strength of the living Silk: 0 draws the approved picture alone, 1 adds gusts of air, shade between the ribbons and light on their
+// slopes. It is 0 until the painters draw it (todo/01-savers/TODO-03-living-scenes.md). Open this page with #living, or press L, to see it at 1.
+let silkLive=/living/.test(location.hash)?1:0
 function silk(t){present((w,h)=>{
  screen(w,h)
- use(program('silk',FULL,HEAD+NOISE+`in vec2 uv;out vec4 o;uniform vec2 res;uniform float t;
- void main(){float x=uv.x,y=1.-uv.y,H=res.y;
- vec3 c=y<.5?mix(vec3(1,3,22),vec3(5,22,69),y*2.):mix(vec3(5,22,69),vec3(2,9,30),y*2.-1.);
- float r=min(1.,length((vec2(x,y)-vec2(.63,.45))*res/(vec2(.65,.8)*res)));c=mix(c,vec3(0,81,213),.37*(1.-r)*(1.-r));
- for(int m=0;m<4;m++){float fm=float(m),ph=t*.136+fm*1.72;bool front=m==3;float th=5.1*x+ph;
+ use(program('silk',FULL,HEAD+NOISE+`in vec2 uv;out vec4 o;uniform vec2 res;uniform float t,live;
+ const float G=29.;
+ // The air at bx for ribbon f: x is the gust's strength, y its ripple, z the sag after it has passed. Time is cut into slots of G seconds with at most one gust each.
+ vec3 gust(float bx,float f,float hw){vec3 g=vec3(0);
+  for(int j=0;j<2;j++){float k=floor(t/G)-float(j);if(k<0.||h1(vec2(k,0.))>=.8)continue;
+   float A=.5+.5*h1(vec2(k,1.)),age=t-k*G-7.*h1(vec2(k,2.)),dir=h1(vec2(k,3.))<.7?-1.:1.,sp=.11+.06*h1(vec2(k,4.));if(age<=0.)continue;
+   float d=dir*(.5-dir*(min(hw,1.5)+.14)+dir*sp*age-bx),a=A*(.55+.45*h1(vec2(k,6.+f))),en=a*smoothstep(-.10,.04,d)*(1.-smoothstep(.06,.80,d));
+   g+=vec3(en,en*(.62*sin(22.*bx-dir*4.*age+f*2.1)+.38*sin(41.*bx-dir*6.5*age+f*4.7)),a*smoothstep(.55,.95,d)*(1.-smoothstep(.95,1.5,d)));}
+  return vec3(min(g.x,1.),g.yz);}
+ // Ribbon m at bx, in units of the 16:9 box: x its approved centre, y its approved width, z how far the air lifts it, w how much the air widens it. e is the gust.
+ vec4 ribbon(int m,float bx,float hw,out vec2 e){float f=float(m),ph=t*.136+f*1.72,th=5.1*bx+ph;
+  float ce=.53+.16*sin(th)+.073*sin(2.1*th-ph*.62)+.047*cos(bx*8.-ph*.72);
+  if(m==3)ce=.56+.226*cos(3.91*bx-t*.14-.12)+.042*sin(bx*8.+t*.22);
+  vec3 g=live>0.?gust(bx,f,hw):vec3(0);e=g.xy;
+  return vec4(ce,.12+.088*cos(bx*6.84+ph)+.032*sin(bx*14.-ph),live*(.040*g.x+.0060*g.y-.014*g.z),1.+live*.24*g.x);}
+ // The living ribbon's width and its upper edge.
+ float wide(vec4 r,float U){return max(3./U,r.y*r.w);}
+ float top(vec4 r,float U){return r.x-r.z-.48*wide(r,U);}
+ void main(){
+ // The cloth keeps its proportions on every screen. U is the height in pixels of the 16:9 box it is laid out in and K the share of that box's width in view;
+ // bx and by are the pixel's place in that box. On a 16:9 screen the box is the screen.
+ float U=min(res.y,res.x*.9),K=res.x*9./(U*16.),hw=.5*K,bx=.5+(uv.x-.5)*K,sy=1.-uv.y,by=.5+(sy-.5)*res.y/U;
+ vec3 c=sy<.5?mix(vec3(1,3,22),vec3(5,22,69),sy*2.):mix(vec3(5,22,69),vec3(2,9,30),sy*2.-1.);
+ vec2 gc=vec2(.63,.45)+live*vec2(.05*sin(t*.021),.03*sin(t*.017+1.3));
+ float r=min(1.,length((vec2(uv.x,sy)-gc)*res/(vec2(.65,.8)*res)));c=mix(c,vec3(0,81,213),.37*(1.-r)*(1.-r));
+ vec4 rb[4];vec2 ge[4];float sl[4];
+ for(int m=0;m<4;m++){rb[m]=ribbon(m,bx,hw,ge[m]);sl[m]=0.;
+  if(live>0.){vec2 e;sl[m]=(top(ribbon(m,bx+.004,hw,e),U)-top(ribbon(m,bx-.004,hw,e),U))*70.3125;}}
+ for(int m=0;m<4;m++){
+  // The approved equations follow unchanged. The air only changes the place they are asked about: x and H are the box's, and y is moved by the lift and the widening.
+  float x=bx,H=U,y=rb[m].x+(by-rb[m].x+rb[m].z)/rb[m].w;
+  float fm=float(m),ph=t*.136+fm*1.72;bool front=m==3;float th=5.1*x+ph;
   float ce=.53+.16*sin(th)+.073*sin(2.1*th-ph*.62)+.047*cos(x*8.-ph*.72);
   if(front)ce=.56+.226*cos(3.91*x-t*.14-.12)+.042*sin(x*8.+t*.22);
   float wd=max(3.,(.12+.088*cos(x*6.84+ph)+.032*sin(x*14.-ph))*H),edge=ce*H-wd*.48;
@@ -281,8 +311,12 @@ function silk(t){present((w,h)=>{
   mesh+=.030*(vn(vec2(q0*300.,x*3.1+fm*3.))-.5)*smoothstep(.5,.12,fw*300.);
   float pearl=.72*exp(-u*4.8)+.42*exp(-u*80.)+exp(-cu*cu*42.)*.19;
   float aa=min(1.,u*wd*.68),v1=aa*(.17+pearl+mesh)*(.24+shine)*min(1.,(2.3-u)*.94);
+  if(live>0.){float sh=1.;
+   // A nearer ribbon shades this one a little below itself, a slope turned to the upper left is lighter, and a gust lifts the sheen and runs its ripples along the cloth as bands of light.
+   for(int n=m+1;n<4;n++){float vs=(by-.014-top(rb[n],U))/wide(rb[n],U);sh*=1.-live*.17*smoothstep(0.,.10,vs)*(1.-smoothstep(1.7,2.3,vs));}
+   v1*=sh*(1.-live*.22*clamp(sl[m]*1.6,-1.,1.))*(1.+live*(.10*ge[m].x+.20*ge[m].y));}
   if(v>=0.&&v<=2.3)c=c*(1.-aa*(front?.72:.58)*exp(-u*1.9))+v1*vec3(24.+78.*shine,front?184.:82.+61.*shine,286);c=min(c,255.);}
- o=vec4((c+ign(gl_FragCoord.xy)-.5)/255.,1);}`),{res:[w,h],t})
+ o=vec4((c+ign(gl_FragCoord.xy)-.5)/255.,1);}`),{res:[w,h],t,live:silkLive})
  full()
 })}
 
@@ -1189,6 +1223,7 @@ stage.onclick=closeScene
 document.onkeydown=e=>{
  if(e.target.matches('select,textarea'))return
  if(e.key==='Escape')closeScene()
+ if(e.key==='l'||e.key==='L'){silkLive=silkLive?0:1;force=true}
  if(active<0)return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){active=(active+(e.key==='ArrowLeft'?5:1))%6;force=true}
  if(e.code==='Space'){e.preventDefault();pause()}

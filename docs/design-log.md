@@ -64,3 +64,39 @@ Measured in headless Chromium SwiftShader and Firefox (`tests/test_drift_life.py
 - Silhouettes, motion, and variation (`tests/test_drift_life.py`): production WebGL meshes rendered at 30 px confirm 3 schooling kinds (IoU `< 0.72`) and 3 hunters (IoU `< 0.75`) are pairwise distinguishable as plain shadows, live rendered frames prove turtle front flippers row across stroke phases and jellyfish bells contract and rise on pulse, schools and manta enter off-screen (`0` visible pixels at `age = 0`), per-instance lengths spread `>= 15%` with 250 unique yellowline individuals across both schools, and rolling 2-minute windows show 3 to 5 visible kinds (never all 9 in one frame).
 - Isolation, fallback, and browsers: cached canonical seed arrays (`skySeeds`, `yellowlineSeeds`, `snowSeeds`, `starSeeds`) and per-kind `kindSeeds` keep Drift and Starfield bit-exact across navigation order and real `WEBGL_lose_context`/`webglcontextrestored`; `design/check_preview.py` readers serialize under `_DirLock` and recover interrupted transactions; Firefox renders Drift with zero WebGL errors; Edge verification tracked in `D01 T04 §5`; hardware 1080p/4K re-measurement tracked in `D01 T02 §14`.
 - One-shot Opus visual design check (2026-12-17): ran on the initial Drift frames and returned `DESIGN: findings` (minute-boundary jumps, weak turtle silhouette, tuna/jack similarity, bannerfish clumping, thin jellyfish tentacles, barracuda gill ring); every finding was resolved in the final `design/screensavers.html` build, verified on the 5 final reference frames (`drift-{3,38,140,345,490}.png`) and the production-mesh species sheet (`drift-species-sheet.png`).
+
+## 2026-12-20: Living Silk (`D01 T03 §17`)
+
+Operator words (2026-12-20): "Let's fix and enhance each screensaver, one by one." He was shown the living Silk as a before and after video and said: "Yes, bring it in".
+
+Added to the `silk` program in `design/screensavers.html`, behind the strength `silkLive` (uniform `live`): gusts of air that enter at one side, lift and widen the ribbons, run ripples along them and let them sag and settle; shade from nearer ribbons on farther ones; light on the slopes; a slow drift of the field's glow. Fixed at every strength: the cloth is laid out in a 16:9 box, so a tall, square or ultrawide screen shows it in its own proportions, where the page before squeezed or stretched it with the screen. The approved equations between `float fm=` and `float pearl=` are byte for byte what they were, because `tools/check_silk.py` reads them: the air changes only the row they are asked about and the light after them. The numbers are in `design/SPEC.md` "The living Silk". `silkLive` is 0 in the page until the painters draw the living Silk, so every check that draws the page still sees the approved picture; open the page with `#living` or press L to see it.
+
+These pictures are mockups to build towards and to compare with, not reference frames: they were drawn from the page's own shader by Mesa llvmpipe (OpenGL 4.5 core, `#version 300 es`), because no browser was to hand. `D01 T03 §17` draws the page in Chromium, checks them and writes the reference frames.
+
+| State | Picture |
+| --- | --- |
+| 12 s, a gust from the right, living | ![Living](design-log/silk-living/silk-living-12.png) |
+| 38 s, approved | ![Approved](../design/frames/silk-38.png) |
+| 38 s, a second gust, living | ![Living](design-log/silk-living/silk-living-38.png) |
+| 70 s, a gust from the left, living | ![Living](design-log/silk-living/silk-living-70.png) |
+| 140 s, approved | ![Approved](../design/frames/silk-140.png) |
+| 140 s, still air, living | ![Living](design-log/silk-living/silk-living-140.png) |
+
+| Screen at 38 s | Picture |
+| --- | --- |
+| 540 x 960, before | ![Before](design-log/silk-living/silk-38-tall-before.png) |
+| 540 x 960, after | ![After](design-log/silk-living/silk-living-38-tall.png) |
+| 720 x 720, before | ![Before](design-log/silk-living/silk-38-square-before.png) |
+| 720 x 720, after | ![After](design-log/silk-living/silk-living-38-square.png) |
+| 1720 x 720, before | ![Before](design-log/silk-living/silk-38-wide-before.png) |
+| 1720 x 720, after | ![After](design-log/silk-living/silk-living-38-wide.png) |
+
+Measured on Mesa llvmpipe with the page's shader source, 2026-12-20:
+- Strength 0 against the shader before the change, at 3, 38, 61.7 and 140 seconds: at most 0.0008 percent of pixels differ at 960 x 540, 0.0020 percent at 1920 x 1080 and 0.0023 percent at 3840 x 2160, each by one step of 255 (the box arithmetic rounds differently).
+- Strength 0 against `design/frames/` with the limits of `LIMITS["silk"]` (0.1, 0.02, 0.01, 0.2): `silk-3` 0.040, 0.000, 0.000, mean 0.017; `silk-38` 0.006, 0.000, 0.000, mean 0.013; `silk-140` 0.021, 0.000, 0.000, mean 0.017. The shader before the change gives the same numbers on this renderer.
+- Strength 1 against strength 0 over ten minutes (300 frames two seconds apart, 640 x 360): the ten-minute mean of each of 16 x 9 tiles differs by at most 5.05 steps (the largest difference in a single frame is 43.6, inside a gust); the whole-frame mean is 43.13 against 44.29; the blue channel is at 255 in 0.45 percent of pixels on average and 2.83 at most, against 0.43 and 1.56.
+- Flash rule, strength 1, 40 seconds at 60 frames a second across two gusts: the mean of any quarter of the screen, and of the whole, changes by at most 0.113 steps between two frames, under 7 steps a second, where a flash is 25.5 steps three times a second.
+- The gusts of the design's seed in the first two minutes: 6.7 to 21.7 s from the right, 32.9 to 44.4 s from the right, 61.8 to 78.9 s from the left, 88.9 to 102.8 s from the right; slot 14 (406 to 435 s) has none.
+- `tools/check_silk.py` builds its probe from the page's text: the slice it takes is unchanged and its probe shader still compiles from the new page. `tests/test_shaders.py` still counts 24 programs.
+- Cost on this software renderer, 1920 x 1080: 47 ms a frame approved, 205 ms living, because the fragment shader works the gust out per pixel; a painter works it out once per column.
+- Not checked here: the page in a browser (the change to its script is the `silkLive` variable, the `live` uniform and the L key; `node --check` passes), any graphics card, and the HLSL in `src/gpu/silk.hlsl`, which still draws the approved picture alone.
