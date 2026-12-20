@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: Screensavers
+          fetch-depth: 0  # the design tests compare frames against earlier commits
       - name: The pinned SDK commit
         id: sdk
         shell: bash
