@@ -121,11 +121,11 @@ Silk is approved. Compute ribbon geometry once per column. Curl, coverage and th
 1. Write `engine/silk.c`. Done when: its frames pass the GPU limits of `design/check_preview.py`.
 2. Cover it in tests registered from `tests/engine_tests.c`. Done when: the checks fail on a planted fault.
 
-- [ ] Work out centre, width, curl and shine of the four ribbons per column in `engine/silk.c` (`design/SPEC.md` "Silk"). Done when: each equals the page's value within 1 in 4,096 at 200 columns and 5 times. Cheaper substitute: a looped picture.
-- [ ] Blend field, glow and ribbons per pixel in the page's order in `engine/silk.c`. Done when: the three silk states pass `python3 design/check_preview.py --candidate DIR --savers silk` at 960 x 540 and with independent `--size` and `--out` page references via `--frames` at 1080p and 4K at its own limits. Cheaper substitute: a gradient.
-- [ ] Draw the thread noise at 46, 128 and 300 cycles with its fade in `engine/silk.c`. Done when: no ring pattern: the strongest single frequency in a ribbon holds under 5 percent of its energy. Cheaper substitute: evenly spaced lines.
-- [ ] Dither below one step in `engine/silk.c`. Done when: no vertical run of equal RGB values longer than 24 pixels crosses the top field at 3840 x 2160. Cheaper substitute: no dither.
-- [ ] Measure the live frame in a host benchmark. Done when: a 1920 x 1080 frame takes under 12 ms on one core of the reference machine, or the painter draws at the size that does. Cheaper substitute: an unmeasured claim.
+- [x] Work out centre, width, curl and shine of the four ribbons per column in `engine/silk.c` (`design/SPEC.md` "Silk"). Done when: each equals the page's value within 1 in 4,096 at 200 columns and 5 times. Cheaper substitute: a looped picture.
+- [x] Blend field, glow and ribbons per pixel in the page's order in `engine/silk.c`. Done when: the three silk states pass `python3 design/check_preview.py --candidate DIR --savers silk` at 960 x 540 and with independent `--size` and `--out` page references via `--frames` at 1080p and 4K at its own limits. Cheaper substitute: a gradient.
+- [x] Draw the thread noise at 46, 128 and 300 cycles with its fade in `engine/silk.c`. Done when: no ring pattern: the strongest single frequency in a ribbon holds under 5 percent of its energy. Cheaper substitute: evenly spaced lines.
+- [x] Dither below one step in `engine/silk.c`. Done when: no vertical run of equal RGB values longer than 24 pixels crosses the top field at 3840 x 2160. Cheaper substitute: no dither.
+- [x] Measure the live frame in a host benchmark. Done when: a 1920 x 1080 frame takes under 12 ms on one core of the reference machine, or the painter draws at the size that does. Cheaper substitute: an unmeasured claim.
 - [ ] Commit: `engine: silk`
 
 **Test checkpoint:** `python3 tools/check_frames.py silk` exits 0 on frames drawn by the built program, and fails when the painter is translated by one pixel.

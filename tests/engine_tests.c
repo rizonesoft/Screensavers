@@ -69,10 +69,13 @@ static int numeric_tests(void) {
 int frame_tests(void);
 int scene_tests(void);
 
+int silk_tests(void);
+
 int im_main(void) {
     int error = numeric_tests();
     if (!error) error = frame_tests();
     if (!error) error = scene_tests();
+    if (!error) error = silk_tests();
     if (error) return error;
     if (engine_version() != 0) return 1;
     if (!im_engine_valid_date_time(2024u, 2u, 29u, 23u, 59u, 59u)) return 2;
@@ -99,6 +102,9 @@ int im_main(void) {
     if (!im_engine_render(&cfg, buf_a)) return 5;
     if (!im_engine_render(&cfg, buf_b)) return 6;
     if (memcmp(buf_a, buf_b, sizeof(buf_a)) != 0) return 7;
+    cfg.seed = UINT32_MAX;
+    if (!im_engine_render(&cfg, buf_b) || memcmp(buf_a, buf_b, sizeof(buf_a))) return 174;
+    cfg.seed = IM_SAVER_DEFAULT_SEED;
 
     cfg.time_ms = 38000ULL;
     if (!im_engine_render(&cfg, buf_b)) return 8;
