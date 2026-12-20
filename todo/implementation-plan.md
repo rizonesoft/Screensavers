@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 5 | Checklist items: 43
+Sections: 6 | Checklist items: 56
 
 | Status | Reference   | Deliverable                              | Needs | Items |
 | ------ | ----------- | ---------------------------------------- | ----- | ----- |
@@ -17,6 +17,7 @@ Sections: 5 | Checklist items: 43
 | [x]    | D01 T03 §13 | Real mountains for Aurora                | none  | 10    |
 | [x]    | D01 T03 §14 | More kinds of life in Drift              | none  | 10    |
 | [x]    | D01 T02 §1  | Every shader through the pinned compiler | none  | 8     |
+| [ ]    | D01 T03 §17 | Living Silk proved in the design page    | none  | 13    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -72,23 +73,26 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 13 | Checklist items: 86
+Sections: 16 | Checklist items: 123
 
-| Status | Reference   | Deliverable                             | Needs                                  | Items |
-| ------ | ----------- | --------------------------------------- | -------------------------------------- | ----- |
-| [x]    | D01 T03 §1  | A simulated school                      | none                                   | 7     |
-| [ ]    | D01 T03 §2  | Fish that never pass through each other | none                                   | 6     |
-| [ ]    | D01 T03 §3  | Swimming as a fish swims                | none                                   | 7     |
-| [ ]    | D01 T03 §4  | A school that answers                   | none                                   | 6     |
-| [ ]    | D01 T03 §5  | Light on moving fish                    | windows-host, display-session, sdk-gpu | 8     |
-| [ ]    | D01 T03 §6  | Water that feels the fish               | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §7  | Silk that hangs and catches air         | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §8  | A night of northern lights              | windows-host, display-session, sdk-gpu | 7     |
-| [ ]    | D01 T03 §9  | Places to fly through                   | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §10 | Rain that comes in showers              | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §11 | A clock in living light                 | sdk-short-date                         | 7     |
-| [ ]    | D01 T03 §15 | Schools that behave like real schools   | none                                   | 10    |
-| [ ]    | D01 T03 §16 | A slow glide through the fjord          | windows-host, display-session, sdk-gpu | 7     |
+| Status | Reference   | Deliverable                              | Needs                                  | Items |
+| ------ | ----------- | ---------------------------------------- | -------------------------------------- | ----- |
+| [x]    | D01 T03 §1  | A simulated school                       | none                                   | 7     |
+| [ ]    | D01 T03 §2  | Fish that never pass through each other  | none                                   | 6     |
+| [ ]    | D01 T03 §3  | Swimming as a fish swims                 | none                                   | 7     |
+| [ ]    | D01 T03 §4  | A school that answers                    | none                                   | 6     |
+| [ ]    | D01 T03 §5  | Light on moving fish                     | windows-host, display-session, sdk-gpu | 8     |
+| [ ]    | D01 T03 §6  | Water that feels the fish                | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T03 §8  | A night of northern lights               | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T03 §9  | Places to fly through                    | windows-host, display-session, sdk-gpu | 6     |
+| [ ]    | D01 T03 §10 | Rain that comes in showers               | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T03 §11 | A clock in living light                  | sdk-short-date                         | 7     |
+| [ ]    | D01 T03 §15 | Schools that behave like real schools    | none                                   | 10    |
+| [ ]    | D01 T03 §16 | A slow glide through the fjord           | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T03 §18 | Silk in its true shape on every screen   | none                                   | 8     |
+| [ ]    | D01 T03 §19 | Gusts of air through Silk on the CPU     | none                                   | 12    |
+| [ ]    | D01 T03 §20 | Shade and slope light on the living Silk | none                                   | 12    |
+| [ ]    | D01 T03 §7  | Living Silk on the GPU                   | windows-host, display-session, sdk-gpu | 10    |
 
 ### Phase 5: Release and Impossible OS
 
@@ -109,6 +113,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 16/54 verified sections, 3 ready to run now.
+Progress: 16/58 verified sections, 4 ready to run now.
 
-Checklist: 127/336 items completed (includes Commit items).
+Checklist: 127/386 items completed (includes Commit items).

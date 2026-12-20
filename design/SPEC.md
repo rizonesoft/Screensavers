@@ -8,7 +8,7 @@ This is the contract between the design and the programs. `screensavers.html` dr
 
 | Saver | Standing on 2026-12-17 | Binding |
 | --- | --- | --- |
-| Silk | Approved by the operator | Picture and motion |
+| Silk | Approved by the operator; living Silk accepted 2026-12-20 | Picture and motion |
 | Glyphfall | Approved, colour `#248CFF` | Picture and motion |
 | Clock | Approved | Picture and motion |
 | Aurora | Pending in the last review, accepted as the import baseline | Picture and motion |
@@ -55,11 +55,25 @@ The random numbers are `rand()` with seed 12345 and the whole-number hashes `h1`
 
 ## Silk
 
-Four ribbons of blue cloth cross a near-black field. One, in front, is brighter and greener.
+Four ribbons of blue cloth cross a near-black field. One, in front, is brighter and greener. Air moves them.
 
 - Program `silk`. Colours are in steps of 255 and are not tone mapped: field `(1,3,22)` to `(5,22,69)` to `(2,9,30)` top to bottom, with a glow of `(0,81,213)`.
 - The ribbon's centre, width, curl and shine are sums of sines of the column and `t`; each is constant down a column, so a painter may work them out once per column.
 - The weave is irregular thread noise at 46, 128 and 300 cycles that fades before it can alias. Evenly spaced rings are the fault it replaced.
+
+### The living Silk
+
+Imported 2026-12-20. The operator saw it as a video (`docs/design-log.md`, 2026-12-20) and said "Yes, bring it in". The page draws it when `silkLive` is 1 (open the page with `#living`, or press L) and draws the approved picture alone when it is 0, which it is until the painters draw the living one (`todo/01-savers/TODO-03-living-scenes.md` §17 to §20 and §7). The shader takes the strength as the uniform `live`, and every addition below is multiplied by it, so strength 0 is the approved picture and the three approved frames go on proving the painter.
+
+- **The box.** The cloth is laid out in a 16:9 box and keeps its proportions on every screen. `U = min(height, width * 0.9)` is the box's height in pixels and `K = width * 9 / (U * 16)` the share of its width in view. A pixel at screen fractions `(sx, sy)`, `sy` from the top, is at `bx = 0.5 + (sx - 0.5) * K` and `by = 0.5 + (sy - 0.5) * height / U` in the box. The approved equations read `bx` for their `x`, `U` for their `H` and box heights for their `y`. On a 16:9 screen the box is the screen and nothing changes. A wider screen shows more of the cloth to the sides, a taller one more field above and below. The field's gradient and glow stay in screen fractions. This holds at every strength: it is a fix, not an effect.
+- **Gusts.** Time is cut into slots of `G = 29` seconds, slot `k = floor(t / G)`, and a pixel reads slots `k` and `k - 1`, never one below 0. The whole-number hash `h1(k, j)` of the page's `NOISE` gives each slot its gust: there is one when `h1(k,0) < 0.8`; its strength is `A = 0.5 + 0.5 * h1(k,1)`; it starts `7 * h1(k,2)` seconds into the slot; it runs right to left when `h1(k,3) < 0.7` and left to right otherwise (`dir` is -1 or +1); its speed is `sp = 0.11 + 0.06 * h1(k,4)` box widths a second; ribbon `m` takes the share `0.55 + 0.45 * h1(k, 6 + m)` of it.
+- **The front.** With `age` the seconds since the gust began and `hw = K / 2`, the front is at `xf = 0.5 - dir * (min(hw, 1.5) + 0.14) + dir * sp * age`, and `d = dir * (xf - bx)` is how far behind the front the column is. The gust there is `en = A * share * smoothstep(-0.10, 0.04, d) * (1 - smoothstep(0.06, 0.80, d))`, its ripple `en * (0.62 * sin(22 * bx - dir * 4 * age + 2.1 * m) + 0.38 * sin(41 * bx - dir * 6.5 * age + 4.7 * m))`, and the sag after it `A * share * smoothstep(0.55, 0.95, d) * (1 - smoothstep(0.95, 1.5, d))`. The two slots add, and the sum of `en` is held to 1.
+- **What a gust does.** It lifts the ribbon by `0.040 * en + 0.0060 * ripple - 0.014 * sag` box heights and widens it by the factor `1 + 0.24 * en` about its centre. The approved equations are not changed for this: they are asked about the row `y = ce + (by - ce + lift) / widening`, where `ce` is the ribbon's approved centre in that column. Its light is multiplied by `1 + 0.10 * en + 0.20 * ripple`.
+- **Shade.** Ribbons are numbered 0 to 3 from the back. Each nearer ribbon `n` darkens ribbon `m` by the factor `1 - 0.17 * smoothstep(0, 0.10, vs) * (1 - smoothstep(1.7, 2.3, vs))`, where `vs = (by - 0.014 - top_n) / width_n` is the row's place across the living ribbon `n`, 0.014 box heights below it.
+- **Light on the slopes.** With `slope` the rise of the living ribbon's upper edge over 0.008 box widths, in equal units (`(top(bx + 0.004) - top(bx - 0.004)) * 70.3125`), the ribbon's light is multiplied by `1 - 0.22 * clamp(1.6 * slope, -1, 1)`: a slope that climbs to the right is lighter.
+- **The field.** The glow's centre moves by `(0.05 * sin(0.021 * t), 0.03 * sin(0.017 * t + 1.3))` screen fractions, so that it never rests.
+- The same seed and time give the same picture, as for all six: a gust is a formula of `t`, never a state that is stepped. The design's seed is the page's `h1` as it is; a painter given another seed adds it to the slot before hashing.
+- Measured 2026-12-20 on the page's shader, drawn by Mesa llvmpipe and not yet in a browser (§17 does that): strength 0 differs from the shader before it in under 0.003 percent of pixels by one step at 960 x 540, 1920 x 1080 and 3840 x 2160 and passes the three approved frames inside `LIMITS`; at strength 1 over ten minutes the mean of each of 16 x 9 tiles stays within 5.1 steps of the approved picture's, the blue channel is at 255 in 0.45 percent of pixels (0.43 approved), and no quarter of the screen changes by more than 0.12 steps between two frames at 60 a second.
 
 ## Aurora
 
