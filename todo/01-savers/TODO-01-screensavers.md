@@ -134,6 +134,7 @@ Silk is approved. Compute ribbon geometry once per column. Curl, coverage and th
 > **Review:** `docs/reviews/d01-t01-s2.json`
 
 ## 3. Glyphfall on the CPU
+> **Started:** 2026-12-20T06:33Z
 
 Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter draws the same picture as the GPU.
 
@@ -146,10 +147,18 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 **Chrome:** none while running.
 **Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320; seeds and settings are any bytes; one thread per saver.
 
+**Corrected 2026-12-20:** Generate the sheet before the painter. The page samples two animated layers through mipmaps and adds a six-level bloom before grading. A one-pixel fault means a translation of the picture. Apply these checks to all items below.
+
+- Use the page's embedded fonts with no system substitutes. Verify the generated coverage against the page, including order and mirrored katakana. Check both complete notices against the source and require failures on either missing, empty or altered notice.
+- Register the fixed-point painter in ENGINE, both live saver_ops and stateless dispatch. Retain test patterns. Expose the shared cell evaluator in an engine header. Check both layers against page-derived cell data at the three times and around transitions including fractional cooling, gaps, sign turnover and different rates.
+- Compare both paths at matching times including seeks and skipped presentations. Apply the existing strict limits to all four states at 960 x 540, 1920 x 1080 and 3840 x 2160 with independent page references from `--size` and `--out`, compared with `--frames`. Check glow, grading and sub-step dither, moving heads and brightness reversals over rolling seconds.
+- Compare chosen RGB against independent head and tail light values for black, white, primaries and 100 seeded random choices. Exercise live changes and restoration of blue. Check isolated instances, invalid settings without writes, arbitrary seeds, maximum time, both singleton axes and maximum guarded dimensions with UBSan and freestanding builds.
+- Keep a bounded per-instance cache of sign coverage. Invalidate on resize and recompute light whenever colour or age changes. Always fill the borrowed destination including both layers and neighbouring bloom. Alternate prefilled buffers. Require exact full-frame agreement over 1000 advancing frames including transitions. Measure the same workload on one i5-11600K core with optimized host code and report both costs. Separately feed live 1080p frame costs including enlargement to the frame loop and verify the median fits the actual refresh budget after scaling. D01 T01 §12 owns sustained native CPU usage.
+
 **Build order:**
 
-1. Write `engine/glyphfall.c`. Done when: its four states pass.
-2. Make the sign sheet. Done when: 64 signs are in the repository with their licences.
+1. Make the sheet and notices. Done when: the 64 signs and both licences are verified.
+2. Write `engine/glyphfall.c` and register the native tests. Done when: its four states and the independent tests pass.
 
 - [ ] Rasterise the 64 signs of the page into a coverage sheet with `tools/make_signs.py` from its two embedded fonts. Done when: the sheet is byte-identical across two runs and each sign equals the page's atlas within 8 of 255. Cheaper substitute: a font of the system.
 - [ ] Keep both fonts' notices in `licenses/`. Done when: `tools/check_notices.py` fails when either is missing. Cheaper substitute: a link.
@@ -159,7 +168,7 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 - [ ] Redraw only cells that changed in `engine/glyphfall.c`. Done when: the frame equals a full redraw for 1,000 frames and takes under a third of its time. Cheaper substitute: drawing everything.
 - [ ] Commit: `engine: glyphfall`
 
-**Test checkpoint:** `python3 tools/check_frames.py glyphfall` exits 0 on frames drawn by the built program, and fails when the painter is changed by one pixel.
+**Test checkpoint:** `python3 tools/check_frames.py glyphfall` exits 0 on frames drawn by the built program, and fails for a one-pixel translation. Run `python3 tools/check_notices.py`, `python3 tools/make_signs.py --check`, the host comparisons in `tools/check_glyphfall.py` and `python3 ../SDK/tools/app_build.py .`. Prove the checks detect planted faults.
 
 ## 4. Windows screensaver contract
 
