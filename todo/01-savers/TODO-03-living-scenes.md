@@ -51,6 +51,7 @@ title: "TODO-03 -- Living scenes"
 | 16 | §16 | A slow glide through the fjord | T02 §11 | [ ] |
 
 ## 1. A simulated school
+> **Started:** 2026-12-20T15:57Z
 
 Today each fish follows a path drawn in advance. Here each one looks at its neighbours and decides, in fixed steps, the same on every machine.
 
@@ -63,17 +64,20 @@ Today each fish follows a path drawn in advance. Here each one looks at its neig
 **Chrome:** none while running.
 **Threat model:** no system call and no floating point; seeds are any bytes; a run lasts ten hours; the number of fish and the size of the sea are fixed at the start; steps come late and in bursts.
 
+**Corrected 2026-12-20:** The initial 257 are 120 far and 130 near yellowlines and seven jacks. Preserve a slot per bony fish in all seven lanes and advance the scheduled groups, with the original three overlapping ages, entry and exit, individual attributes and the three slow species from §14. Keep positions and headings across slot changes. The live CPU player consumes the simulation. The reference ops and stateless engine still draw the design. Body contacts, tail propulsion and coordinated behaviour belong to §2, §3 and §15.
+
 **Build order:**
 
 1. Write `engine/school.c`. Done when: 257 fish live for an hour.
-2. Keep it exact. Done when: the same seed gives the same bytes.
+2. Register both engine sources and tests in CMake. Wire persistent per-instance state through Drift into the player. Done when: equal 60 Hz steps give equal state under regular and burst delivery, repaints and long-gap restart do not advance, changes to a fish and to the current reach the pixels, and all five reference states still pass at three sizes.
+3. Exercise a ten-hour run and one full rotation at minute edges. Done when: arithmetic and lane bounds hold, only scheduled groups are drawn, and identity, approach and departure survive transitions. Run long checks separately from the short engine suite with a 60-minute budget per native run.
 
-- [ ] Hold place, velocity, heading, tone and kind of each fish in `engine/school.h`. Done when: the state after 216,000 steps is the same bytes on Windows and in the engine tests. Cheaper substitute: a path of time.
-- [ ] Find neighbours through a grid of cells in `engine/school_grid.c`. Done when: every fish's neighbours equal those of a plain search over 1,000 random schools. Cheaper substitute: comparing all pairs.
-- [ ] Steer each by the seven nearest of its kind it can see: keep apart, keep direction, keep together, in `engine/school.c`. Done when: a scattered school is one group within 60 seconds for 100 seeds. Cheaper substitute: a leader.
-- [ ] Keep the school inside its part of the sea in `engine/school.c`. Done when: it turns before the edge, never leaves the view for over 8 seconds, and never comes nearer than its distance in `design/SPEC.md`. Cheaper substitute: a wall.
-- [ ] Move water and school by slow currents in `engine/school.c`. Done when: the school's path does not repeat within an hour. Cheaper substitute: a circle.
-- [ ] Measure a step in `tests/engine_tests.c`. Done when: 257 fish take under 0.5 ms on one core of the reference machine. Cheaper substitute: an unmeasured claim.
+- [ ] Hold place, velocity, heading, tone and kind of each fish in `engine/school.h`. Done when: the state after 216,000 steps is the same defined bytes on Windows and the native host. Check repeatable initialization and distinct nonconstant histories with zero, maximum and mixed-bit seeds. Cheaper substitute: a path of time.
+- [ ] Find neighbours through a grid of cells in `engine/school_grid.c`. Done when: every fish's neighbours equal those of a plain search over 1,000 random schools plus sparse, crowded, tied and boundary cases, and distant cells are not visited. Cheaper substitute: comparing all pairs.
+- [ ] Steer each by the seven nearest of its kind it can see: keep apart, keep direction, keep together, in `engine/school.c`. Done when: a scattered school is one group within 60 seconds for 100 seeds. Require one connected component per depth lane at two body lengths. Use the closest seven visible same-kind fish within two metres, fewer when necessary, breaking ties by index and excluding the rear blind cone. Perturb each steering input separately and prove invisible, wrong-kind and eighth neighbours have no influence. Cheaper substitute: a leader.
+- [ ] Keep the school inside its part of the sea in `engine/school.c`. Done when: it turns before the edge, never leaves the view for over 8 seconds, and never comes nearer than its distance in `design/SPEC.md`. Keep each lane inside its lateral amplitude and behind its listed depth, with measured inward turns. Track projected centre visibility of at least one fish per active school on landscape, square and portrait displays outside scheduled dives. Single-pixel slits clip the same scene. Cheaper substitute: a wall.
+- [ ] Move water and school by slow currents in `engine/school.c`. Done when: a controlled current change affects both surface sampling and fish displacement. No two consecutive ten-second centroid paths in an hour match another such segment to a centimetre at one-second intervals. Cheaper substitute: a circle.
+- [ ] Measure a step in `tests/engine_tests.c`. Done when: 257 fish take under 0.5 ms on one core of the reference machine (i5-11600K, freestanding Clang -O3, median of warmed batches of complete active steps timed with the host thread CPU clock). Prove an over-budget measurement fails. Cheaper substitute: an unmeasured claim.
 - [ ] Commit: `engine: a simulated school`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted.
