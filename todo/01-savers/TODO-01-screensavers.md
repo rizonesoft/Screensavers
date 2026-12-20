@@ -51,7 +51,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 | 13 | §13 | Scene state of stars, sky and sea | §1, T03 §12, T03 §13, T03 §14 | [x] |
 | 14 | §14 | Starfield on the CPU | §6, §8, §13 | [x] |
 | 15 | §15 | Aurora on the CPU | §6, §8, §13 | [x] |
-| 16 | §16 | Drift on the CPU | §6, §8, §13 | [ ] |
+| 16 | §16 | Drift on the CPU | §6, §8, §13 | [x] |
 | 17 | §17 | Native symlink and junction refusal in saver-frames | §8 | [ ] |
 | 18 | §18 | Align 22-state wording in frame checker tests | §8 | [x] |
 
@@ -591,9 +591,12 @@ The same sea and the same fish, with fewer shafts and simpler bodies.
 - [x] Give each fish its own light in `engine/fish.c`. Done when: at 3 seconds the mean linear lit factor of the brightest tenth of visible yellowlines is at least four times that of the darkest tenth. Independently check beam, cover, tone, dark undersides, distance haze and backlighting across multiple moments. Cheaper substitute: one light for all.
 - [x] Compose manta and specks in `engine/drift.c`. Done when: the manta crosses at 38 seconds and is absent outside the crossing, all 700 seeded specks move and contribute when visible with diameter at most two pixels at 960 x 540. Verify bloom, exposure, film, gamma, vignette and sub-step dither independently and check successive frames for flashes and stationary bright edges. No logo. Cheaper substitute: leaving them out.
 - [x] Pass the tile and composition checks in `tools/check_frames.py --tiles drift`. Done when: all five states at 960 x 540, 1080p and 4K pass the unchanged 12-step limits against independent page captures and a wrong moment fails. Measure 120 live 1080p frames at 60 Hz after 60 warm, median including enlargement at most 16.67 ms, scale at least 50 percent and motion following elapsed time. Sustained CPU accounting stays in §12. Cheaper substitute: a look.
-- [ ] Commit: `engine: drift on the CPU`
+- [x] Commit: `engine: drift on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py --tiles drift` exits 0 and fails on a different moment. Run the larger comparisons with `--size` and `--frames`, independent feature checks, playback timing, safety checks above and `python3 ../SDK/tools/app_build.py .`.
+
+> **Verified:** 2026-12-20 | §16 | c5f05aaecaa1947e692a5dab8f999c9161282a4b
+> **Review:** `docs/reviews/d01-t01-s16.json`
 
 ## 17. Native symlink and junction refusal in saver-frames
 
