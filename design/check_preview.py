@@ -7,6 +7,7 @@
     python3 design/check_preview.py --size 1920x1080 --out DIR    draw the states at another size
     python3 design/check_preview.py --frames DIR --candidate DIR2    compare at that size
 
+Use --living for the separate living references in design/frames/living.
 Add --savers silk clock to any of them for those savers alone.
 
 Needs Pillow and NumPy for offline candidate comparison, plus Python Playwright with Chromium to draw the page.
@@ -35,6 +36,7 @@ STATES = {f"{name}-{t}": (name, t, "") for name in SAVERS for t in (3, 38, 140)}
 STATES |= {"drift-345": ("drift", 345, ""), "drift-490": ("drift", 490, ""),
            "glyphfall-38-green": ("glyphfall", 38, "colour='#3ddc84'"),
            "clock-38-12h": ("clock", 38, "document.querySelector('#hour').checked=false")}
+LIVING = {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 140)}
 # The largest share of pixels, in percent, whose worst channel differs by more than 2, 8 and 24 of 255; and the mean.
 LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "drift": (2.2, 0.9, 0.16, 0.6),
           "starfield": (3.3, 0.6, 0.11, 0.6), "glyphfall": (4.4, 0.9, 0.33, 1.1), "clock": (2.3, 1.1, 0.35, 1.3)}
@@ -350,7 +352,6 @@ def _write_manifest(txn_dir, payload):
 
 def atomic_save_png_set(entries, optimize=False):
     """Serialize, persist backups, stage all PNGs, and commit as a set with crash-safe rollback."""
-    import json
     if not entries:
         return
     parent_dir = Path(entries[0][0]).parent
@@ -437,10 +438,9 @@ def verify_and_open_rgb(path):
     with Image.open(io.BytesIO(raw)) as probe:
         fmt = probe.format
         probe.verify()
-    if fmt == "PNG":
-        # Pillow's verify() does not always fail on a missing trailing IEND chunk; enforce it explicitly.
-        if PNG_IEND not in raw[-64:] or not raw.rstrip(b"\x00").endswith(PNG_IEND):
-            raise ValueError("truncated PNG: missing IEND trailer")
+    # Pillow's verify() does not always fail on a missing trailing IEND chunk.
+    if fmt == "PNG" and (PNG_IEND not in raw[-64:] or not raw.rstrip(b"\x00").endswith(PNG_IEND)):
+        raise ValueError("truncated PNG: missing IEND trailer")
     with Image.open(io.BytesIO(raw)) as img:
         img.load()
         return np.asarray(img.convert("RGB"))
@@ -454,7 +454,7 @@ def load_rgb_image(path, label):
         raise SystemExit(f"check_preview: {label}: unreadable or corrupt image {path}: {exc}") from exc
 
 
-def draw(size, only=None):
+def draw(size, only=None, states=STATES):
     """{state: RGB array} of the approved page."""
     try:
         from playwright.sync_api import sync_playwright
@@ -470,7 +470,7 @@ def draw(size, only=None):
         page.set_default_timeout(300000)
         faults = []
         page.on("pageerror", lambda error: faults.append(str(error)))
-        for state, (name, t, setting) in STATES.items():
+        for state, (name, t, setting) in states.items():
             if only and state not in only:
                 continue
             page.goto((HERE / "screensavers.html").as_uri())
@@ -502,12 +502,12 @@ def compare(name, want, got):
     return ", ".join(over) or None
 
 
-def controls(frames):
+def controls(frames, states=STATES):
     """A comparison that lets a moved or a lighter picture through proves nothing."""
     for state, frame in frames.items():
-        name = STATES[state][0]
-        moment = next(frames[other] for other, (saver, *_) in STATES.items()
-                      if saver == name and other in frames and STATES[other][1] != STATES[state][1])
+        name = states[state][0]
+        moment = next(frames[other] for other, (saver, *_) in states.items()
+                      if saver == name and other in frames and states[other][1] != states[state][1])
         for what, changed in (("shifted by one pixel", np.roll(frame, 1, axis=1)),
                               ("two thirds as bright", (frame * 0.67).astype(np.uint8)),
                               ("drawn at another moment", moment)):
@@ -519,11 +519,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--candidate", type=Path)
-    parser.add_argument("--savers", nargs="+", choices=SAVERS, default=SAVERS, help="only these, and all states of each")
-    parser.add_argument("--frames", type=Path, default=FRAMES, help="references of another size, made with --size and --out")
+    parser.add_argument("--savers", nargs="+", choices=SAVERS, default=None, help="only these, and all states of each")
+    parser.add_argument("--frames", type=Path, default=None, help="references of another size, made with --size and --out")
     parser.add_argument("--size", default="960x540")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--living", action="store_true", help="use living states and references")
     args = parser.parse_args()
+    states = LIVING if args.living else STATES
+    references = FRAMES / "living" if args.living else FRAMES
+    if args.frames is None:
+        args.frames = references
+    supported = {name for name, *_ in states.values()}
+    if args.savers is None:
+        args.savers = supported
+    unsupported = set(args.savers) - supported
+    if unsupported:
+        raise SystemExit(f"check_preview: unsupported savers: {', '.join(sorted(unsupported))}")
     try:
         size = parse_size(args.size)
     except ValueError as exc:
@@ -531,11 +542,11 @@ def main():
     mode_count = int(bool(args.write)) + int(args.out is not None) + int(args.candidate is not None)
     if mode_count > 1:
         raise SystemExit("check_preview: --write, --out, and --candidate are mutually exclusive")
-    wanted = [state for state, (name, *_) in STATES.items() if name in args.savers]
+    wanted = [state for state, (name, *_) in states.items() if name in args.savers]
     if args.out is not None:
         out_dir = check_safe_dir(args.out, "--out", must_exist=False)
-        if same_directory(out_dir, FRAMES):
-            raise SystemExit(f"check_preview: --out must not target approved reference directory ({FRAMES}); use --write")
+        if any(same_directory(out_dir, d) for d in (FRAMES, FRAMES / "living")):
+            raise SystemExit(f"check_preview: --out must not target approved reference directory ({out_dir}); use --write")
         design_log_dir = (HERE.parent / "docs" / "design-log").resolve()
         out_resolved = out_dir.resolve(strict=False)
         if out_resolved == design_log_dir or design_log_dir in out_resolved.parents:
@@ -543,7 +554,7 @@ def main():
         out_dir.mkdir(parents=True, exist_ok=True)
         out_entries = [
             (check_safe_child_file(out_dir, f"{state}.png", f"--out {state}"), Image.fromarray(frame))
-            for state, frame in draw(size, wanted).items()
+            for state, frame in draw(size, wanted, states).items()
         ]
         try:
             atomic_save_png_set(out_entries, optimize=False)
@@ -555,11 +566,11 @@ def main():
     if args.write:
         if size != (960, 540):
             raise SystemExit("check_preview: --write only updates 960x540 design/frames; use --size WxH --out DIR for alternate sizes")
-        frames_dir = check_safe_dir(FRAMES, "design/frames", must_exist=False)
-        frames_dir.mkdir(exist_ok=True)
+        frames_dir = check_safe_dir(references, "design/frames", must_exist=False)
+        frames_dir.mkdir(parents=True, exist_ok=True)
         write_entries = [
             (check_safe_child_file(frames_dir, f"{state}.png", f"--write {state}"), Image.fromarray(frame))
-            for state, frame in draw((960, 540), wanted).items()
+            for state, frame in draw((960, 540), wanted, states).items()
         ]
         try:
             atomic_save_png_set(write_entries, optimize=True)
@@ -599,7 +610,7 @@ def main():
         print("\n".join(size_faults))
         return 1
 
-    faults = list(controls(frames))
+    faults = list(controls(frames, states))
     if cand_dir is not None:
         got = {}
         try:
@@ -611,7 +622,7 @@ def main():
         except OSError as exc:
             raise SystemExit(f"check_preview: cannot access --candidate ({cand_dir}): {exc}") from exc
     else:
-        got = draw(size, wanted)
+        got = draw(size, wanted, states)
 
     for state in wanted:
         if state not in got:
@@ -621,7 +632,7 @@ def main():
         if (arr.shape[1], arr.shape[0]) != size:
             faults.append(f"{state}: is {arr.shape[1]}x{arr.shape[0]}, not {size[0]}x{size[1]}")
             continue
-        fault = compare(STATES[state][0], frames[state], arr)
+        fault = compare(states[state][0], frames[state], arr)
         if fault:
             faults.append(f"{state}: {fault}")
     print("\n".join(faults) if faults else f"{len(wanted)} states match, and every planted difference is caught")

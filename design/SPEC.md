@@ -91,7 +91,7 @@ Imported 2026-12-20. The operator saw it as a video (`docs/design-log.md`, 2026-
 - **Light on the slopes.** With `slope` the rise of the living ribbon's upper edge over 0.008 box widths, in equal units (`(top(bx + 0.004) - top(bx - 0.004)) * 70.3125`), the ribbon's light is multiplied by `1 - 0.22 * clamp(1.6 * slope, -1, 1)`: a slope that climbs to the right is lighter.
 - **The field.** The glow's centre moves by `(0.05 * sin(0.021 * t), 0.03 * sin(0.017 * t + 1.3))` screen fractions, so that it never rests.
 - The same seed and time give the same picture, as for all six: a gust is a formula of `t`, never a state that is stepped. The design's seed is the page's `h1` as it is; a painter given another seed adds it to the slot before hashing.
-- Measured 2026-12-20 on the page's shader, drawn by Mesa llvmpipe and not yet in a browser (§17 does that): strength 0 differs from the shader before it in under 0.003 percent of pixels by one step at 960 x 540, 1920 x 1080 and 3840 x 2160 and passes the three approved frames inside `LIMITS`; at strength 1 over ten minutes the mean of each of 16 x 9 tiles stays within 5.1 steps of the approved picture's, the blue channel is at 255 in 0.45 percent of pixels (0.43 approved), and no quarter of the screen changes by more than 0.12 steps between two frames at 60 a second.
+- Measured 2026-12-20 on the page's shader, drawn by Mesa llvmpipe (browser measurements in `docs/design-log.md`, §17): strength 0 differs from the shader before it in under 0.003 percent of pixels by one step at 960 x 540, 1920 x 1080 and 3840 x 2160 and passes the three approved frames inside `LIMITS`; at strength 1 over ten minutes the mean of each of 16 x 9 tiles stays within 5.1 steps of the approved picture's, the blue channel is at 255 in 0.45 percent of pixels (0.43 approved), and no quarter of the screen changes by more than 0.12 steps between two frames at 60 a second.
 
 ## Aurora
 
@@ -293,6 +293,8 @@ The review page's cards, decisions, Pause, Export and version number belong to t
 ## Pixel acceptance
 
 Run `python3 design/check_preview.py`. It draws 22 states of the page at 960 x 540 with Chromium's software renderer and compares them with `frames/`. The program proves itself with `--candidate DIR`, a folder of its own frames under the same names, and `--savers` names the savers it already draws.
+
+Use `python3 design/check_preview.py --living` for the separate living references in `frames/living/`. Silk is drawn at 12, 38, 70 and 140 seconds. The same limits and planted differences apply.
 
 States: each saver at 3, 38 and 140 seconds, Drift at 345 and 490 seconds (so every one of Drift's nine kinds appears in at least one reference state), Glyphfall in `#3DDC84`, and Clock in 12 hours. Clock's time is 10:08:36 on 17 December 2026.
 

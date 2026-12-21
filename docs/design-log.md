@@ -101,6 +101,15 @@ Measured on Mesa llvmpipe with the page's shader source, 2026-12-20:
 - Cost on this software renderer, 1920 x 1080: 47 ms a frame approved, 205 ms living, because the fragment shader works the gust out per pixel; a painter works it out once per column.
 - Not checked here: the page in a browser (the change to its script is the `silkLive` variable, the `live` uniform and the L key; `node --check` passes), any graphics card, and the HLSL in `src/gpu/silk.hlsl`, which still draws the approved picture alone.
 
+Browser measurements on 2026-12-21, Chromium 159.0.8154.6 with ANGLE Vulkan SwiftShader (Subzero), against the same pictures and times:
+
+- At strength 0 against the original shader in e644702, the largest shares of changed pixels over 3, 38, 61.7 and 140 seconds were 0.000772% at 960 x 540, 0.001254% at 1920 x 1080 and 0.001604% at 3840 x 2160. Every changed channel moved by one step. Against the three approved PNGs the means were 0.000002, 0.000002 and 0.000008 with no pixels over two steps.
+- At strength 1 against the Mesa mockups, the means at 12, 38, 70 and 140 seconds were 0.0125, 0.0137, 0.0156 and 0.0178. At 38 seconds the tall, square and wide means were 0.0076, 0.0140 and 0.0137. No comparison exceeded 0.027% of pixels over two steps or had any over eight.
+- The mean worst-channel changes from strength 0 were 10.202, 8.090, 7.973 and 5.347 at those four times. At 12 seconds the right half changed by 13.231 against 7.173 on the left. The L key and `#living` both showed the living picture at 38 seconds and L returned to the approved one.
+- Over 300 samples of 640 x 360 at two-second intervals, the largest change in ten-minute tile means was 5.054 steps. The mean light was 43.134 against 44.288. Blue reached 255 in 0.452% of pixels on average and 2.829% at most, against 0.435% and 1.559%.
+- Over 2,400 frames at 60 frames a second from 5 seconds, the largest frame-to-frame change in the mean of any quarter was 0.11312 steps at 640 x 360.
+- Firefox 159.0 on llvmpipe differed from Chromium at 12 seconds by over two steps in 8.350% of pixels with the two-slot loop. Evaluating the current and previous slot separately reduced that to 0.00945%. All four frames passed the original Silk limits with zero WebGL errors. The weave also uses increasing smoothstep edges with an inverted result so both browsers have defined interpolation.
+
 Assets (checked 2026-12-21): the living Silk uses no picture, no texture and no new table. A gust is a formula of the saver's time and of `h1`, worked out as the painter runs (`D01 T03 §19`). The one table Silk reads, `engine/silk_tables.h`, holds the approved profiles, is unchanged by the living Silk and was made again with `python3 tools/silk_tables.py`, byte for byte the same. So there was nothing to make.
 
 ## 2026-12-20: Winter mountains for Aurora (`D01 T03 §21`)
