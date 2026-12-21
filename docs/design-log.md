@@ -101,6 +101,8 @@ Measured on Mesa llvmpipe with the page's shader source, 2026-12-20:
 - Cost on this software renderer, 1920 x 1080: 47 ms a frame approved, 205 ms living, because the fragment shader works the gust out per pixel; a painter works it out once per column.
 - Not checked here: the page in a browser (the change to its script is the `silkLive` variable, the `live` uniform and the L key; `node --check` passes), any graphics card, and the HLSL in `src/gpu/silk.hlsl`, which still draws the approved picture alone.
 
+Assets (checked 2026-12-21): the living Silk uses no picture, no texture and no new table. A gust is a formula of the saver's time and of `h1`, worked out as the painter runs (`D01 T03 §19`). The one table Silk reads, `engine/silk_tables.h`, holds the approved profiles, is unchanged by the living Silk and was made again with `python3 tools/silk_tables.py`, byte for byte the same. So there was nothing to make.
+
 ## 2026-12-20: Winter mountains for Aurora (`D01 T03 §21`)
 
 Operator words (2026-12-20): "You should pay special attention to drift (every fish, movement, and realism), Starfield (realistic clouds that don't look like cotton), and Aurora (the mountains are pixelated and look unrealistic). But all of this on top of your own enhancements, fixes, and improvements." He was shown the winter land as a before and after video and said: "Yes, bring it in". Before he answered he was told that up close the snow still looks blotchy, improved and not yet lifelike, and that it is a little soft at 3840 x 2160; `D01 T03 §24` is the follow-up.
@@ -136,3 +138,57 @@ Measured on Mesa llvmpipe (2026-12-20):
 - Water, 1920 x 1080, columns 950 to 1377 and rows 850 to 969: the green channel's mean step between neighbours in a row is 2.85 against 5.82, its mean second difference 4.59 against 10.56.
 - Cost: first picture at 1920 x 1080 in 6.0 s against 6.4 s, at 3840 x 2160 in 21.4 s against 17.0 s; a later frame in 0.95 s against 0.91 s and 3.45 s against 3.63 s. The 1920 x 1080 first pictures are not like for like: the approved one built its height map in that time and the winter one had built it at a smaller size.
 - Not measured: any browser, any graphics card, the HLSL, the CPU painter. Not changed: the curtains, the stars, the sky, the approved frames and `tests/test_aurora_mountains.py`.
+
+Assets (checked 2026-12-21): Aurora uses no picture and no texture file. Its one asset is the land table the CPU painter reads, `engine/fjord_data.h`, 2240 x 352 facets baked by `tools/bake_fjord.c` from the 192 field that `node tools/peaks.js` takes out of the page. The approved table was baked again on 2026-12-21 with the two commands at the top of `tools/bake_fjord.c` and came out byte for byte the same, in under 10 seconds. The winter land needs a second table, `engine/fjord_winter_data.h`, and it is not made: it can only come out of the fixed-point `detail_winter` and `trace_winter`, which are the work of `D01 T03 §22` and do not exist yet, and a table baked from code that no test and no reviewer has seen would look finished without being proven. Its input, the 192 field, is the approved one and needs nothing new. The GPU painter needs no table: it builds the land in its shaders (`D01 T03 §23`).
+
+## 2026-12-21: Living sea life for Drift (`D01 T03 §25`)
+
+Operator words (2026-12-20): "You should pay special attention to drift (every fish, movement, and realism), Starfield (realistic clouds that don't look like cotton), and Aurora (the mountains are pixelated and look unrealistic). But all of this on top of your own enhancements, fixes, and improvements." He was shown a first pass as a before and after video on 2026-12-21 and said: "When implementing in the repo, details, movement, and enhancements still need to be made and checked. For example, the fin rendering is still incorrect, and it looks like some fish got a texture downgrade. Also, it should look like the real fish it is imitating. The Mantar and Turtle still can be much improved." Asked whether to do another pass first, he said: "Another Drift pass now". He was shown the second pass with the approved fish, the first pass and the second side by side, each fin, each skin, the manta and the turtle up close, and said: "Bring it in". Before he answered he was told that the fish are a clear step up on both earlier versions, that the manta looks almost the same as the first pass and the turtle only a little better, so those two do not yet meet "much improved", that everything still looks drawn, that the pilchard's tail shows no rays at its size, and that nothing had been seen in a browser. `D01 T03 §28` to `§31` hold what is still short, one section for each of his four points.
+
+Added to `design/screensavers.html` behind the strength `driftLive`: the nine kinds drawn and moved as the animals they imitate, under the approved program names `fish`, `manta`, `turtle` and `jelly`. What he asked for: every fish has its own outline from `LIVE` and is named for a real species; fins are rays with clear skin between them; the approved skin's light and scales are back, with each species' marks; the manta has a white spotted belly with curved gill slits and shaped head fins; the turtle has plated shell, scaled head and flippers with thickness. Added beside that: each fish wanders, mills and surges on its own and swims in bursts and glides; soft fins ripple and the tail's lobes trail; hunters no longer pitch steeply where a school turns and keep more room between them; fish give way to the manta, the turtle and the jellyfish; the turtle comes down close past the eye; the sun dapples its shell. `design/SPEC.md` "The living sea life" is the contract.
+
+These pictures are mockups to build towards and to compare with, not reference frames, and where §28 to §31 say a mockup is short of the real animal it is a starting point, not the target. The page's own script was run with a recording WebGL 2 context and its calls replayed on Mesa llvmpipe (OpenGL 4.5 core, `#version 300 es`), because no browser was to hand. `D01 T03 §25` draws the page in Chromium, checks the mockups and writes the reference frames.
+
+| State | Picture |
+| --- | --- |
+| 38 s, approved | ![Approved](design-log/drift-living/drift-38-before.png) |
+| 38 s, living | ![Living](design-log/drift-living/drift-living-38.png) |
+| 215 s, approved | ![Approved](design-log/drift-living/drift-215-before.png) |
+| 215 s, living | ![Living](design-log/drift-living/drift-living-215.png) |
+| 290 s, approved | ![Approved](design-log/drift-living/drift-290-before.png) |
+| 290 s, living | ![Living](design-log/drift-living/drift-living-290.png) |
+| 390 s, approved | ![Approved](design-log/drift-living/drift-390-before.png) |
+| 390 s, living | ![Living](design-log/drift-living/drift-living-390.png) |
+
+| Close-up at 3840 x 2160 | Picture |
+| --- | --- |
+| Yellowtail amberjack, before | ![Before](design-log/drift-living/drift-yellowline-before.png) |
+| Yellowtail amberjack, living | ![Living](design-log/drift-living/drift-living-yellowline.png) |
+| Giant trevally, before | ![Before](design-log/drift-living/drift-jack-before.png) |
+| Giant trevally, living | ![Living](design-log/drift-living/drift-living-jack.png) |
+| Pilchard, before | ![Before](design-log/drift-living/drift-sardine-before.png) |
+| Pilchard, living | ![Living](design-log/drift-living/drift-living-sardine.png) |
+| Great barracuda, before | ![Before](design-log/drift-living/drift-barracuda-before.png) |
+| Great barracuda, living | ![Living](design-log/drift-living/drift-living-barracuda.png) |
+| Schooling bannerfish, before | ![Before](design-log/drift-living/drift-bannerfish-before.png) |
+| Schooling bannerfish, living | ![Living](design-log/drift-living/drift-living-bannerfish.png) |
+| Yellowfin tuna, before | ![Before](design-log/drift-living/drift-tuna-before.png) |
+| Yellowfin tuna, living | ![Living](design-log/drift-living/drift-living-tuna.png) |
+| Reef manta ray at 38 s, before | ![Before](design-log/drift-living/drift-manta-before.png) |
+| Reef manta ray at 38 s, living | ![Living](design-log/drift-living/drift-living-manta.png) |
+| Green turtle at 390 s, before | ![Before](design-log/drift-living/drift-turtle-before.png) |
+| Green turtle at 390 s, living | ![Living](design-log/drift-living/drift-living-turtle.png) |
+| Sea nettles at 215 s, before | ![Before](design-log/drift-living/drift-215-jellyfish-before.png) |
+| Sea nettles at 215 s, living | ![Living](design-log/drift-living/drift-living-215-jellyfish.png) |
+
+The six fish close-ups are one fish of each kind alone on a slow straight path, side on, at the saver times 510, 30, 150, 270, 330 and 450 seconds for the kinds in the order above: the page's `KINDS[k].schools` was replaced by one school of one fish for the picture, and nothing else. The first pass is not kept as a picture; the video the operator saw holds it.
+
+Measured on Mesa llvmpipe (2026-12-21):
+- Strength 0 against the page before this change, 960 x 540: Drift at 38, 215, 290 and 390 seconds, and Silk, Aurora and Starfield at 38 seconds, equal in every pixel.
+- Strength 1 against strength 0, 960 x 540: 7.57, 3.44, 4.27 and 5.77 percent of the pixels differ by more than 2 steps at 38, 215, 290 and 390 seconds, by a mean of 32.7, 28.8, 34.3 and 40.4 steps in the worst channel.
+- Cost of a frame at 1920 x 1080, living against approved: 651 ms against 521 ms at 38 s, 413 against 381 at 215 s, 360 against 358 at 390 s.
+- Geometry, points and triangles of the full mesh and of the reduced one in `engine/living_mesh.c`: amberjack and pilchard 1,487 and 2,648, reduced 97 and 116; trevally and barracuda 1,625 and 2,868, reduced 105 and 122; bannerfish 1,832 and 3,264, reduced 102 and 118; yellowfin 1,817 and 3,060, reduced 169 and 154; manta 4,267 and 7,968, reduced 164 and 216; turtle 3,700 and 6,640, reduced 188 and 216; sea nettle 5,682 and 8,832, reduced 404 and 400.
+- The page has 24 program names, as before, and its script passes `node --check`.
+- Not measured: any browser, any graphics card, the HLSL, the CPU painter. Not changed: the water, the shafts, the specks, the paths, the minute's company, the approved frames, `engine/fish_mesh.c` (rebuilt by `node tools/fish_mesh.mjs`, byte for byte the same).
+
+Assets: Drift uses no picture and no texture file. Its one asset is geometry, `engine/living_mesh.c` with `engine/living_mesh.h`, made by `node tools/living_mesh.mjs`, which runs the page's own builders and writes each kind's full mesh and a reduced one for the CPU painter with the face across each edge. Made again it gives the same bytes. It compiles with `cc -std=c11 -Wall -Wextra -fsyntax-only -Iengine engine/living_mesh.c`. No painter reads it yet: `D01 T03 §26` and `§27` do.
