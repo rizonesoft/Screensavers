@@ -432,7 +432,11 @@ class DriftLiveWebGLTests(unittest.TestCase):
             self.assertEqual(info["starHash"], star_hash_alt_order, "Starfield pixels depended on saver navigation order")
 
             # Cross-browser verification in Playwright Firefox across Drift states.
-            ff = play.firefox.launch()
+            ff = play.firefox.launch(firefox_user_prefs={
+                "webgl.force-enabled": True,
+                "webgl.forbid-software": False,
+                "webgl.angle.force-warp": sys.platform == "win32",
+            })
             fpage = ff.new_page(viewport={"width": 640, "height": 360}, reduced_motion="reduce")
             fpage.set_default_timeout(180000)
             ff_errors = []

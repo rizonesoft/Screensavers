@@ -767,7 +767,11 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                 browser.close()
 
                 # 6. Cross-browser verification in Playwright Firefox: Aurora renders with zero WebGL errors and sky > land.
-                ff = play.firefox.launch()
+                ff = play.firefox.launch(firefox_user_prefs={
+                    "webgl.force-enabled": True,
+                    "webgl.forbid-software": False,
+                    "webgl.angle.force-warp": sys.platform == "win32",
+                })
                 fpage = ff.new_page(viewport={"width": 640, "height": 360}, reduced_motion="reduce")
                 fpage.set_default_timeout(180000)
                 ff_errors = []
