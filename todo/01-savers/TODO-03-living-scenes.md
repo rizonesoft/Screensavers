@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth.
 
 ## Inputs
 
@@ -65,6 +65,10 @@ title: "TODO-03 -- Living scenes"
 | 30 | §30 | Every animal true to its species | §25 | [ ] |
 | 31 | §31 | A manta and a turtle much improved | §25 | [ ] |
 | 32 | §32 | Detail and movement passes on every saver | -- | [ ] |
+| 33 | §33 | Living star clouds proved in the design page | §17 | [ ] |
+| 34 | §34 | Living star clouds in the CPU painter | §33, T01 §14 | [ ] |
+| 35 | §35 | Living star clouds on the GPU | §33, T02 §6, T02 §7 | [ ] |
+| 36 | §36 | Star clouds that hold up when they pass near | §33 | [ ] |
 
 ## 1. A simulated school
 > **Started:** 2026-12-20T15:57Z
@@ -307,6 +311,8 @@ A real display has a course: a quiet arc, a surge, a slow fading. Now it is one 
 ## 9. Places to fly through
 
 The flight has one kind of space. It gets open reaches, dust lanes and rare sights, and stays a flight between stars.
+
+**Corrected 2026-12-21:** the living star clouds of §33 to §36 already light each cloud by a star inside it (`design/SPEC.md` "The living star clouds"). Where they are built, this section's route works on those clouds and its item on a near star's light is met by them, not by a second light.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -1182,7 +1188,7 @@ When Drift's painters first match the frames of §25, Drift goes through the det
 
 ## 32. Detail and movement passes on every saver
 
-The operator's rule of 2026-12-21 for building all six savers, in his words: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." "I'm thinking 3 passes." For clear gaps after the third he approved "until resolved, capped at 5 more" with "Yes, write it that way", and then said: "Not bring me; it is an unattended runner, so it should be filed. And please note that this is separate from the normal review passes, but still runs on the pinned reviewer." `design/SPEC.md` "Enhancement passes" is the rule. This section builds what runs the passes and keeps their record, and then every saver's sections use it: Silk (§7, §18 to §20), Aurora (§22, §23), Drift (§26 to §31), and Starfield, Glyphfall and Clock in the painter sections of `TODO-01-screensavers.md` and `TODO-02-gpu-scenes.md`.
+The operator's rule of 2026-12-21 for building all six savers, in his words: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." "I'm thinking 3 passes." For clear gaps after the third he approved "until resolved, capped at 5 more" with "Yes, write it that way", and then said: "Not bring me; it is an unattended runner, so it should be filed. And please note that this is separate from the normal review passes, but still runs on the pinned reviewer." `design/SPEC.md` "Enhancement passes" is the rule. This section builds what runs the passes and keeps their record, and then every saver's sections use it: Silk (§7, §18 to §20), Aurora (§22, §23), Drift (§26 to §31), Starfield (§34 to §36, and its approved painters in `TODO-01-screensavers.md` and `TODO-02-gpu-scenes.md`), and Glyphfall and Clock in the painter sections of those two files.
 
 What exists and what does not, read in this repository on 2026-12-21. The pinned reviewer is defined: `.conclave/reviewers.toml` routes each writer to one reviewer (`[routes]`), `scripts/review_pin.py --check` checks the pin, and `scripts/review-dispatch.py` runs it. Filing is defined: the `add-todo` skill adds a section, and `review-todo-section` records it with a `- Filed:` line. What does not exist is a way to run the pinned reviewer on a pass that is not a review pass: `scripts/review-dispatch.py --kind` takes only `round`, `completion`, `plan` and `reconciliation`, and each of those is counted in a section's findings file. So this section adds a small runner of its own beside the dispatcher, and changes neither the dispatcher nor the pin.
 
@@ -1224,6 +1230,160 @@ The pass, as the runner does it:
 
 **Test checkpoint:** `python3 -m unittest scripts.tests.test_enhancement_pass` passes and each test fails when its branch is removed, `python3 scripts/review_pin.py --check` is unchanged, `python3 scripts/todo-graph.py validate` passes, and one real record is in `docs/enhancements/`.
 
+## 33. Living star clouds proved in the design page
+
+The operator asked of Starfield on 2026-12-20, after §12, for "realistic clouds that don't look like cotton". The living star clouds are in `design/screensavers.html` since 2026-12-21, behind `starLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living star clouds" is their contract. They were drawn and measured from the page's own script and shaders on Mesa llvmpipe, never in a browser, and their pictures in `docs/design-log/starfield-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. §12 stays as it is: its clouds are the approved picture at strength 0.
+
+When Starfield's painters first match this section's frames, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield", "The living star clouds" and "Pixel acceptance", `design/frames/`, `docs/design-log/starfield-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00 in current Chromium and Firefox, checked through headless Chromium's software renderer on Linux, WSL and Windows; `variant` compiles a second source under the approved names `cloudnoise`, `clouds`, `cloudmix` and `star`, so a failed living source must fail the check and never draw the approved clouds in silence; a 128 x 128 x 128 RGBA8 volume with eight mip levels made by `generateMipmap`, whose filter a renderer may choose; local arrays indexed by a variable and a `continue` inside the march loop, which strict compilers must take; a lost and restored context, after which `nebulaNoise` is rebuilt; concurrent or interrupted writes of reference frames; `STATES` and its 22 frames are not touched.
+
+**Build order:**
+
+1. Draw the page at both strengths in `design/check_preview.py`. Done when: strength 0 passes the approved frames and strength 1 draws without a WebGL error.
+2. Write the living frames and their tests. Done when: `tests/test_starfield_living.py` fails with the living code switched off.
+
+- [ ] Draw the approved states with the page as it is in `design/check_preview.py`. Done when: `python3 design/check_preview.py --savers starfield` exits 0 with `LIMITS` unchanged, `gl.getError()` is 0 and `python3 -m unittest tests.test_starfield_clouds` passes. Cheaper substitute: the Mesa numbers of `docs/design-log.md`.
+- [ ] Add `starfield-living-3`, `starfield-living-38`, `starfield-living-140` and `starfield-living-3300` to `LIVING` in `design/check_preview.py`, each `("starfield", t, "starLive=1")`, kept in `design/frames/living/`. Done when: `STATES` still has 22 entries and `--living --savers starfield` reads and writes only these four. Cheaper substitute: four more entries in `STATES`.
+- [ ] Write the living frames with `python3 design/check_preview.py --living --write --savers starfield`. Done when: four 960 x 540 PNGs are in `design/frames/living/`, written whole or not at all, and `python3 design/check_preview.py --living` passes with every planted difference caught. Cheaper substitute: copying the mockups.
+- [ ] Compare each living frame with its mockup in `tests/test_starfield_living.py`, using `compare("starfield", ...)`. Done when: the four frames are inside `LIMITS["starfield"]` of the pictures of the same names in `docs/design-log/starfield-living/`, or the difference is recorded in `docs/design-log.md` with both pictures. Cheaper substitute: a raised limit.
+- [ ] Prove in `tests/test_starfield_living.py` that strength 1 is not the approved Starfield. Done when: at 3, 38 and 140 seconds at least 90 percent of the pixels differ from strength 0 by more than 2 steps (Mesa measured 99.3, 98.9 and 98.1 at 960 x 540), and the test fails when `starfieldLive` is not called. Cheaper substitute: a test that cannot fail.
+- [ ] Prove in `tests/test_starfield_living.py` that a failed living source is loud. Done when: with `NEBULA_FS` made invalid the page reports the compile error and the check fails, and the approved `clouds` program is not drawn in its place. Cheaper substitute: reading `variant`.
+- [ ] Prove the page's program names in `tests/test_shaders.py`. Done when: the page still has 24 names in `program('`. Cheaper substitute: a count by hand.
+- [ ] Prove the volume in `tests/test_starfield_living.py`. Done when: each of the 128 layers the page draws, read back, is within one step of `volume()` of `tools/nebula_volume.py` on every value, `python3 tools/nebula_volume.py` prints the SHA-256 it records, and each face of the volume continues its opposite face (the mean step across the seam is at most 1.5 times the mean step between neighbouring layers inside). Cheaper substitute: one layer.
+- [ ] Prove in `tests/test_starfield_living.py` that the stars lead. Done when: in 60 frames a minute apart (0 to 3540 seconds, 480 x 270) the share of the cloud layer with alpha over 0.90 is at least 0.50 in every frame (Mesa measured 0.68 at the least, at 3300 seconds, and 0.86 on average), and with the stars inside the clouds removed from a copy of `NEBULA_FS` the brightest pixel of the layer is under the brightest star's in every frame. Cheaper substitute: three pictures.
+- [ ] Prove in `tests/test_starfield_living.py` that the clouds hold still. Done when: on the cloud layer alone at 1920 x 1080, over three frames 1/60 second apart at 3, 688 and 3300 seconds, the mean second difference is at most 1.5 steps and its 99th percentile at most 6 (Mesa measured 0.8, 0.8, 1.0 and 3.3, 3.0, 4.3), and the test fails when `lod` returns 0. Cheaper substitute: watching it.
+- [ ] Prove in `tests/test_starfield_living.py` that the stars inside the clouds are round. Done when: at 480 x 270, 960 x 540 and 1920 x 1080 at 140 seconds the brightest star of the cloud layer has second moments across and down within a fifth of each other, and the test fails when `w` is `t * .0022` alone. Cheaper substitute: the larger size alone.
+- [ ] Prove the cost at strength 1 in `tests/test_starfield_living.py`, with `gl.readPixels` as the clock. Done when: a frame at 1920 x 1080 at 3, 38 and 140 seconds takes at most 3.3 times the approved Starfield's in the same session (Mesa llvmpipe measured 716 ms against 240 ms, 761 against 267 and 673 against 269), and each pair is recorded. Cheaper substitute: one time without the approved frame beside it.
+- [ ] Lose and restore the context at strength 1 in `tests/test_starfield_living.py`. Done when: after `WEBGL_lose_context` and its restore the 38 second state equals the one before inside `LIMITS["starfield"]`. Cheaper substitute: a reload.
+- [ ] Draw the living star clouds in Firefox in `tests/test_starfield_living.py`. Done when: all four states draw with zero WebGL errors. Cheaper substitute: Chromium alone.
+- [ ] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Living star clouds for Starfield" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
+- [ ] Commit: `design: living star clouds proved in the page`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four, Aurora's three, Drift's four and Starfield's four, `python3 -m unittest tests.test_starfield_clouds tests.test_shaders` passes, and `python3 -m unittest tests.test_starfield_living` passes and fails when `starLive` is forced to 0 in `design/screensavers.html`.
+
+## 34. Living star clouds in the CPU painter
+
+The CPU painter marches the approved clouds in `engine/clouds.c` from `engine/cloud_volume.h`, the table `tools/starfield_tables.py` bakes for its sampler. This section draws the living clouds of `design/SPEC.md` "The living star clouds" beside them: the clouds placed by `lamp`, their shape, strands, torn edge and lanes, the light of the star inside, the stars inside themselves, the far sky and the reddening of far stars. The volume comes from `tools/nebula_volume.py`, which bakes the page's own 128 x 128 x 128 volume without a graphics card and checks it against the SHA-256 it records. The table the painter reads from it is not made yet, on purpose: its size, its levels and its packing belong to the fixed-point sampler written here, as the approved table's 32 cubed projection, gradients and occupancy bytes belong to the approved one. The approved painter and its table stay as they are.
+
+What the contract does not let the painter change: where the clouds are (`hk`, `lamp`, the sizes and kinds), the colours, and the rule that a lookup is never finer than its step. What it may change, because the CPU painter of Starfield is held to tiles and not to pixels (`design/SPEC.md` "Pixel acceptance"): the number of steps, the size of the table, and the size of the layer.
+
+When Starfield's CPU picture first matches the frames of §33, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield", "The living star clouds" and "Pixel acceptance", `design/frames/` and the living frames of §33.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; the flight runs for days, so `k` grows without bound and `hk` must wrap as 32 bits without sign exactly as the page's does; the generated table is megabytes of source, so it is built by its tool alone and two machines must build the same bytes; a march of up to 128 steps with three more towards the star at each lit step, on every pixel of the layer, on one thread.
+
+**Build order:**
+
+1. Prove the volume and bake the painter's table from it. Done when: a test rebuilds both and compares bytes.
+2. Place the clouds and march one ray in fixed point. Done when: it agrees with a double-precision copy of `NEBULA_FS`.
+3. Paint the frame. Done when: the CPU frame passes the living frames of §33 in tile mode.
+
+- [ ] Rebuild the volume in `tests/test_engine.py` with `python3 tools/nebula_volume.py`. Done when: it prints `b85b3a348c1aef96254be1517628c9051d31e77ccc1695519e53d2e7cf6e9f55` and exits 0. Cheaper substitute: trusting the recorded number.
+- [ ] Write `tools/nebula_tables.py`, which bakes `engine/nebula_volume.h` from `volume()` of `tools/nebula_volume.py`, with the levels the sampler reads and a first line that says how to regenerate it. Done when: two runs give the same bytes, and at 10,000 seeded points and levels 0 to 4 the fixed-point sampler in `tests/starfield_tests.c` is within 3 steps of 255 of a double-precision trilinear lookup of the box-filtered volume. Cheaper substitute: the approved table.
+- [ ] Add `nebula_hash` and `nebula_lamp` to `engine/clouds.c`: `hk` in 32 bits without sign and `lamp(k)` in Q16, with the cloud's size, kind and hue. Done when: for `k` from 0 to 9,999 and at 100 seeded values up to 2^31 the hash equals the page's exactly, the kind is exact, and place, strength, size and hue are within 0.002 of a double-precision copy in `tests/starfield_tests.c`. Cheaper substitute: none.
+- [ ] Add `nebula_body` to `engine/clouds.c`: the warp, `room`, `bank`, `env` and `base` of the contract's "Shape", read at the level of its step. Done when: at 5,000 seeded points it is within 0.02 of the double-precision copy and is 0 wherever the copy is. Cheaper substitute: the approved `base`.
+- [ ] Add `nebula_ray` to `engine/clouds.c`, returning a `haze` as `cloud_ray` does: the march, the stride through empty space, the strands, the torn edge, the lanes, the three steps towards the star and the two kinds of cloud. Done when: for 2,000 seeded rays at 3, 38, 140 and 3300 seconds the light is within 8 percent, or 0.004 where it is dimmer, and the alpha within 0.03 of the double-precision copy of `NEBULA_FS` in `tests/starfield_probe.c`. Cheaper substitute: a third of the steps without the measure.
+- [ ] Add the stars inside the clouds to `nebula_ray` in `engine/clouds.c`: the star and its three young stars, never narrower than a pixel of the layer, dimmed by the gas in front. Done when: at 140 seconds the four lights of the scattering cloud are within 2 pixels and 15 percent of the page's at 1920 x 1080, and round at 480 x 270 by the measure of §33. Cheaper substitute: no stars inside.
+- [ ] Paint the far sky in `engine/starfield.c`: the darker sky, the band, the rift, the knots and the grain of the contract's "The far sky", with the layer read through the 3 x 3 tent. Done when: at 216 seconds each of the 16 x 9 tiles whose layer alpha is over 0.99 throughout is within 2 steps of the living page's. Cheaper substitute: the approved sky.
+- [ ] Redden far stars behind the layer in `engine/starfield.c`. Done when: a star drawn through alpha 0.5 has 0.5, 0.43 and 0.3625 of its red, green and blue, within 2 percent. Cheaper substitute: an even dimming.
+- [ ] Add `starfield_living_ops` in `engine/starfield.c` and `engine/starfield.h`, chosen by the player in `src/saver.c`. Done when: `im_engine_render`, `starfield_render` and `starfield_ops` equal the approved frames byte for byte and the player draws the living clouds. Cheaper substitute: replacing the approved painter.
+- [ ] Add the living states to `tools/check_frames.py` as a living set beside Silk's, Aurora's and Drift's. Done when: the CPU's `starfield-living-3`, `-38`, `-140` and `-3300` pass the frames of §33 in tile mode, 16 x 9 tiles within 12 steps, or each difference is recorded with both pictures in `docs/design-log.md`. Cheaper substitute: the approved states alone.
+- [ ] Measure the open sky of the CPU painter in `tests/starfield_tests.c`. Done when: in 60 frames a minute apart at 480 x 270 at least half the layer has alpha over 0.90. Cheaper substitute: three pictures.
+- [ ] Record the cost in `docs/design-log.md` with `tools/measure_starfield.c`. Done when: the entry "Living star clouds for Starfield" gives the frame time at 1920 x 1080 beside the approved painter's at 3, 38 and 140 seconds, and the program's size with and without `engine/nebula_volume.h`. Cheaper substitute: a sentence.
+- [ ] Commit: `starfield: living star clouds in the CPU painter`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, and the new tests in `tests/starfield_tests.c` fail when `nebula_lamp`, `nebula_body` or `nebula_ray` falls back to the approved function.
+
+## 35. Living star clouds on the GPU
+
+The living star clouds of `design/SPEC.md` "The living star clouds" in the GPU painter: the second sources of the page's `cloudnoise`, `clouds`, `cloudmix` and `star` (`makeNebulaNoise`, `NEBULA_FS`, `NEBMIX_FS`, `LIVESTAR_FS`), ported to `src/gpu/cloudnoise.hlsl`, `src/gpu/clouds.hlsl`, `src/gpu/cloudmix.hlsl` and the star shader of D01 T02 §6 as a branch on the strength. Strength 0 is the approved picture. The page adds no program for it, so `tools/build_shaders.py` keeps its entry points. §9's item "Let a near star light the cloud it passes" is met by the stars inside these clouds; §9 builds its route on them and does not add a second light.
+
+The cost is the open question, and it is required work here, not a note. In software the living frame took 2.5 to 3.0 times the approved one (`docs/design-log.md`), and nobody has timed it on a graphics card. The budget below is the planner's, not the operator's: the saver has to hold 60 frames a second on his RTX 2060 with room to spare. Where it does not, the march is tuned before anything else is touched: a longer stride through empty space, then fewer and longer steps (which the rule that a lookup is never finer than its step keeps free of shimmer), never the clouds' places, colours or light.
+
+When Starfield's GPU picture first matches the frames of §33, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield", "The living star clouds" and "Pixel acceptance", `design/frames/` and the living frames of §33.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call, after which the volume and its mip levels are made again; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; a 128 x 128 x 128 volume with mip levels needs `GenerateMips` on a 3D texture, which a 10_0 level card may refuse, so the levels are then drawn layer by layer; a loop of 128 steps with a nested loop of three and dynamic indexing of small arrays, which the compiler must not unroll into a shader too long to load; cards far slower than the operator's.
+
+**Build order:**
+
+1. Make the volume on the card. Done when: each layer equals the tool's.
+2. Port the three living sources. Done when: `python3 tools/build_shaders.py --shader cloudnoise clouds cloudmix` compiles them.
+3. Hold both pictures and the frame time. Done when: strength 0 passes the approved frames, strength 1 the living ones, and the budget is met or the tuning recorded.
+
+- [ ] Make the 128 x 128 x 128 volume with its mip levels on the card in `src/gpu/clouds.c`, by the living branch of `src/gpu/cloudnoise.hlsl`. Done when: each of the 128 layers read back is within one step of `volume()` of `tools/nebula_volume.py`, and level 1 is within 2 steps of its 2 x 2 x 2 box filter. Cheaper substitute: the approved volume.
+- [ ] Port `NEBULA_FS` to the living branch of `src/gpu/clouds.hlsl`: `hk` in `uint`, `lamp`, `bank`, `lod`, `body`, the march and the stars inside. Done when: it compiles for `ps_5_0` and, for 2,000 seeded pixels at 3, 38, 140 and 3300 seconds, the layer is within 4 percent of the light and 0.02 of the alpha of the page's. Cheaper substitute: the approved fragment stage on the new volume.
+- [ ] Port `NEBMIX_FS` to the living branch of `src/gpu/cloudmix.hlsl` and `LIVESTAR_FS` to the star shader of D01 T02 §6. Done when: the 216 second state is inside `LIMITS["starfield"]` of the living page's, and a star behind alpha 0.5 is dimmed and reddened as §34 says. Cheaper substitute: the approved sky and stars.
+- [ ] Pass the strength and the layer's height in the constants of the cloud draw in `src/gpu/clouds.c`. Done when: switching strength changes no buffer and the stars inside the clouds are round at 960 x 540 by the measure of §33. Cheaper substitute: a restart.
+- [ ] Time the living frame on the operator's RTX 2060 in `tests/test_windows.py`, with a timestamp query around the cloud pass and around the frame, over 600 frames from 3, 688 and 3300 seconds. Done when: at 1920 x 1080 and at 3840 x 2160 the frame's 99th percentile is at most 11 ms, each number is recorded in `docs/design-log.md` beside the approved Starfield's on the same card, and `design/SPEC.md` "The living star clouds" no longer says the cost is not timed. Cheaper substitute: a frame counter.
+- [ ] Tune the march in `src/gpu/clouds.hlsl` and in `design/screensavers.html` together if the budget is missed: first the stride through empty space, then the step count and `ds`. Done when: the budget is met, the tests of §33 for steadiness, open sky and the four living frames still pass with the page and the shader changed alike, and the change is in `design/SPEC.md` "The march". Cheaper substitute: half the frame rate.
+- [ ] Prove both strengths in the GPU's frame check. Done when: `starfield-3`, `-38` and `-140` pass at strength 0 and the four living states of §33 at strength 1. Cheaper substitute: strength 1 alone.
+- [ ] Measure the open sky over an hour at strength 1 in `tests/test_windows.py`. Done when: in one frame a second at least half the layer has alpha over 0.90. Cheaper substitute: three pictures.
+- [ ] Commit: `starfield: living star clouds on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py --gpu starfield` passes both strengths on frames drawn by the built program, and the new tests fail when their production change is reverted.
+
+## 36. Star clouds that hold up when they pass near
+
+The operator accepted the living star clouds on 2026-12-21 with this said to him beside the video: "a cloud that passes very close still looks smooth". He was asked whether to bring them in with the near clouds as open work or to do another pass first, and chose "Bring it in". So this section is required, not optional polish, and because it carries his words ("realistic clouds that don't look like cotton") it changes the page without asking again; if §34 or §35 is stamped by then, it is reopened.
+
+What is wrong in the page today, with the picture `docs/design-log/starfield-living/starfield-living-688-near-cloud.png`:
+
+- Nothing in the gas is finer than the step that reads it, so the strands of a cloud nearer than about 8 units are many pixels wide at 1920 x 1080. A far cloud has strands and a torn edge; the same cloud near is broad smooth folds. Measured as the mean step between neighbouring pixels of the luminance over the mean luminance, in a 320 x 240 box, with every pixel within 4 of one brighter than 120 left out: 0.0168 in the near cloud (box at (100, 240) of that picture) against 0.0249 in the far scattering cloud (box at (300, 200) of `starfield-living-140-blue-cloud.png`) and 0.0200 in the glowing one (box at (560, 300) of `starfield-living-3-glowing-cloud.png`). The measure compares a living cloud near with a living cloud far and nothing else: the approved lumps score 0.0375 on it only because they are dark.
+- A near scattering cloud is the brightest and flattest thing in the frame: its blue is one tone across hundreds of pixels.
+- The stars inside the clouds are drawn in the half-size layer, so at 1920 x 1080 their discs are about twice as wide as the other stars' and softer.
+- A cloud fades in from nothing between 24 and 15 units ahead, in the middle of the view, where a real cloud would be seen from far off as a small dim patch that grows.
+- A cloud that the camera passes fades out between 9.5 and 3.6 units instead of sweeping past the edge of the view.
+
+When Starfield's painters first match the frames of §33, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better. This section's changes may be the work of one of them, and it is still not a review pass.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield", "The living star clouds" and "Pixel acceptance", `docs/design-log/starfield-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00; the approved picture at strength 0 and the tests that hold it must not change; finer strands are read by finer steps or they shimmer, so the steadiness measure of §33 holds after every change; the cost limit of §33 holds, and §35's budget on the card once it is measured; "The clouds are too much and overwhelming" holds, so a cloud seen from farther off or kept in sight longer may not take the open sky under a half or outshine the stars.
+
+**Build order:**
+
+1. Write the measure as a test. Done when: it gives the numbers above.
+2. Give the near gas finer structure. Done when: the near cloud scores as the far one does and holds still.
+3. Mend how a cloud arrives, passes and carries its stars. Done when: the pictures show it and the sky is still open.
+
+- [ ] Add `near_detail(picture, box)` to `tests/test_starfield_living.py`: the mean absolute step between neighbouring pixels of the luminance, across and down, over the mean luminance, leaving out every pixel within 4 of one brighter than 120. Done when: on the three boxes above it gives 0.0168, 0.0249 and 0.0200 to within 0.001. Cheaper substitute: judging by eye.
+- [ ] Give gas nearer than 9 units finer structure in `NEBULA_FS` of `design/screensavers.html`: shorter steps there and one or two finer sizes of strand read by them, with `lod` as it is. Done when: `near_detail` of the near cloud at 688 seconds is at least 0.025, the steadiness and cost tests of §33 pass, and a clip of the pass from 680 to 695 seconds at 1920 x 1080 shows no shimmer. Cheaper substitute: a lower floor.
+- [ ] Give a near scattering cloud depth of tone in `NEBULA_FS`: its own shadow and its lanes read across it, not one blue. Done when: in the near box at 688 seconds the darkest tenth of the cloud's pixels is under half the light of the brightest tenth. Cheaper substitute: dimming it.
+- [ ] Draw the stars inside the clouds at the frame's own size in `design/screensavers.html`: the cloud layer carries what a star needs to be dimmed by the gas in front of it, and the lights are added where the frame is put together. Done when: at 1920 x 1080 a star inside a cloud is no wider than a star of the `star` program of the same light, by their second moments, and the roundness test of §33 passes. Cheaper substitute: the half-size discs.
+- [ ] Let a cloud be seen from far off in `NEBULA_FS`: in sight from 40 units as a small dim patch, with the march's reach and the `lamp` window grown to match. Done when: over an hour no cloud's light rises by more than 2 steps of 255 in a second at its first sight, the open sky test of §33 passes, and the cost limit holds. Cheaper substitute: the fade from 24 units.
+- [ ] Let a passed cloud sweep out of the view in `NEBULA_FS`, fading only where the eye would be inside it. Done when: in a clip from 684 to 692 seconds the near cloud leaves by the frame's edge with its strands still seen, and nothing is cut by a visible plane. Cheaper substitute: the fade from 9.5 units.
+- [ ] Draw the near cloud before and after as close-ups in `docs/design-log/starfield-living/` and write the entry in `docs/design-log.md` with the `near_detail` numbers. Done when: the pairs and the numbers are in the repository. Cheaper substitute: one picture.
+- [ ] Correct `design/SPEC.md` "The living star clouds". Done when: the contract's numbers equal the page's, "Known limits" no longer lists what this section mended, and §34 and §35 are named as reopened if they were stamped. Cheaper substitute: the page alone.
+- [ ] Commit: `design: star clouds that hold up near`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_starfield_clouds tests.test_shaders` passes untouched, `tests/test_starfield_living.py` holds `near_detail` of the near cloud at or over 0.025 and fails when the finer strands are removed, and the pinned reviewer, shown the near cloud before and after without captions, calls the after better (§32).
+
 ## Verification
 
 - `python3 tools/soak.py --engine drift` runs ten hours with no overlap.
@@ -1232,5 +1392,8 @@ The pass, as the runner does it:
 - Aurora's three winter states of `design/frames/living/` pass on both Aurora painters, and its three approved states still pass at strength 0.
 - Drift's four living states of `design/frames/living/` pass on both Drift painters, and its approved states still pass at strength 0.
 - `node tools/living_mesh.mjs` gives `engine/living_mesh.c` byte for byte.
+- Starfield's four living states of `design/frames/living/` pass on both Starfield painters, in tile mode on the CPU, and its approved states still pass at strength 0.
+- `python3 tools/nebula_volume.py` prints the SHA-256 it records and exits 0.
+- The living Starfield's frame on the operator's RTX 2060 is timed and recorded in `docs/design-log.md` (§35).
 - `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for every saver and painter.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.

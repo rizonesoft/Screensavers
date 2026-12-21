@@ -8,23 +8,25 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 13 | Checklist items: 133
+Sections: 15 | Checklist items: 158
 
-| Status | Reference   | Deliverable                                | Needs | Items |
-| ------ | ----------- | ------------------------------------------ | ----- | ----- |
-| [x]    | D01 T01 §8  | Reference frames and their comparison      | none  | 7     |
-| [x]    | D01 T03 §12 | Star clouds that look like clouds          | none  | 8     |
-| [x]    | D01 T03 §13 | Real mountains for Aurora                  | none  | 10    |
-| [x]    | D01 T03 §14 | More kinds of life in Drift                | none  | 10    |
-| [x]    | D01 T02 §1  | Every shader through the pinned compiler   | none  | 8     |
-| [ ]    | D01 T03 §17 | Living Silk proved in the design page      | none  | 13    |
-| [ ]    | D01 T03 §21 | Winter mountains proved in the design page | none  | 14    |
-| [ ]    | D01 T03 §24 | Snow that holds up close                   | none  | 7     |
-| [ ]    | D01 T03 §25 | Living sea life proved in the design page  | none  | 15    |
-| [ ]    | D01 T03 §28 | Fins that are right on every fish          | none  | 9     |
-| [ ]    | D01 T03 §29 | Fish skin as rich as the approved fish's   | none  | 9     |
-| [ ]    | D01 T03 §30 | Every animal true to its species           | none  | 10    |
-| [ ]    | D01 T03 §31 | A manta and a turtle much improved         | none  | 13    |
+| Status | Reference   | Deliverable                                  | Needs | Items |
+| ------ | ----------- | -------------------------------------------- | ----- | ----- |
+| [x]    | D01 T01 §8  | Reference frames and their comparison        | none  | 7     |
+| [x]    | D01 T03 §12 | Star clouds that look like clouds            | none  | 8     |
+| [x]    | D01 T03 §13 | Real mountains for Aurora                    | none  | 10    |
+| [x]    | D01 T03 §14 | More kinds of life in Drift                  | none  | 10    |
+| [x]    | D01 T02 §1  | Every shader through the pinned compiler     | none  | 8     |
+| [ ]    | D01 T03 §17 | Living Silk proved in the design page        | none  | 13    |
+| [ ]    | D01 T03 §21 | Winter mountains proved in the design page   | none  | 14    |
+| [ ]    | D01 T03 §24 | Snow that holds up close                     | none  | 7     |
+| [ ]    | D01 T03 §25 | Living sea life proved in the design page    | none  | 15    |
+| [ ]    | D01 T03 §28 | Fins that are right on every fish            | none  | 9     |
+| [ ]    | D01 T03 §29 | Fish skin as rich as the approved fish's     | none  | 9     |
+| [ ]    | D01 T03 §30 | Every animal true to its species             | none  | 10    |
+| [ ]    | D01 T03 §31 | A manta and a turtle much improved           | none  | 13    |
+| [ ]    | D01 T03 §33 | Living star clouds proved in the design page | none  | 16    |
+| [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
 
 ### Phase 1: Engine and CPU painters
 
@@ -80,7 +82,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 21 | Checklist items: 181
+Sections: 23 | Checklist items: 203
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -105,6 +107,8 @@ Sections: 21 | Checklist items: 181
 | [ ]    | D01 T03 §26 | Living sea life in the CPU painter         | none                                   | 16    |
 | [ ]    | D01 T03 §27 | Living sea life on the GPU                 | windows-host, display-session, sdk-gpu | 10    |
 | [ ]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
+| [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 13    |
+| [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
 
 ### Phase 5: Release and Impossible OS
 
@@ -125,6 +129,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/70 verified sections, 5 ready to run now.
+Progress: 17/74 verified sections, 5 ready to run now.
 
-Checklist: 128/521 items completed (includes Commit items).
+Checklist: 128/568 items completed (includes Commit items).
