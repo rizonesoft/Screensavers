@@ -101,6 +101,8 @@ Measured on Mesa llvmpipe with the page's shader source, 2026-12-20:
 - Cost on this software renderer, 1920 x 1080: 47 ms a frame approved, 205 ms living, because the fragment shader works the gust out per pixel; a painter works it out once per column.
 - Not checked here: the page in a browser (the change to its script is the `silkLive` variable, the `live` uniform and the L key; `node --check` passes), any graphics card, and the HLSL in `src/gpu/silk.hlsl`, which still draws the approved picture alone.
 
+Assets (checked 2026-12-21): the living Silk uses no picture, no texture and no new table. A gust is a formula of the saver's time and of `h1`, worked out as the painter runs (`D01 T03 §19`). The one table Silk reads, `engine/silk_tables.h`, holds the approved profiles, is unchanged by the living Silk and was made again with `python3 tools/silk_tables.py`, byte for byte the same. So there was nothing to make.
+
 ## 2026-12-20: Winter mountains for Aurora (`D01 T03 §21`)
 
 Operator words (2026-12-20): "You should pay special attention to drift (every fish, movement, and realism), Starfield (realistic clouds that don't look like cotton), and Aurora (the mountains are pixelated and look unrealistic). But all of this on top of your own enhancements, fixes, and improvements." He was shown the winter land as a before and after video and said: "Yes, bring it in". Before he answered he was told that up close the snow still looks blotchy, improved and not yet lifelike, and that it is a little soft at 3840 x 2160; `D01 T03 §24` is the follow-up.
@@ -136,6 +138,8 @@ Measured on Mesa llvmpipe (2026-12-20):
 - Water, 1920 x 1080, columns 950 to 1377 and rows 850 to 969: the green channel's mean step between neighbours in a row is 2.85 against 5.82, its mean second difference 4.59 against 10.56.
 - Cost: first picture at 1920 x 1080 in 6.0 s against 6.4 s, at 3840 x 2160 in 21.4 s against 17.0 s; a later frame in 0.95 s against 0.91 s and 3.45 s against 3.63 s. The 1920 x 1080 first pictures are not like for like: the approved one built its height map in that time and the winter one had built it at a smaller size.
 - Not measured: any browser, any graphics card, the HLSL, the CPU painter. Not changed: the curtains, the stars, the sky, the approved frames and `tests/test_aurora_mountains.py`.
+
+Assets (checked 2026-12-21): Aurora uses no picture and no texture file. Its one asset is the land table the CPU painter reads, `engine/fjord_data.h`, 2240 x 352 facets baked by `tools/bake_fjord.c` from the 192 field that `node tools/peaks.js` takes out of the page. The approved table was baked again on 2026-12-21 with the two commands at the top of `tools/bake_fjord.c` and came out byte for byte the same, in under 10 seconds. The winter land needs a second table, `engine/fjord_winter_data.h`, and it is not made: it can only come out of the fixed-point `detail_winter` and `trace_winter`, which are the work of `D01 T03 §22` and do not exist yet, and a table baked from code that no test and no reviewer has seen would look finished without being proven. Its input, the 192 field, is the approved one and needs nothing new. The GPU painter needs no table: it builds the land in its shaders (`D01 T03 §23`).
 
 ## 2026-12-21: Living sea life for Drift (`D01 T03 §25`)
 

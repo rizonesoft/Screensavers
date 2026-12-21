@@ -627,6 +627,8 @@ When Silk's painters first match this section's pictures, Silk goes through the 
 
 The gusts of `design/SPEC.md` "The living Silk" ("Gusts", "The front", "What a gust does", "The field") in the CPU painter. As D01 T03 §11 did for Clock, the seekable picture stays the approved one: `im_engine_render`, `silk_render` and `silk_ops` draw strength 0, and a new `silk_live_ops` draws strength 1 with the same painter, chosen by the player. A gust is a formula of the saver's time, never a stepped state, so `step` stays idle. The shade and the light on the slopes are §20; until then the living painter is proved through the probe, column by column.
 
+Assets, checked 2026-12-21: the living Silk needs none. It uses no picture, no texture and no new table; `engine/silk_tables.h` holds the approved profiles alone and `python3 tools/silk_tables.py` makes it again byte for byte.
+
 The gusts of the design's seed, for the tests (from `h1(k, j)`, `j` 0 to 4 and 6 to 9):
 
 | Slot | Gust | Strength | Delay, s | Dir | Speed | Shares of ribbons 0 to 3 |
@@ -747,6 +749,8 @@ When Aurora's painters first match this section's pictures, Aurora goes through 
 ## 22. Winter mountains baked for the CPU painter
 
 The CPU painter draws Aurora's land from `engine/fjord_data.h`, a table of 2240 x 352 facets that `tools/bake_fjord.c` traces through the fixed-point copy of the page's `peaks` and `land` in `engine/fjord.c`. This section adds the winter land of `design/SPEC.md` "The winter land" to that copy and bakes a second table. The approved table stays: `im_engine_render`, `aurora_render` and `aurora_ops` keep drawing it, and a new `aurora_winter_ops`, chosen by the player, draws the winter one, as D01 T03 §19 does for Silk. The water's thirteen slopes are the last step, because they are the only part that costs time in every frame.
+
+Assets, checked 2026-12-21: the winter land's one asset is `engine/fjord_winter_data.h`, and it is not in the repository yet, because only this section's `detail_winter` and `trace_winter` can bake it. Its input is the approved 192 field, taken from the page by `node tools/peaks.js`, so nothing else is missing. The approved bake was run again that day and gave `engine/fjord_data.h` byte for byte in under 10 seconds, so the winter bake is one command once the code is in: `node tools/peaks.js | "$scratch/bake" --winter "$scratch/heights" > engine/fjord_winter_data.h`.
 
 Numbers the port must keep, all from the contract: the cubic B-spline weights and their slopes; the taper over 1.2 from z = 1.4; four sets of gullies at 2.5, 5, 10 and 20 cells a unit with weights 0.5, 0.25, 0.125 and 0.0625, slope strength 2 capped at 1.1 over the steepness, branch strength 2 and depth 0.10; crags 0.030, 0.013 and 0.006; the settle between `x - 0.014` and `x + 0.010` in six halvings; snow from 0.56 to 0.70 of the normal's height; lights `(-0.52, 0.72, 0.34)` and `(0.62, 0.64, 0.30)`, both made unit length; wrap 0.20; shadow floor 0.14 with a spread of 0.30; sky light 0.20; gain 1.05.
 
