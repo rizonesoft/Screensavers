@@ -2,3 +2,5 @@ build/
 __pycache__/
 
 .private/
+
+.check_preview.lock

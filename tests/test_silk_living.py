@@ -27,7 +27,24 @@ def run_preview(*args):
 
 class Selection(unittest.TestCase):
     def test_mapping(self):
-        self.assertEqual(len(preview.STATES), 22)
+        approved = {
+            f"{name}-{t}": (name, t, "")
+            for name in ("silk", "aurora", "drift", "starfield", "glyphfall", "clock")
+            for t in (3, 38, 140)
+        }
+        approved.update(
+            {
+                "drift-345": ("drift", 345, ""),
+                "drift-490": ("drift", 490, ""),
+                "glyphfall-38-green": ("glyphfall", 38, "colour='#3ddc84'"),
+                "clock-38-12h": (
+                    "clock",
+                    38,
+                    "document.querySelector('#hour').checked=false",
+                ),
+            }
+        )
+        self.assertEqual(preview.STATES, approved)
         self.assertEqual(
             preview.LIVING,
             {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 140)},
@@ -39,6 +56,28 @@ class Selection(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "unsupported"):
                     run_preview("--living", "--savers", *savers)
             draw.assert_not_called()
+
+    def test_mixed_write(self):
+        with (
+            patch.object(preview, "draw") as draw,
+            patch.object(preview, "atomic_save_png_set") as publish,
+        ):
+            with self.assertRaisesRegex(SystemExit, "--frames"):
+                run_preview("--living", "--write", "--frames", str(preview.FRAMES))
+            draw.assert_not_called()
+            publish.assert_not_called()
+
+    def test_same_lock_across_temp_roots(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            with patch.object(
+                tempfile, "gettempdir", return_value=str(directory / "first")
+            ):
+                first = preview._DirLock(directory).lock_path
+            with patch.object(
+                tempfile, "gettempdir", return_value=str(directory / "second")
+            ):
+                self.assertEqual(preview._DirLock(directory).lock_path, first)
 
     def test_out(self):
         with (
@@ -67,9 +106,23 @@ def difference(a, b):
     return np.abs(a.astype(np.int16) - b).max(axis=2)
 
 
+def snapshot(folder, states):
+    root = preview.check_safe_dir(folder, "references")
+    with preview.locked_dir_for_read(root):
+        return {
+            state: preview.load_rgb_image(
+                preview.check_safe_child_file(root, state + ".png", state), state
+            )
+            for state, (name, *_) in states.items()
+            if name == "silk"
+        }
+
+
 class Browser(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.references = snapshot(preview.FRAMES, preview.STATES)
+        cls.references.update(snapshot(preview.FRAMES / "living", preview.LIVING))
         play = sync_playwright().start()
         cls.addClassCleanup(play.stop)
         cls.play = play
@@ -143,7 +196,7 @@ class Browser(unittest.TestCase):
                 print(width, t, 100 * (off > 0).mean(), off.max())
                 self.assertIsNone(preview.compare("silk", before, current))
                 if width == 960 and t != 61.7:
-                    ref = image(preview.FRAMES / f"silk-{t}.png")
+                    ref = self.references[f"silk-{t}"]
                     print("approved", t, preview.metrics(ref, current))
                     self.assertIsNone(preview.compare("silk", ref, current))
 
@@ -242,7 +295,7 @@ class Browser(unittest.TestCase):
     def test_pictures(self):
         page = self.scene()
         for state, (_, t, _) in preview.LIVING.items():
-            ref = image(preview.FRAMES / "living" / (state + ".png"))
+            ref = self.references[state]
             mockup = image(MOCKUPS / (state + ".png"))
             print(state, preview.metrics(mockup, ref))
             self.assertIsNone(preview.compare("silk", mockup, ref))
@@ -272,11 +325,11 @@ class Browser(unittest.TestCase):
                     page.keyboard.press("l")
                 page.wait_for_function("!force")
                 self.assertEqual(page.evaluate("silkLive"), live)
-                path = "living/silk-living-38.png" if live else "silk-38.png"
+                state = "silk-living-38" if live else "silk-38"
                 self.assertIsNone(
                     preview.compare(
                         "silk",
-                        image(preview.FRAMES / path),
+                        self.references[state],
                         image(io.BytesIO(page.screenshot())),
                     )
                 )
@@ -291,7 +344,7 @@ class Browser(unittest.TestCase):
         ) as browser:
             page = self.scene(browser=browser)
             for state, (_, t, _) in preview.LIVING.items():
-                ref = image(preview.FRAMES / "living" / (state + ".png"))
+                ref = self.references[state]
                 got = self.capture(page, t, 1)
                 print(browser.version, state, preview.metrics(ref, got))
                 self.assertIsNone(preview.compare("silk", ref, got))
@@ -308,10 +361,16 @@ class Publication(unittest.TestCase):
             here = Path(root)
             frames = here / "frames"
             living = frames / "living"
-            shutil.copytree(preview.FRAMES / "living", living)
+            living.mkdir(parents=True)
+            with preview.locked_dir_for_read(preview.FRAMES / "living"):
+                for state in preview.LIVING:
+                    shutil.copyfile(
+                        preview.FRAMES / "living" / (state + ".png"),
+                        living / (state + ".png"),
+                    )
 
             def contents():
-                return {path.name: path.read_bytes() for path in living.iterdir()}
+                return {path.name: path.read_bytes() for path in living.glob("*.png")}
 
             before = contents()
             source = (preview.HERE / "screensavers.html").read_text(encoding="utf-8")
@@ -350,8 +409,10 @@ class Publication(unittest.TestCase):
 
             def read():
                 reading.set()
-                with preview.locked_dir_for_read(folder):
-                    return [int(image(path)[0, 0, 0]) for path in paths]
+                return [
+                    int(frame[0, 0, 0])
+                    for frame in snapshot(folder, preview.LIVING).values()
+                ]
 
             publish(1)
             replace = os.replace

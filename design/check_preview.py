@@ -207,12 +207,9 @@ def _sweep_dead_orphans(dest, skip=None):
 
 
 class _DirLock:
-    """Cross-process exclusive lock on a directory (stored in temp dir so tracked folders stay clean)."""
+    """Keep the lock beside the transaction so every publisher finds the same file."""
     def __init__(self, directory):
-        import hashlib
-        import tempfile
-        key = hashlib.sha256(os.path.realpath(directory).encode("utf-8")).hexdigest()[:16]
-        self._path = Path(tempfile.gettempdir()) / f"screensavers-check-preview-{key}.lock"
+        self._path = check_safe_child_file(directory, ".check_preview.lock", "publication lock")
         self._handle = None
 
     @property
@@ -220,14 +217,24 @@ class _DirLock:
         return self._path
 
     def __enter__(self):
-        self._handle = open(self._path, "a+b")
-        if os.name == "nt":
-            import msvcrt
-            self._handle.seek(0)
-            msvcrt.locking(self._handle.fileno(), msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(self._handle.fileno(), fcntl.LOCK_EX)
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self._path, flags, 0o600)
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            raise OSError(f"not a regular lock file: {self._path}")
+        self._handle = os.fdopen(fd, "r+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self._handle.seek(0)
+                msvcrt.locking(self._handle.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._handle.fileno(), fcntl.LOCK_EX)
+        except BaseException:
+            self._handle.close()
+            self._handle = None
+            raise
         return self
 
     def __exit__(self, exc_type, exc, tb):
@@ -527,6 +534,8 @@ def main():
     args = parser.parse_args()
     states = LIVING if args.living else STATES
     references = FRAMES / "living" if args.living else FRAMES
+    if args.write and args.frames is not None:
+        raise SystemExit("check_preview: --frames cannot be combined with --write")
     if args.frames is None:
         args.frames = references
     supported = {name for name, *_ in states.values()}
