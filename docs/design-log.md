@@ -192,3 +192,41 @@ Measured on Mesa llvmpipe (2026-12-21):
 - Not measured: any browser, any graphics card, the HLSL, the CPU painter. Not changed: the water, the shafts, the specks, the paths, the minute's company, the approved frames, `engine/fish_mesh.c` (rebuilt by `node tools/fish_mesh.mjs`, byte for byte the same).
 
 Assets: Drift uses no picture and no texture file. Its one asset is geometry, `engine/living_mesh.c` with `engine/living_mesh.h`, made by `node tools/living_mesh.mjs`, which runs the page's own builders and writes each kind's full mesh and a reduced one for the CPU painter with the face across each edge. Made again it gives the same bytes. It compiles with `cc -std=c11 -Wall -Wextra -fsyntax-only -Iengine engine/living_mesh.c`. No painter reads it yet: `D01 T03 §26` and `§27` do.
+
+## 2026-12-21: Living star clouds for Starfield (`D01 T03 §33`)
+
+Operator words (2026-12-20): "You should pay special attention to drift (every fish, movement, and realism), Starfield (realistic clouds that don't look like cotton), and Aurora (the mountains are pixelated and look unrealistic). But all of this on top of your own enhancements, fixes, and improvements." He was shown the clouds below beside the approved ones as a before and after video on 2026-12-21, with two things said plainly: a cloud that passes very near still looks smooth, and the clouds cost about three times the approved ones in software and were not timed on a graphics card. He chose "Bring it in".
+
+Added to `design/screensavers.html` behind the strength `starLive`, under the approved program names `cloudnoise`, `clouds`, `cloudmix` and `star`. What he asked for: each cloud is gas and dust around the star that lights it, a glowing cloud red with a paler heart and a bright edge on its dust, a scattering cloud blue, both with strands at four sizes, an edge torn into strands and dark lanes, in place of soft dark lumps with a flat rose puff. On top of it: the star that lights each cloud and three young stars beside it are drawn inside the gas; the sky is darker, with a band of far stars and a rift of dust; far stars dim and redden behind a cloud; and every lookup is as coarse as the step that reads it, so the clouds hold still as the camera moves. `design/SPEC.md` "The living star clouds" is the contract, with every number.
+
+These pictures are mockups to build towards and to compare with, not reference frames, and where §36 says the near clouds are short of what is wanted the mockup is a starting point, not the target. The page's own script was run with a recording WebGL 2 context and its calls replayed on Mesa llvmpipe (OpenGL 4.5 core, `#version 300 es`); it was not opened in a browser, and §33 writes the reference frames from Chromium.
+
+| State at 960 x 540 | Picture |
+| --- | --- |
+| 3 s, approved | ![Approved](design-log/starfield-living/starfield-3-before.png) |
+| 3 s, living | ![Living](design-log/starfield-living/starfield-living-3.png) |
+| 38 s, approved | ![Approved](design-log/starfield-living/starfield-38-before.png) |
+| 38 s, living | ![Living](design-log/starfield-living/starfield-living-38.png) |
+| 140 s, approved | ![Approved](design-log/starfield-living/starfield-140-before.png) |
+| 140 s, living | ![Living](design-log/starfield-living/starfield-living-140.png) |
+| 688 s, approved | ![Approved](design-log/starfield-living/starfield-688-before.png) |
+| 688 s, living | ![Living](design-log/starfield-living/starfield-living-688.png) |
+| 3300 s, approved | ![Approved](design-log/starfield-living/starfield-3300-before.png) |
+| 3300 s, living, the fullest of 60 | ![Living](design-log/starfield-living/starfield-living-3300.png) |
+
+| Close-up, 960 x 540 cut from 1920 x 1080 | Picture |
+| --- | --- |
+| Approved clouds at 140 s | ![Before](design-log/starfield-living/starfield-140-cloud-before.png) |
+| Approved clouds at 260 s | ![Before](design-log/starfield-living/starfield-260-cloud-before.png) |
+| A scattering cloud at 140 s | ![Living](design-log/starfield-living/starfield-living-140-blue-cloud.png) |
+| A glowing cloud at 3 s | ![Living](design-log/starfield-living/starfield-living-3-glowing-cloud.png) |
+| The heart of a glowing cloud at 3299 s | ![Living](design-log/starfield-living/starfield-living-3299-heart.png) |
+| A near cloud at 688 s, smooth (§36) | ![Living](design-log/starfield-living/starfield-living-688-near-cloud.png) |
+
+The close-ups are cut from whole frames at 1920 x 1080 with nothing changed: the boxes start at (0, 200) and (0, 540) for the approved clouds and at (800, 20), (960, 540), (960, 60) and (0, 540) for the living ones, each 960 x 540.
+
+Measured on Mesa llvmpipe. With `starLive` 0 the page draws the approved Starfield with no pixel different at 1920 x 1080 at 3, 38, 140 and 260 seconds, and Silk, Aurora and Drift at 38 seconds are unchanged too. At strength 1, at 960 x 540, the share of pixels more than 2 steps from the approved frame is 99.3, 98.9 and 98.1 percent at 3, 38 and 140 seconds, because the sky itself is darker, and the mean difference 13.9, 12.3 and 12.8 steps. Open sky, the share of the cloud layer with more than 0.90 of the light behind it coming through, over 60 frames a minute apart at 480 x 270: never under 0.68, at 3300 seconds, and 0.86 on average. A frame at 1920 x 1080 took 716, 761 and 673 ms at 3, 38 and 140 seconds against 240, 267 and 269 ms approved. The cloud layer's second difference over three frames 1/60 second apart was 0.8, 0.8 and 1.0 of a step on average at 3, 688 and 3300 seconds, and 3.3, 3.0 and 4.3 at the 99th percentile. The page has 24 program names as before and its script passes `node --check`.
+
+What was tried and dropped on the way, so that it is not tried again: clouds along the whole wall of the passage (the sky closed and it was "too much and overwhelming" again); a bank shaped by its ellipsoid alone (round balls, cotton again; the edge is now torn by the strands and the warp is larger); lookups at mip level 0 with a jittered start (grain that boils in motion); the cloud layer at the frame's full size (four times the cost for the same picture, since nothing in the gas is finer than the step); a heart lit without the `lit / (1 + 3.6 lit)` curve (a white blot); stars inside the clouds narrower than a layer pixel (square at 960 x 540).
+
+Assets: the living Starfield uses no picture and no texture file. Its one new asset is the noise volume, which the page draws on the graphics card at start; `tools/nebula_volume.py` bakes the same 128 x 128 x 128 RGBA8 volume without one (`python3 tools/nebula_volume.py FILE` writes its 8,388,608 bytes and prints their SHA-256, which the tool checks against the one it records). Its volume was compared with the page's own, read back layer by layer from the replayed page: no value is more than one step away and 0.001 percent differ at all. The table the CPU painter reads is not made: its size and layout belong to the fixed-point sampler of §34, as `engine/cloud_volume.h` belongs to the approved one, and §34 names it and derives it from this tool.

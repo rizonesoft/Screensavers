@@ -191,7 +191,7 @@ function full(){gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)}
 const pools=new Map()
 // A driver reset drops every GPU object: forget them and the next frame builds them again.
 glc.addEventListener('webglcontextlost',e=>e.preventDefault())
-glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=sea=fishMesh=fishMeshes=liveFish=liveSlow=turtleMesh=jellyMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
+glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=nebulaNoise=sea=fishMesh=fishMeshes=liveFish=liveSlow=turtleMesh=jellyMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
 function pool(w,h){
  const key=w+'x'+h;let q=pools.get(key)
  if(q){pools.delete(key);pools.set(key,q);return q}
@@ -346,10 +346,143 @@ function makeCloudNoise(){
  for(let i=0;i<n;i++){gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,tex,0,i);gl.uniform1f(q.u('layer'),(i+.5)/n);full()}
  gl.deleteFramebuffer(fb);return tex
 }
+// ---- The living Starfield (starLive): the same flight, between clouds drawn as gas and dust lit by the stars inside them. 0 draws the approved clouds
+// alone and is the page's value until the painters draw the living ones (todo/01-savers/TODO-03-living-scenes.md). Open this page with #living, or press L, to see it at 1.
+let starLive=/living/.test(location.hash)?1:0,nebulaNoise=null
+// A tiling 128 x 128 x 128 volume of gradient noise: R, G, B three unlike turbulent fields (four octaves), A ridged filaments.
+function makeNebulaNoise(){
+ const n=128,tex=gl.createTexture(),fb=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,tex);gl.texStorage3D(gl.TEXTURE_3D,8,gl.RGBA8,n,n,n)
+ gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,k,gl.REPEAT)
+ gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,n,n)
+ const q=variant('cloudnoise',FULL,HEAD+`in vec2 uv;out vec4 o;uniform float layer;
+ uvec3 hs(ivec3 p){uvec3 v=uvec3(p)*uvec3(1664525u)+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
+ vec3 g3(ivec3 p,int m,int s){p=((p%m)+m)%m;return vec3(hs(p+s)>>8u)/8388608.-1.;}
+ float gn(vec3 p,int m,int s){p*=float(m);ivec3 i=ivec3(floor(p));vec3 f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);float v=0.;
+  for(int k=0;k<8;k++){ivec3 c=ivec3(k&1,(k>>1)&1,k>>2);vec3 w=mix(1.-u,u,vec3(c));v+=w.x*w.y*w.z*dot(g3(i+c,m,s),f-vec3(c));}return v*1.5;}
+ float fb(vec3 p,int m,int s){float v=0.,a=.5;for(int k=0;k<4;k++){v+=a*gn(p,m,s+k*7);m*=2;a*=.5;}return v;}
+ float rm(vec3 p,int m,int s){float v=0.,a=.5,w=1.;for(int k=0;k<4;k++){float r=1.-min(1.,abs(gn(p,m,s+k*5))*1.6);r*=r;v+=a*r*w;w=clamp(r*1.7,0.,1.);m*=2;a*=.5;}return v;}
+ void main(){vec3 p=vec3(uv,layer);
+  o=vec4(clamp(.5+.62*fb(p,4,1),0.,1.),clamp(.5+.62*fb(p,4,41),0.,1.),clamp(.5+.62*fb(p,4,83),0.,1.),clamp(rm(p,5,131)*1.06,0.,1.));}`)
+ use(q)
+ for(let i=0;i<n;i++){gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,tex,0,i);gl.uniform1f(q.u('layer'),(i+.5)/n);full()}
+ gl.deleteFramebuffer(fb);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,tex);gl.generateMipmap(gl.TEXTURE_3D);gl.activeTexture(gl.TEXTURE0);return tex
+}
+const NEBULA_FS=`in vec2 uv;out vec4 o;precision highp sampler3D;uniform sampler3D vol;uniform float aspect,dist,roll,rows;uniform vec2 heading;
+const float ZS=9.;
+float hk(int k,int s){uint n=uint(k)*2654435761u+uint(s)*40503u;n^=n>>15;n*=2246822519u;n^=n>>13;n*=3266489917u;n^=n>>16;return float(n>>8)/16777216.;}
+vec2 way(float z){return vec2(1.1*sin(z*.16),.8*sin(z*.21+1.));}
+// One cloud every ZS units of the flight, off to one side of the passage, around the hot star that lights it: xyz the star's place, w its strength.
+vec4 lamp(int k){float z=(float(k)+.5)*ZS+(hk(k,1)-.5)*3.,th=6.2831853*hk(k,2),r=5.8+2.8*hk(k,3);
+ return vec4(way(z)+vec2(cos(th)*1.5,sin(th))*r,z,.6+.8*hk(k,4));}
+// How far inside a cloud a place is: 1 at the star, 0 at the cloud's edge, below 0 outside. r is the cloud's size.
+float bank(vec3 p,vec4 l,float r){return 1.-length((p-l.xyz)/(vec3(1.35,1.,1.5)*r));}
+// A lookup is never finer than the step that reads it, so the picture holds still as the camera moves.
+float lod(float ds,float sc){return log2(max(1.,ds*sc*24.));}
+float body(vec3 p,vec3 q,float ds,vec4 la,vec4 lb,vec2 rr,out vec4 a){
+ float room=smoothstep(2.,4.6,length((p.xy-way(p.z))*vec2(.62,1.)));a=vec4(.5);
+ float env=max(bank(q,la,rr.x),bank(q,lb,rr.y));if(env<-.6||room<=0.)return 0.;
+ a=textureLod(vol,q*vec3(.047,.063,.039)+vec3(.71,.23,.05),lod(ds,.05));
+ return max(0.,(env*1.05+(a.r-.5)*3.4+(a.b-.5)*1.2-.30)*room);}
+void main(){vec2 s=(uv*2.-1.)*vec2(aspect,1)-heading;vec3 rd=normalize(vec3(s*.6,1));float cr=cos(roll),sr=sin(roll);rd.xy=mat2(cr,sr,-sr,cr)*rd.xy;
+ vec3 ro=vec3(0,0,dist*.16);float T=1.,x=3.+.05*ign(gl_FragCoord.xy);vec3 sum=vec3(0);
+ // The six clouds that can be in sight, and the lighting stars themselves with three young stars beside each: where the ray passes them, and how close.
+ int kc=int(floor(ro.z/ZS-.5));vec4 la[6];vec3 lk[6];vec4 tl=vec4(1e9),gw=vec4(0);
+ for(int i=0;i<6;i++){int k=kc+i;vec4 l=lamp(k);la[i]=l;lk[i]=vec3(3.1+2.1*hk(k,5),hk(k,6)<.3?1.:0.,hk(k,7));
+  if(i<4){vec3 d=l.xyz-ro;float t=dot(d,rd),m=length(d-rd*t),f=smoothstep(3.2,7.,t)*(1.-smoothstep(16.,24.,t));
+   // A star's disc is never smaller than a pixel of this layer, so it stays round at every size, and it keeps its light.
+   float w=t*max(.0022,1.3/rows),c0=22.*(t*.0022/w)*(t*.0022/w);
+   float g=exp(-m*m/(w*w))*c0+.0009/(m*m+.0006*t*t);
+   for(int j=0;j<3;j++){vec3 c=d+(vec3(hk(k,10+j*3),hk(k,11+j*3),hk(k,12+j*3))-.5)*2.4;float n=length(c-rd*dot(c,rd));
+    g+=(.10+.22*hk(k,20+j))*(exp(-n*n/(w*w*.7))*c0+.0004/(n*n+.0006*t*t));}
+   if(t>0.){tl[i]=t;gw[i]=g*l.w*f;}}}
+ vec4 open=vec4(1);
+ for(int i=0;i<128;i++){float ds=.05+x*.011;vec3 p=ro+rd*x;
+  vec4 hit=step(tl,vec4(x))*open;sum+=T*dot(hit,gw)*vec3(.80,.90,1.);open-=hit;
+  int n=clamp(int(floor(p.z/ZS-.5))-kc,0,4);vec4 l0=la[n],l1=la[n+1];vec2 rr=vec2(lk[n].x,lk[n+1].x);
+  float e0=bank(p,l0,rr.x),e1=bank(p,l1,rr.y);
+  // Far from every cloud: stride on.
+  if(max(e0,e1)<-1.75){x+=ds*3.2;if(x>24.)break;continue;}
+  float zfade=smoothstep(3.6,9.5,x)*(1.-smoothstep(15.,24.,x));
+  vec3 w1=(textureLod(vol,p*.023+vec3(.13,.57,.31),0.).rgb-.5)*6.5,q=p+w1;vec4 a;
+  float base=body(p,q,ds,l0,l1,rr,a);
+  if(base>0.&&zfade>0.){
+   // Strands at three sizes, pulled along the larger flow, and lanes of dust.
+   vec3 q2=q+(a.gbr-.5)*2.4;
+   vec4 b=textureLod(vol,q2*.17,lod(ds,.17)),d=textureLod(vol,q2*.53+(b.rgb-.5)*.35,lod(ds,.53));
+   float fil=(b.a*.62+d.a*.38)*.74+.54*textureLod(vol,q2*1.17+(d.rgb-.5)*.22,lod(ds,1.17)).a;
+   if(x<11.)fil+=(textureLod(vol,q2*3.3+(d.gbr-.5)*.15,lod(ds,3.3)).a-.30)*.55*(1.-smoothstep(5.,11.,x));
+   // The cloud's edge is torn into strands, never a round rim.
+   base-=(1.-fil)*.55*(1.-smoothstep(0.,.55,base));if(base<=0.){x+=ds;if(x>24.)break;continue;}
+   float lane=smoothstep(.49,.58,textureLod(vol,q2*.085+vec3(.5,.2,.8),lod(ds,.085)).a+(d.r-.5)*.20)*smoothstep(.04,.26,base);
+   bool first=e0>e1;vec4 l=first?l0:l1;vec3 kind=first?lk[n]:lk[n+1];
+   vec3 dl=l.xyz-p;float r2=dot(dl,dl);vec3 L=dl*inversesqrt(r2);
+   // The star's light is used up by the gas on the way: three steps towards the star.
+   float sh=0.,st=.3;vec3 u=p;vec4 a2;for(int j=0;j<3;j++){u+=L*st;sh+=body(u,u+w1,st,l0,l1,rr,a2)*st;st*=2.;}
+   float near=l.w/(r2+1.2),lit=near*(.12+.88*exp(-sh*1.1));lit/=1.+3.6*lit;
+   float soft=base*(.55+.9*a.g),strand=max(fil,0.);strand*=strand*strand;vec3 e;float tau;
+   if(kind.y>.5){
+    // A cloud that only scatters its star's light: blue.
+    e=mix(vec3(.30,.50,1.),vec3(.52,.66,1.),kind.z)*(soft*.16+strand*base*6.5)*(lit+.006)*1.45;tau=soft*.28+lane*base*5.;
+   }else{
+    // A cloud that glows by its star's light: red hydrogen, a paler, greener heart near the star, a bright edge on dust that faces it.
+    float glow=(soft*soft*.54+strand*base*7.)*(.010+lit*2.3),hot=smoothstep(.16,.95,near);
+    vec3 ha=mix(vec3(1.,.15,.30),vec3(1.,.27,.17),kind.z);
+    e=mix(ha,ha*.74+vec3(.25,.82,.80)*.46,hot)*(glow+lane*(1.-lane)*4.*base*lit*1.1)+vec3(.30,.48,1.)*lane*lit*.30;
+    tau=soft*.24+lane*base*5.5;
+   }
+   sum+=T*e*zfade*exp(-x*.045)*ds*2.1;T*=exp(-tau*zfade*ds);if(T<.012)break;}
+  x+=ds;if(x>24.)break;}
+ sum+=T*dot(open*step(tl,vec4(24.)),gw)*vec3(.80,.90,1.);
+ o=vec4(sum,T);}`
+const NEBMIX_FS=`in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 px,heading;uniform float aspect,roll;void main(){vec4 c=vec4(0);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=textureLod(src,uv+vec2(x,y)*px*.75,0.)*float((2-abs(x))*(2-abs(y)))/16.;
+ vec2 p=(uv*2.-1.)*vec2(aspect,1)-heading;float cr=cos(roll),sr=sin(roll);p=mat2(cr,sr,-sr,cr)*p;float ba=(p.y+.34*p.x)*1.2;float band=exp(-(ba*ba));
+ float along=p.x-.34*p.y,rift=1.-.72*smoothstep(.34,.62,fbm(vec2(along*1.1,ba*2.6+3.)+7.))*exp(-ba*ba*2.2);
+ float knots=fbm(vec2(along,ba)*3.1+11.),grain=fbm(p*9.+3.);
+ vec3 sky=vec3(.0007,.0010,.0034)+band*rift*(vec3(.0060,.0058,.0075)*(.30+knots*1.1)+vec3(.0050,.0042,.0036)*grain*knots);
+ o=vec4(c.rgb+c.a*sky,1);}`
+const LIVESTAR_VS=`layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;
+ uniform float aspect,dist,roll,far,speed,gain;uniform vec2 res,heading;out vec2 l;out float len,rad,lum,deep;out vec3 tint;
+ vec2 proj(vec3 p){return p.xy/(p.z*.6);}
+ void main(){float z=far*(1.-fract(a.z+dist/far))+.12;vec3 p=vec3((a.xy-.5)*2.*far*.64*vec2(aspect,1)*1.15,z);
+  float cr=cos(roll),sr=sin(roll);p.xy=mat2(cr,-sr,sr,cr)*p.xy;
+  deep=smoothstep(2.,14.,z);float px=res.y*.5,mag=pow(b.x,11.);vec2 h=(proj(p)+heading)*px,e=(proj(p+vec3(0,0,speed*(.08+.07*b.w)))+heading)*px;
+  vec2 d=h-e;len=length(d);vec2 ax=len>.001?d/len:vec2(1,0);
+  float unit=res.y/1080.;rad=unit*(.62+.5*mag+min(2.4,(.5+2.2*mag)/z));
+  float fade=(1.-smoothstep(far*.72,far,z))*smoothstep(.12,.7,z);
+  lum=gain*1.25*fade*(.05+.42*b.x*b.x*b.x+9.*mag)*min(9.,1.+16./(z*z))/(1.+.055*len/rad);
+  float k=b.y;tint=k<.16?vec3(1.,.56,.28):k<.34?vec3(1.,.84,.64):k<.66?vec3(.86,.92,1.):vec3(.46,.66,1.);
+  float m=rad*3.;l=vec2(mix(-m,len+m,q.x),q.y*m);vec2 at=e+ax*l.x+vec2(-ax.y,ax.x)*l.y;
+  gl_Position=vec4(at/px/vec2(aspect,1),0,1);if(fade<=0.)gl_Position=vec4(2,2,0,1);}`,LIVESTAR_FS=`in vec2 l;in float len,rad,lum,deep;in vec3 tint;out vec4 o;uniform sampler2D veil;uniform vec2 res;void main(){
+  float x=clamp(l.x,0.,len),d=length(l-vec2(x,0)),k=len>.01?x/len:1.;float r=rad*mix(.45,1.,k);
+  float core=exp(-d*d/(r*r)),tail=mix(1.,k*k*(.35+.65*k),smoothstep(1.,6.,len/rad));
+  vec3 c=mix(tint,vec3(1),.55*core*k*k);float T=mix(1.,textureLod(veil,gl_FragCoord.xy/res,0.).a,deep);o=vec4(c*core*tail*lum*T*vec3(1.,mix(.72,1.,T),mix(.45,1.,T)),1);}`
+function starfieldLive(q,w,h,t,aspect,speed,dist,roll,cx,cy){
+ nebulaNoise??=makeNebulaNoise()
+ const neb=q.half()
+ into(neb)
+ gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,nebulaNoise)
+ const cl=variant('clouds',FULL,HEAD+NOISE+NEBULA_FS)
+ use(cl,{aspect,dist,roll,rows:neb.h,heading:[cx*aspect,cy]});gl.uniform1i(cl.u('vol'),6);full();gl.activeTexture(gl.TEXTURE0)
+ into(q.hdr)
+ use(variant('cloudmix',FULL,HEAD+NOISE+NEBMIX_FS),{src:neb.tex,px:[1/neb.w,1/neb.h],aspect,roll,heading:[cx*aspect,cy]});full()
+ starMesh??=mesh([[[0,-1,1,-1,0,1,0,1,1,-1,1,1],2]],starSeeds)
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
+ const s=variant('star',HEAD+LIVESTAR_VS,HEAD+LIVESTAR_FS)
+ gl.bindVertexArray(starMesh.vao)
+ for(const [far,n,gain] of [[70,7000,.7],[26,3000,1],[11,1700,1.2]]){
+  use(s,{veil:neb.tex,aspect,dist,roll,far,speed:speed,gain,res:[w,h],heading:[cx*aspect,cy]})
+  gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)
+ }
+ gl.disable(gl.BLEND)
+ finish(q,w,h,.34,1.15)
+}
 function starfield(t){present((w,h)=>{
  const q=pool(w,h),aspect=w/h,wr=TAU/46
  const pulse=.5-.5*cos(wr*t),speed=2.6+5*pulse,dist=5.1*t-2.5*sin(wr*t)/wr
  const roll=.16*sin(t*.041)+t*.006,cx=.10*sin(t*.083),cy=.07*sin(t*.061+1)
+ if(starLive){starfieldLive(q,w,h,t,aspect,speed,dist,roll,cx,cy);return}
  cloudNoise??=makeCloudNoise()
  into(q.half())
  // Interstellar star clouds: flow-warped sheets, bright ionized rims, dark dust lanes, and rose/blue gas.
@@ -1798,7 +1931,7 @@ stage.onclick=closeScene
 document.onkeydown=e=>{
  if(e.target.matches('select,textarea'))return
  if(e.key==='Escape')closeScene()
- if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=silkLive?0:1;force=true}
+ if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=silkLive?0:1;force=true}
  if(active<0)return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){active=(active+(e.key==='ArrowLeft'?5:1))%6;force=true}
  if(e.code==='Space'){e.preventDefault();pause()}
