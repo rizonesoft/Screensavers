@@ -209,9 +209,14 @@ static bool clear_cast(const school_grid *g) {
 }
 
 static bool crossings(void) {
+    scene_init(&streams, 12345);
+    school_init(&current, &grid, &streams, 12345);
+    static population initial;
+    initial = current;
     // Identical longitudinal projections, moving across one another
     // at two metres per second. Contact is 30 to 41 ticks away.
     for (int k = 0; k < 1000; k++) {
+        current = initial;
         int lead = 30 + k % 12;
         int r = K(90) + k * 7;
         hull a = {.kind = k % SPECIES, .id = 1, .reach = r + Q / 2, .velocity = {Q, 0, 0}};
@@ -241,23 +246,50 @@ static bool crossings(void) {
             for (int u = 0; u < 3; u++)
                 guard->center[u].z = guard->origin.z;
         }
-        int impact = 60 + k % 30;
+        // Derive contact independently from the initial surface gap and closing speed.
+        int closing = a.velocity.x - b.velocity.x;
+        int gap = Q * 2 + k * 61;
+        int impact = (gap * 60 + closing - 1) / closing;
         current.avoidance[a.id] = (xyz){0};
-        int warning = 0;
+        int turn = 0;
         for (int tick = 0; tick < impact; tick++) {
             current.tick = 120 + tick;
-            b.origin.x = 2 * r + (2 * Q * (impact - tick) + 59) / 60;
+            b.origin.x = 2 * r + gap - closing * tick / 60;
             for (int u = 0; u < 3; u++)
                 b.center[u].x = b.origin.x;
             grid.bodies[8] = b;
             school_predict(&current, &grid);
             if (current.avoidance[a.id].z) {
-                warning = impact - tick;
                 if (grid.bodies[7].origin.z >= b.origin.x) return false;
+                // Offset the crossing in depth to obtain a near-miss forecast.
+                // Integrate both through the real next tick, including heading lag.
+                copy = current;
+                copy.avoidance[a.id] = (xyz){0};
+                other = grid;
+                hull *clear = &other.bodies[8];
+                clear->origin.z = 2 * r + 1;
+                for (int j = 0; j < 3; j++) clear->center[j].z = clear->origin.z;
+                school_predict(&copy, &other);
+                xyz miss = copy.avoidance[a.id];
+                if (distance2(miss, (xyz){0})) return false;
+                // Hold every other input fixed, including other fish's forecasts.
+                other = grid;
+                copy = current;
+                copy.avoidance[a.id] = miss;
+                agent *fish = &current.fish[a.id];
+                fish->velocity = a.velocity;
+                fish->heading = (xyz){Q, 0, 0};
+                fish->position.z = -school_lane(fish->lane).distance - 2 * Q;
+                copy.fish[a.id] = *fish;
+                school_step(&current, &grid, &streams);
+                school_step(&copy, &other, &streams);
+                if (fish->velocity.z <= copy.fish[a.id].velocity.z ||
+                    fish->heading.z <= copy.fish[a.id].heading.z) return false;
+                turn = impact - tick - 1;
                 break;
             }
         }
-        if (warning < 30 || warning > 45) return false;
+        if (turn < 30 || turn > 44) return false;
         b.origin.z = 2 * r + 1;
         for (int j = 0; j < 3; j++)
             b.center[j].z = b.origin.z;
