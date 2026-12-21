@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 16 | Checklist items: 174
+Sections: 17 | Checklist items: 190
 
 | Status | Reference   | Deliverable                                  | Needs | Items |
 | ------ | ----------- | -------------------------------------------- | ----- | ----- |
@@ -28,6 +28,7 @@ Sections: 16 | Checklist items: 174
 | [ ]    | D01 T03 §33 | Living star clouds proved in the design page | none  | 16    |
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page        | none  | 16    |
+| [ ]    | D01 T03 §40 | Living clock proved in the design page       | none  | 16    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -83,7 +84,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 25 | Checklist items: 224
+Sections: 26 | Checklist items: 240
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -112,6 +113,7 @@ Sections: 25 | Checklist items: 224
 | [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 13    |
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
+| [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 16    |
 
 ### Phase 5: Release and Impossible OS
 
@@ -132,6 +134,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/77 verified sections, 5 ready to run now.
+Progress: 17/79 verified sections, 5 ready to run now.
 
-Checklist: 128/605 items completed (includes Commit items).
+Checklist: 128/637 items completed (includes Commit items).
