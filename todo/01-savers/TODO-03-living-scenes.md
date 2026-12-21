@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth. The same day he accepted Glyphfall's living rain, which is the planner's own work on a saver he had approved: it is in the page behind `glyphLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §37 to §39 prove and build it, and §10 still holds the shared run of signs, which is not designed.
 
 ## Inputs
 
@@ -42,7 +42,7 @@ title: "TODO-03 -- Living scenes"
 | 7 | §7 | Living Silk on the GPU | §20, T02 §4 | [ ] |
 | 8 | §8 | A night of northern lights | T02 §11 | [ ] |
 | 9 | §9 | Places to fly through | T02 §7 | [ ] |
-| 10 | §10 | Rain that comes in showers | T01 §3, T02 §5 | [ ] |
+| 10 | §10 | Rain that comes in showers | T01 §3, T02 §5, §38, §39 | [ ] |
 | 11 | §11 | A clock in living light | T01 §7 | [ ] |
 | 12 | §12 | Star clouds that look like clouds | -- | [x] |
 | 13 | §13 | Real mountains for Aurora | -- | [x] |
@@ -69,6 +69,9 @@ title: "TODO-03 -- Living scenes"
 | 34 | §34 | Living star clouds in the CPU painter | §33, T01 §14 | [ ] |
 | 35 | §35 | Living star clouds on the GPU | §33, T02 §6, T02 §7 | [ ] |
 | 36 | §36 | Star clouds that hold up when they pass near | §33 | [ ] |
+| 37 | §37 | Living rain proved in the design page | §17 | [ ] |
+| 38 | §38 | Living rain in the CPU painter | §37, T01 §3 | [ ] |
+| 39 | §39 | Living rain on the GPU | §37, T02 §5 | [ ] |
 
 ## 1. A simulated school
 > **Started:** 2026-12-20T15:57Z
@@ -341,6 +344,8 @@ The flight has one kind of space. It gets open reaches, dust lanes and rare sigh
 
 The approved rain at one strength for ever becomes weather, with the approved frame as its middle.
 
+**Corrected 2026-12-21:** the swell and thinning are designed: `design/SPEC.md` "The living rain", "Showers", in the page behind `glyphLive` since 2026-12-21, with a run's strength between 0.6 and 1.2 of the approved one. §38 writes them into `engine/shower.c` and §39 into `src/gpu/rain.hlsl`, so this section's first item is met when their shower checks pass, and its strength is `glyphLive`. What this section still has to make is the shared run of signs, which is in no page and no picture yet: it is designed in the page first, as the new item below says, and only then built.
+
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
 **Surface:** yes
@@ -356,6 +361,7 @@ The approved rain at one strength for ever becomes weather, with the approved fr
 2. Hold the middle. Done when: the approved frames pass.
 
 - [ ] Let the number of falling columns swell and thin across the screen in `engine/shower.c`. Done when: it stays within 60 and 120 percent of the approved density and no change is sudden. Cheaper substitute: a blank screen.
+- [ ] Design the shared run of signs in `design/screensavers.html` behind `glyphLive`, in `RAIN_FS`, and write it into `design/SPEC.md` "The living rain". Done when: at strength 1 two neighbouring columns of the front sheet share a run 5 to 15 times a minute, counted over ten minutes at 1920 x 1080, strength 0 has no pixel different, the six living frames of §37 are written again and the operator has seen the change. Cheaper substitute: the painters alone.
 - [ ] Let two neighbouring columns now and then share a run of signs in `engine/shower.c`. Done when: it happens 5 to 15 times a minute and reads as no word. Cheaper substitute: a message.
 - [ ] Draw the showers alike in both painters in `engine/shower.c`. Done when: every cell has the same sign in both. Cheaper substitute: the GPU only.
 - [ ] Keep strength zero as the approved picture in `tools/check_frames.py`. Done when: the four glyphfall states pass with it. Cheaper substitute: new frames.
@@ -1384,6 +1390,116 @@ When Starfield's painters first match the frames of §33, Starfield goes through
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_starfield_clouds tests.test_shaders` passes untouched, `tests/test_starfield_living.py` holds `near_detail` of the near cloud at or over 0.025 and fails when the finer strands are removed, and the pinned reviewer, shown the near cloud before and after without captions, calls the after better (§32).
 
+## 37. Living rain proved in the design page
+
+The operator approved Glyphfall as it is and named nothing wrong with it. On 2026-12-20 he asked for the planner's "own enhancements, fixes, and improvements" on every saver, saw the living rain beside the approved one as a video on 2026-12-21 and said "Bring it in". It is in `design/screensavers.html` since then, behind `glyphLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living rain" is its contract. It was drawn and measured from the page's own script and shader on Mesa llvmpipe, never in a browser, with the sign atlas taken from `engine/signs.h` because that replay cannot draw text, and its pictures in `docs/design-log/glyphfall-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to.
+
+When Glyphfall's painters first match this section's frames, Glyphfall goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Glyphfall", "The living rain" and "Pixel acceptance", `design/frames/`, `docs/design-log/glyphfall-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00 in current Chromium and Firefox, checked through headless Chromium's software renderer on Linux, WSL and Windows; `variant` compiles a second source under the approved name `rain`, so a failed living source must fail the check and never draw the approved rain in silence; the atlas is a canvas drawn with two embedded faces, and a frame written before both have loaded holds another face's signs; the halo reads mip level 3.7, made by `generateMipmap`, whose filter a renderer may choose; `colour` stays set between states drawn by one page, so a blue state drawn after the green one is green unless the colour is set back (the Mesa replay made this mistake once); a saver time of days, where a 32-bit `t` steps and `tip` turns coarse, as in the approved rain; a lost and restored context, after which `glyphs` is drawn again; concurrent or interrupted writes of reference frames.
+
+**Build order:**
+
+1. Draw the page at both strengths in `design/check_preview.py`. Done when: strength 0 passes the approved frames and strength 1 draws without a WebGL error.
+2. Write the living frames and their tests. Done when: `tests/test_glyphfall_living.py` fails with the living code switched off.
+
+- [ ] Draw the approved states with the page as it is in `design/check_preview.py`. Done when: `python3 design/check_preview.py --savers glyphfall` exits 0 with `LIMITS` unchanged and `gl.getError()` is 0. Cheaper substitute: the Mesa numbers of `docs/design-log.md`.
+- [ ] Add six states to `LIVING` in `design/check_preview.py`, kept in `design/frames/living/`: `glyphfall-living-3`, `-38`, `-140`, `-430-thin` and `-507-heavy`, each `("glyphfall", t, "glyphLive=1;colour='#248cff'")`, and `glyphfall-living-38-green` with `"glyphLive=1;colour='#3ddc84'"`. Done when: `STATES` still has 22 entries, `--living --savers glyphfall` reads and writes only these six, and each blue state is blue whatever state was drawn before it. Cheaper substitute: six more entries in `STATES`.
+- [ ] Write the living frames with `python3 design/check_preview.py --living --write --savers glyphfall`. Done when: six 960 x 540 PNGs are in `design/frames/living/`, written whole or not at all and only after `document.fonts.check` is true for `32px Rain` and `bold 32px RainMono`, and `python3 design/check_preview.py --living` passes with every planted difference caught. Cheaper substitute: copying the mockups.
+- [ ] Compare each living frame with its mockup in `tests/test_glyphfall_living.py`, using `compare("glyphfall", ...)`. Done when: the six frames are inside `LIMITS["glyphfall"]` of the pictures of the same names in `docs/design-log/glyphfall-living/`, or the difference is recorded in `docs/design-log.md` with both pictures (the Mesa replay of the approved rain is inside those limits of the approved frames: 1.2 percent over 2 steps and none over 8). Cheaper substitute: a raised limit.
+- [ ] Prove in `tests/test_glyphfall_living.py` that strength 1 is not the approved rain. Done when: at 3, 38 and 140 seconds at least 55 percent of the pixels differ from strength 0 by more than 2 steps (Mesa measured 70.1, 78.8 and 67.7 at 960 x 540), and the test fails when `glyphfallLive` is not called. Cheaper substitute: a test that cannot fail.
+- [ ] Prove in `tests/test_glyphfall_living.py` that a failed living source is loud. Done when: with `RAIN_FS` made invalid the page reports the compile error and the check fails, and the approved `rain` program is not drawn in its place. Cheaper substitute: reading `variant`.
+- [ ] Prove the page's program names in `tests/test_shaders.py`. Done when: the page still has 24 names in `program('`. Cheaper substitute: a count by hand.
+- [ ] Prove the showers in `tests/test_glyphfall_living.py`. Done when: over 100 moments 7 seconds apart (3 to 696 seconds, 960 x 540) the share of pixels brighter than 70 of 255 is between 0.75 and 1.25 of the same page with `shower` returning 1 at the same moment and between 0.95 and 1.10 on average (Mesa measured 0.82 to 1.18 and 1.02), and the test fails when `shower` returns 0.6. Cheaper substitute: the two shower pictures.
+- [ ] Prove in `tests/test_glyphfall_living.py` that no sign switches off. Done when: over 120 frames 1/30 second apart from 124 seconds at 1920 x 1080, at most 3 cells of the front grid whose mean is over 25 of 255 lose more than three quarters of it in one step (Mesa measured 1, largest loss 0.79, where the approved rain has 23), and the test fails when a gap's light is not multiplied by `1 - smoothstep(1.5, 4.5, x)`. Cheaper substitute: watching it.
+- [ ] Prove in `tests/test_glyphfall_living.py` that a head tries three signs and settles. Done when: in 60 frames 1/240 second apart the newest lit cell of one chosen column shows at most 4 different signs between two steps of its head, the last of them from 0.54 of the step on, and that last sign is the one strength 0 shows in that cell. Cheaper substitute: the slow part of the video.
+- [ ] Prove in `tests/test_glyphfall_living.py` that the rain keeps the person's colour. Done when: in `glyphfall-living-38-green` the mean of the pixels brighter than 70 of 255 has more green than red or blue, and the mean of the darkest tenth of the frame has too. Cheaper substitute: the green mockup.
+- [ ] Prove the cost at strength 1 in `tests/test_glyphfall_living.py`, with `gl.readPixels` as the clock. Done when: a frame at 1920 x 1080 at 3, 38 and 140 seconds takes at most 2.6 times the approved rain's in the same session (Mesa llvmpipe measured 0.15 to 0.16 seconds against 0.07 to 0.08), and each pair is recorded. Cheaper substitute: one time without the approved frame beside it.
+- [ ] Lose and restore the context at strength 1 in `tests/test_glyphfall_living.py`. Done when: after `WEBGL_lose_context` and its restore the 38 second state equals the one before inside `LIMITS["glyphfall"]`. Cheaper substitute: a reload.
+- [ ] Draw the living rain in Firefox in `tests/test_glyphfall_living.py`. Done when: all six states draw with zero WebGL errors. Cheaper substitute: Chromium alone.
+- [ ] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Living rain for Glyphfall" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
+- [ ] Commit: `design: living rain proved in the page`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Glyphfall's six beside the others, `python3 -m unittest tests.test_shaders tests.test_signs` passes, and `python3 -m unittest tests.test_glyphfall_living` passes and fails when `glyphLive` is forced to 0 in `design/screensavers.html`.
+
+## 38. Living rain in the CPU painter
+
+The CPU painter draws the approved rain in `engine/glyphfall.c`: `rain_layer` sets up each of its two sheets, `evaluate` gives a cell as a `rain_cell`, `coverage` reads the sign atlas of `engine/signs.h`, `shade` lights a pixel, and its tables come from `tools/rain_tables.py`. This section draws the living rain of `design/SPEC.md` "The living rain" beside it: three sheets and their drift, the showers, the head that tries signs and cools, the flare, the gaps that cool away, the afterimage, the halo, the shafts and the tinted dark.
+
+The CPU painter of Glyphfall is held to `LIMITS`, pixel by pixel (`design/SPEC.md` "Pixel acceptance"), so nothing of the contract may be left out or made coarser. What the painter may choose is how `exp`, `smoothstep`, `sin` and the shower's noise are computed in fixed point, as long as each stays inside the bounds below. The showers live in `engine/shower.c`, the file §10 already names, so that §10 adds its shared run to the same code.
+
+When Glyphfall's CPU picture first matches the frames of §37, Glyphfall goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Glyphfall", "The living rain" and "Pixel acceptance", `design/frames/` and the living frames of §37.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape, where a far cell can be under 4 pixels high; seeds and settings are any bytes and the colour any 24 bits, black included, where `deep` divides by its floor of 0.001; the saver runs for days, so `head`, `cyc` and the shower's moment grow without bound and must stay exact as `head` and `turn` already are in 64 bits; `h4` of a negative number wraps as 32 bits without sign exactly as the page's does; the drift moves a sheet by fractions of a pixel a frame, which shows as shimmer unless the atlas is read with the sheet's `soft`; three sheets and three shaft columns at every pixel must not cost more than the budget below.
+
+**Build order:**
+
+1. Write the showers and the tables. Done when: each agrees with a double-precision copy.
+2. Give every cell its living values. Done when: heads and settled signs equal the approved painter's.
+3. Paint the frame. Done when: the CPU frames pass the living frames of §37 inside the limits.
+
+- [ ] Write `shower_wave` and `shower_wet(x, at)` in `engine/shower.c` and `engine/shower.h`, in fixed point, with the painter's own `h4`. Done when: at 10,000 seeded places and moments up to 30 days `shower_wet` is within 0.002 of a double-precision copy of `shower` in `tests/glyphfall_tests.c` and never under 0.6 or over 1.2. Cheaper substitute: one strength.
+- [ ] Bake the living rain's tables with `tools/rain_tables.py` into `engine/rain_tables.h`: `exp(-0.9 x)`, `exp(-0.5 x)`, `exp(-7 since)` and `exp(rem / 8)` over the ranges the contract uses, each with its step and length in a comment. Done when: two runs give the same bytes, the header still says how to regenerate it, and each table read with its lookup in `tests/glyphfall_tests.c` is within 0.0005 of the function at 10,000 seeded points. Cheaper substitute: straight lines.
+- [ ] Make `rain_layer` in `engine/glyphfall.c` take a sheet number in place of `rear`: 0 the front sheet, 1 the back one, 2 the far one with size 0.40, salt 13, speed 0.45, offset `1.7 unit`, and for sheets 1 and 2 the drift `0.42 sway` and `0.70 sway`. Done when: sheets 0 and 1 with no drift give the `rain` they give today, field for field, and `sway` is within 1/64 pixel of a double-precision copy at 1,000 seeded moments up to 30 days at 1920 x 1080. Cheaper substitute: two sheets that stand still.
+- [ ] Read each sheet's atlas at its `soft` in `rain_layer` and `coverage` in `engine/glyphfall.c`: 1, 1.1 and 1.3 pixels wide, with the place in the cell held as the contract's "Ink and halo" says. Done when: the level and its fraction for each sheet are within 0.001 of `log2(128 soft / un)` held at 0 from below, and sheet 0 reads what it reads today. Cheaper substitute: every sheet at 1.
+- [ ] Give `evaluate` in `engine/glyphfall.c` the living values of a cell, in a struct beside `rain_cell`: `wet`, whether the run is drawn, `span`, `x`, `rem`, the gap, `since`, `trial` and the sign. Done when: for every cell of sheets 0 and 1 at 1920 x 1080 at 3, 38, 140, 430 and 507 seconds `head`, `tip` and `age` equal the approved `glyphfall_cell`'s, the sign equals it wherever `trial` is 0, the run is absent exactly where `grp.x > wet`, a run's `wet` is the same at every row and frame of its fall, and `span`, `since` and `trial` equal a double-precision copy of `RAIN_FS` in `tests/glyphfall_probe.c`. Cheaper substitute: the approved cell.
+- [ ] Read the halo in `coverage` in `engine/glyphfall.c`: 0.3 of level 3 and 0.7 of level 4 of `engine/signs.h`, with the place in the cell held between 0.07 and 0.93. Done when: at 5,000 seeded places it is within 2 of 255 of a double-precision trilinear read of the two levels. Cheaper substitute: no halo.
+- [ ] Light a cell in `shade` in `engine/glyphfall.c` as the contract's "Light", "Gaps" and "Afterimage" say: `deep`, `level`, `hot`, `flare`, the colour and its white, the gap's fade and the afterimage, with `white` 1, 0.5 and 0.35 and `pale` in sheet 0 alone. Done when: for 20,000 seeded pixels of each sheet at the five moments the linear light is within 1.5 percent, or 0.0005 where it is dimmer, of the double-precision copy. Cheaper substitute: the approved light with the longer cooling alone.
+- [ ] Add the shafts and the tinted dark to `shade` in `engine/glyphfall.c`: `shaft` at the columns `col - 1`, `col` and `col + 1` of sheet 0 and `0.0012 rgb + (0.0002, 0.0003, 0.0006)`. Done when: for 5,000 seeded pixels the two together are within 2 percent, or 0.0002 where dimmer, of the double-precision copy, and a black colour gives no division by zero. Cheaper substitute: the approved dark.
+- [ ] Add `glyphfall_living_ops` in `engine/glyphfall.c` and `engine/glyphfall.h`, chosen by the player in `src/saver.c`. Done when: `glyphfall_render` and `glyphfall_ops` equal the approved frames byte for byte as today, `glyphfall_bytes` covers three sheets, and the player draws the living rain. Cheaper substitute: replacing the approved painter.
+- [ ] Add the living states to `tools/check_frames.py` as a living set beside the other savers'. Done when: the CPU's six living states pass the frames of §37 inside `LIMITS["glyphfall"]`, or each difference is recorded with both pictures in `docs/design-log.md`. Cheaper substitute: the approved states alone.
+- [ ] Prove in `tests/glyphfall_tests.c` that no sign switches off and that the showers hold their bounds, by the two measures of §37 on the CPU's frames. Done when: both pass, and each fails when its production change is reverted. Cheaper substitute: three pictures.
+- [ ] Record the cost in `docs/design-log.md` with `tools/measure_glyphfall.c`. Done when: the entry "Living rain for Glyphfall" gives the living frame time at 1920 x 1080 beside the approved painter's at 3, 38 and 140 seconds, and it is at most 3 times the approved one or the reason is recorded. Cheaper substitute: a sentence.
+- [ ] Commit: `glyphfall: living rain in the CPU painter`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, `tools/check_glyphfall.py`, run as its first lines say, still passes on the approved painter, and the new tests in `tests/glyphfall_tests.c` fail when the living cell falls back to the approved one.
+
+## 39. Living rain on the GPU
+
+The living rain of `design/SPEC.md` "The living rain" in the GPU painter: the page's `RAIN_FS`, the second source of `rain`, ported to `src/gpu/rain.hlsl` as a branch on the strength, drawn by `src/gpu/glyphfall.c` of D01 T02 §5. Strength 0 is the approved picture. Nothing new is uploaded: the halo reads levels 3 and 4 of the sign sheet that D01 T02 §5 already uploads with its smaller levels.
+
+The page's shader is the source to port, line for line: `wave`, `shower`, `rain` with its six arguments, `shaft` and the three sheets of `main`. `h4` is the approved one, in `uint`.
+
+When Glyphfall's GPU picture first matches the frames of §37, Glyphfall goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Glyphfall", "The living rain" and "Pixel acceptance", `design/frames/` and the living frames of §37.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call, after which the sign sheet and its levels are uploaded again; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; a float `t` of days, so the head, its step and each run's shower moment are computed on the CPU side or in `uint` where the page's float would step; `SampleLevel` at 3.7 and `SampleGrad` must read the uploaded levels, not levels the card makes; the colour can change while it runs and the dark must follow it in the next frame.
+
+**Build order:**
+
+1. Port `RAIN_FS`. Done when: `python3 tools/build_shaders.py --shader rain` compiles both branches.
+2. Hold both pictures. Done when: strength 0 passes the approved frames and strength 1 the living ones.
+
+- [ ] Port `RAIN_FS` to the living branch of `src/gpu/rain.hlsl`: `wave`, `shower`, `rain`, `shaft` and the three sheets, with `SampleGrad` for the ink and `SampleLevel` at 3.7 for the halo. Done when: it compiles for `ps_5_0` and, for 5,000 seeded pixels at 3, 38, 140, 430 and 507 seconds, the linear light is within 1.5 percent, or 0.0005 where dimmer, of the page's. Cheaper substitute: the approved fragment stage with the longer cooling alone.
+- [ ] Pass the strength in the constants of the rain draw in `src/gpu/glyphfall.c`. Done when: switching strength changes no buffer and no texture, and the next frame is the other picture. Cheaper substitute: a restart.
+- [ ] Prove both strengths in the GPU's frame check. Done when: `glyphfall-3`, `-38`, `-140` and `-38-green` pass at strength 0 and the six living states of §37 at strength 1 inside `LIMITS["glyphfall"]`. Cheaper substitute: strength 1 alone.
+- [ ] Compare sign by sign with the CPU painter of §38 in `tests/test_windows.py`, at strength 1. Done when: at the five moments every cell of the three sheets has the same sign, the same run drawn or not, and the same `span` in both. Cheaper substitute: a look.
+- [ ] Hold the rain steady after days in `tests/test_windows.py`. Done when: at 30 days of saver time a head's cooling still moves in steps no coarser than 1/64 of a cell and the two sheets behind still drift, each measured on two frames 1/60 second apart. Cheaper substitute: the first hour alone.
+- [ ] Time the living frame on the operator's RTX 2060 in `tests/test_windows.py`, with a timestamp query around the rain draw, over 600 frames from 38 seconds. Done when: at 1920 x 1080 and at 3840 x 2160 the frame's 99th percentile is recorded in `docs/design-log.md` beside the approved rain's on the same card, and it is at most 4 ms or the reason is recorded (the budget is the planner's, not the operator's; nobody has timed it on a card). Cheaper substitute: the software number.
+- [ ] Commit: `glyphfall: living rain on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py --gpu glyphfall` passes both strengths on frames drawn by the built program, and the new tests fail when their production change is reverted.
+
 ## Verification
 
 - `python3 tools/soak.py --engine drift` runs ten hours with no overlap.
@@ -1395,5 +1511,7 @@ When Starfield's painters first match the frames of §33, Starfield goes through
 - Starfield's four living states of `design/frames/living/` pass on both Starfield painters, in tile mode on the CPU, and its approved states still pass at strength 0.
 - `python3 tools/nebula_volume.py` prints the SHA-256 it records and exits 0.
 - The living Starfield's frame on the operator's RTX 2060 is timed and recorded in `docs/design-log.md` (§35).
+- Glyphfall's six living states of `design/frames/living/` pass on both Glyphfall painters inside `LIMITS["glyphfall"]`, and its approved states still pass at strength 0.
+- At strength 1 every cell has the same sign, the same run and the same length in both Glyphfall painters (§39).
 - `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for every saver and painter.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.

@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 15 | Checklist items: 158
+Sections: 16 | Checklist items: 174
 
 | Status | Reference   | Deliverable                                  | Needs | Items |
 | ------ | ----------- | -------------------------------------------- | ----- | ----- |
@@ -27,6 +27,7 @@ Sections: 15 | Checklist items: 158
 | [ ]    | D01 T03 §31 | A manta and a turtle much improved           | none  | 13    |
 | [ ]    | D01 T03 §33 | Living star clouds proved in the design page | none  | 16    |
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
+| [ ]    | D01 T03 §37 | Living rain proved in the design page        | none  | 16    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -82,7 +83,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 23 | Checklist items: 203
+Sections: 25 | Checklist items: 224
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -94,7 +95,6 @@ Sections: 23 | Checklist items: 203
 | [ ]    | D01 T03 §6  | Water that feels the fish                  | windows-host, display-session, sdk-gpu | 5     |
 | [ ]    | D01 T03 §8  | A night of northern lights                 | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §9  | Places to fly through                      | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 5     |
 | [ ]    | D01 T03 §11 | A clock in living light                    | sdk-short-date                         | 7     |
 | [ ]    | D01 T03 §15 | Schools that behave like real schools      | none                                   | 10    |
 | [ ]    | D01 T03 §16 | A slow glide through the fjord             | windows-host, display-session, sdk-gpu | 7     |
@@ -109,6 +109,9 @@ Sections: 23 | Checklist items: 203
 | [ ]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
 | [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 13    |
 | [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
+| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 13    |
+| [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
 
 ### Phase 5: Release and Impossible OS
 
@@ -129,6 +132,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/74 verified sections, 5 ready to run now.
+Progress: 17/77 verified sections, 5 ready to run now.
 
-Checklist: 128/568 items completed (includes Commit items).
+Checklist: 128/605 items completed (includes Commit items).
