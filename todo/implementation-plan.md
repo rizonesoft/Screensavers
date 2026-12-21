@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 8 | Checklist items: 77
+Sections: 13 | Checklist items: 133
 
 | Status | Reference   | Deliverable                                | Needs | Items |
 | ------ | ----------- | ------------------------------------------ | ----- | ----- |
@@ -20,6 +20,11 @@ Sections: 8 | Checklist items: 77
 | [ ]    | D01 T03 §17 | Living Silk proved in the design page      | none  | 13    |
 | [ ]    | D01 T03 §21 | Winter mountains proved in the design page | none  | 14    |
 | [ ]    | D01 T03 §24 | Snow that holds up close                   | none  | 7     |
+| [ ]    | D01 T03 §25 | Living sea life proved in the design page  | none  | 15    |
+| [ ]    | D01 T03 §28 | Fins that are right on every fish          | none  | 9     |
+| [ ]    | D01 T03 §29 | Fish skin as rich as the approved fish's   | none  | 9     |
+| [ ]    | D01 T03 §30 | Every animal true to its species           | none  | 10    |
+| [ ]    | D01 T03 §31 | A manta and a turtle much improved         | none  | 13    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -75,7 +80,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 18 | Checklist items: 142
+Sections: 21 | Checklist items: 181
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -97,6 +102,9 @@ Sections: 18 | Checklist items: 142
 | [ ]    | D01 T03 §7  | Living Silk on the GPU                     | windows-host, display-session, sdk-gpu | 10    |
 | [ ]    | D01 T03 §22 | Winter mountains baked for the CPU painter | none                                   | 12    |
 | [ ]    | D01 T03 §23 | Winter mountains on the GPU                | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T03 §26 | Living sea life in the CPU painter         | none                                   | 16    |
+| [ ]    | D01 T03 §27 | Living sea life on the GPU                 | windows-host, display-session, sdk-gpu | 10    |
+| [ ]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
 
 ### Phase 5: Release and Impossible OS
 
@@ -117,6 +125,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 16/62 verified sections, 4 ready to run now.
+Progress: 16/70 verified sections, 5 ready to run now.
 
-Checklist: 122/426 items completed (includes Commit items).
+Checklist: 122/521 items completed (includes Commit items).

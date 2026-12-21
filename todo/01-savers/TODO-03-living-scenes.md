@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32.
 
 ## Inputs
 
@@ -57,6 +57,14 @@ title: "TODO-03 -- Living scenes"
 | 22 | §22 | Winter mountains baked for the CPU painter | §21, T01 §15 | [ ] |
 | 23 | §23 | Winter mountains on the GPU | §21, T02 §9, T02 §11 | [ ] |
 | 24 | §24 | Snow that holds up close | §21 | [ ] |
+| 25 | §25 | Living sea life proved in the design page | §17 | [ ] |
+| 26 | §26 | Living sea life in the CPU painter | §25, T01 §16 | [ ] |
+| 27 | §27 | Living sea life on the GPU | §25, T02 §13, T02 §14 | [ ] |
+| 28 | §28 | Fins that are right on every fish | §25 | [ ] |
+| 29 | §29 | Fish skin as rich as the approved fish's | §25 | [ ] |
+| 30 | §30 | Every animal true to its species | §25 | [ ] |
+| 31 | §31 | A manta and a turtle much improved | §25 | [ ] |
+| 32 | §32 | Detail and movement passes on every saver | -- | [ ] |
 
 ## 1. A simulated school
 > **Started:** 2026-12-20T15:57Z
@@ -552,6 +560,8 @@ Mountains are seen to be solid when the eye moves. Today the viewer stands still
 
 The living Silk is in `design/screensavers.html` since 2026-12-20, behind `silkLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living Silk" is its contract. It was drawn and measured with the page's shader source on Mesa llvmpipe, never in a browser, and its pictures in `docs/design-log/silk-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. It changes no look: a difference from the mockups is a finding, not a new design.
 
+When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
 **Phase:** 0
 **Needs:** none
 **Surface:** yes
@@ -585,6 +595,8 @@ The living Silk is in `design/screensavers.html` since 2026-12-20, behind `silkL
 ## 18. Silk in its true shape on every screen
 
 The page before 2026-12-20 laid Silk out in fractions of the screen, so a tall screen squeezed the folds and an ultrawide one stretched them flat (`docs/design-log/silk-living/silk-38-tall-before.png`, `silk-38-wide-before.png`). The contract now lays the cloth out in a 16:9 box (`design/SPEC.md` "The living Silk", "The box"), at every strength, and `engine/silk.c` still uses screen fractions. A 16:9 screen is unchanged, so the three approved frames and D01 T01 §2 hold.
+
+When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** none
@@ -629,6 +641,8 @@ The gusts of the design's seed, for the tests (from `h1(k, j)`, `j` 0 to 4 and 6
 | 13 | yes | 0.9177 | 4.0884 | +1 | 0.1294 | 0.5776, 0.5688, 0.9752, 0.6560 |
 | 14 | no | (0.9394) | (5.0484) | (-1) | (0.1439) | none: `h1(14,0)` is 0.866991 |
 
+When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
 **Phase:** 4
 **Needs:** none
 **Surface:** yes
@@ -662,6 +676,8 @@ The gusts of the design's seed, for the tests (from `h1(k, j)`, `j` 0 to 4 and 6
 
 The last of the living Silk on the CPU: `design/SPEC.md` "The living Silk" ("Shade", "Light on the slopes"). With it the CPU painter draws the whole living picture, so this section also holds it to the living reference frames of §17, makes the living Silk what the page shows, and keeps every check of the approved picture alive by setting strength 0 where it draws one.
 
+When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
 **Phase:** 4
 **Needs:** none
 **Surface:** yes
@@ -694,6 +710,8 @@ The last of the living Silk on the CPU: `design/SPEC.md` "The living Silk" ("Sha
 ## 21. Winter mountains proved in the design page
 
 The operator said of Aurora on 2026-12-20: "the mountains are pixelated and look unrealistic". The winter land is in `design/screensavers.html` since then, behind `auroraLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The winter land" is its contract. It was drawn and measured from the page's own script and shaders on Mesa llvmpipe, never in a browser, and its pictures in `docs/design-log/aurora-winter/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. It changes no look: a difference from the mockups is a finding, not a new design. Known limits the operator was told before he said "Yes, bring it in": up close the snow's edge is still blotchy (§24), the near snow is a little soft at 3840 x 2160 (§24), and a tall screen shows the left mountain alone, as the approved picture does.
+
+When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 0
 **Needs:** none
@@ -732,6 +750,8 @@ The CPU painter draws Aurora's land from `engine/fjord_data.h`, a table of 2240 
 
 Numbers the port must keep, all from the contract: the cubic B-spline weights and their slopes; the taper over 1.2 from z = 1.4; four sets of gullies at 2.5, 5, 10 and 20 cells a unit with weights 0.5, 0.25, 0.125 and 0.0625, slope strength 2 capped at 1.1 over the steepness, branch strength 2 and depth 0.10; crags 0.030, 0.013 and 0.006; the settle between `x - 0.014` and `x + 0.010` in six halvings; snow from 0.56 to 0.70 of the normal's height; lights `(-0.52, 0.72, 0.34)` and `(0.62, 0.64, 0.30)`, both made unit length; wrap 0.20; shadow floor 0.14 with a spread of 0.30; sky light 0.20; gain 1.05.
 
+When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
 **Phase:** 4
 **Needs:** none
 **Surface:** yes
@@ -766,6 +786,8 @@ Numbers the port must keep, all from the contract: the cubic B-spline weights an
 
 The winter land of `design/SPEC.md` "The winter land" in the GPU painter: the `fine` branches of the page's `peaks`, `land` and `shore`, ported to `src/gpu/peaks.hlsl`, `src/gpu/land.hlsl` and `src/gpu/shore.hlsl`. Strength 0 is the approved picture. The page adds no program for it, so `tools/build_shaders.py` keeps its 32 entry points.
 
+When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
 **Surface:** yes
@@ -796,6 +818,8 @@ The winter land answers "pixelated": the grid lines, the stepped facets and the 
 
 What is known of the two faults, for whoever takes this up. The blots come from `rough`: its largest term, `0.16 * (fbm(13 * p) - 0.5)`, has a wavelength of about 0.08, which at 1920 x 1080 is 25 to 60 pixels on the near mountain, and nothing ties it to the land's own shape. Real snow leaves rock bare on ribs, crests and the steep sides of gullies, in streaks down the fall line. The softness comes from the 2048 map: one texel is 0.0098 wide, the B-spline rounds off anything under three texels, and the fine relief of `micro` changes the light alone, not the outline.
 
+When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
 **Phase:** 0
 **Needs:** none
 **Surface:** yes
@@ -821,10 +845,381 @@ What is known of the two faults, for whoever takes this up. The blots come from 
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_aurora_mountains` passes untouched, and the operator's words on the new close-up are in `docs/design-log.md`.
 
+## 25. Living sea life proved in the design page
+
+The operator asked of Drift on 2026-12-20 for "every fish, movement, and realism". The living sea life is in `design/screensavers.html` since 2026-12-21, behind `driftLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living sea life" is its contract. It was drawn and measured from the page's own script and shaders on Mesa llvmpipe, never in a browser, and its pictures in `docs/design-log/drift-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. It changes no look: a difference from the mockups is a finding, not a new design. Known limits the operator was told before he said "Bring it in" on 2026-12-21: the animals still look drawn; the manta is little changed from the first pass and the turtle only a little better (§31); the pilchard's tail shows no rays at its size (§28); the bannerfish's and the yellowfin's scales are fainter than the approved fish's (§29); two hunters can still overlap now and then (§2).
+
+When Drift's painters first match this section's frames, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `design/frames/`, `docs/design-log/drift-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00 in current Chromium and Firefox, checked through headless Chromium's software renderer on Linux, WSL and Windows; `variant` compiles a second source under an existing program name, so a failed living source must fail the check and never draw the approved fish in silence; instanced draws of up to 140 fish with `SAMPLE_ALPHA_TO_COVERAGE`, which a renderer without multisampling ignores; a lost and restored context, after which `liveFish` and `liveSlow` are rebuilt; concurrent or interrupted writes of reference frames; `STATES` and its 22 frames are read by `tools/check_frames.py` and `tests/test_check_frames.py` and must not change here; `tests/test_drift_life.py` holds the approved sea life and must pass untouched; `tests/test_shaders.py` holds the page to 24 program names.
+
+**Build order:**
+
+1. Draw the page at both strengths in `design/check_preview.py`. Done when: strength 0 passes the approved frames and strength 1 draws without a WebGL error.
+2. Write the living frames and their tests. Done when: `tests/test_drift_living.py` fails with the living code switched off.
+
+- [ ] Draw the approved states with the page as it is in `design/check_preview.py`. Done when: `python3 design/check_preview.py --savers drift` exits 0 with `LIMITS` unchanged, `gl.getError()` is 0 and `python3 -m unittest tests.test_drift_life` passes. Cheaper substitute: the Mesa numbers of `docs/design-log.md`.
+- [ ] Add `drift-living-38`, `drift-living-215`, `drift-living-290` and `drift-living-390` to `LIVING` in `design/check_preview.py`, each `("drift", t, "driftLive=1")`, kept in `design/frames/living/`. Done when: `STATES` still has 22 entries and `--living --savers drift` reads and writes only these four. Cheaper substitute: four more entries in `STATES`.
+- [ ] Write the living frames with `python3 design/check_preview.py --living --write --savers drift`. Done when: four 960 x 540 PNGs are in `design/frames/living/`, written whole or not at all, and `python3 design/check_preview.py --living` passes with every planted difference caught. Cheaper substitute: copying the mockups.
+- [ ] Compare each living frame with its mockup in `tests/test_drift_living.py`, using `compare("drift", ...)`. Done when: `drift-living-38`, `-215`, `-290` and `-390` are inside `LIMITS["drift"]` of the pictures of the same names in `docs/design-log/drift-living/`, or the difference is recorded in `docs/design-log.md` with both pictures. Cheaper substitute: a raised limit.
+- [ ] Prove in `tests/test_drift_living.py` that strength 1 is not the approved sea life. Done when: at 38, 215, 290 and 390 seconds between 2 and 12 percent of the pixels differ from strength 0 by more than 2 steps (Mesa measured 7.57, 3.44, 4.27 and 5.77 at 960 x 540), and the test fails when `drawLiveFish` and `drawLiveSlow` are not called. Cheaper substitute: a test that cannot fail.
+- [ ] Prove in `tests/test_drift_living.py` that a failed living source is loud. Done when: with one living fragment source made invalid, the page reports the compile error and the check fails, and the approved `fish` program is not drawn in its place. Cheaper substitute: reading `variant`.
+- [ ] Prove the page's program names in `tests/test_shaders.py`. Done when: the page still has 24 names in `program('` and the test names `variant` as the one way a second source is compiled. Cheaper substitute: a count by hand.
+- [ ] Prove the one-fish close-ups in `tests/test_drift_living.py`. Done when: with `KINDS[k].schools` replaced by one fish on a straight path, as `docs/design-log.md` describes, each of the six fish drawn at 3840 x 2160 at 510, 30, 150, 270, 330 and 450 seconds is inside `LIMITS["drift"]` of its close-up in `docs/design-log/drift-living/` over the same box. Cheaper substitute: the four whole frames alone.
+- [ ] Prove giving way in `tests/test_drift_living.py`. Done when: with a reach of radius 2 placed on a school's path, no fish centre read back from the vertex stage's `place` is inside the reach at 100 seeded times, and with the reach's radius 0 the school is as before. Cheaper substitute: looking at a picture.
+- [ ] Prove the pitch limit in `tests/test_drift_living.py`. Done when: over 600 seconds sampled every half second no barracuda, trevally or yellowfin has a heading steeper than 0.26 of its level speed, and the test fails with the clamp removed. Cheaper substitute: one picture of a turn.
+- [ ] Prove the cost at strength 1 in `tests/test_drift_living.py`, with `gl.readPixels` as the clock. Done when: a frame at 1920 x 1080 at 38, 215 and 390 seconds takes at most 1.4 times the approved sea life's in the same session (Mesa llvmpipe measured 651 ms against 521 ms, 413 against 381 and 360 against 358), and each pair is recorded. Cheaper substitute: one time without the approved frame beside it.
+- [ ] Lose and restore the context at strength 1 in `tests/test_drift_living.py`. Done when: after `WEBGL_lose_context` and its restore the 38 second state equals the one before inside `LIMITS["drift"]`. Cheaper substitute: a reload.
+- [ ] Draw the living sea life in Firefox in `tests/test_drift_living.py`. Done when: all four states draw with zero WebGL errors. Cheaper substitute: Chromium alone.
+- [ ] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Living sea life for Drift" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
+- [ ] Commit: `design: living sea life proved in the page`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four, Aurora's three and Drift's four, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes, and `python3 -m unittest tests.test_drift_living` passes and fails when `driftLive` is forced to 0 in `design/screensavers.html`.
+
+## 26. Living sea life in the CPU painter
+
+The CPU painter draws Drift's fish from the reduced meshes of `engine/fish_mesh.c` in `engine/fish.c`, and the manta, the turtle and the jellyfish in `engine/drift.c`. This section draws the living kinds of `design/SPEC.md` "The living sea life" from `engine/living_mesh.c`, the asset `node tools/living_mesh.mjs` builds from the page's own builders: for each of the nine kinds a full mesh and a reduced one with the face across each edge (65535 for an open edge), in Q8.24, and a row of `living_kinds` with the kind's colours, eye, `swim`, depth and room in Q16. The asset is in the repository and no painter reads it yet. The approved picture stays: `im_engine_render`, `drift_render` and `drift_ops` keep drawing it byte for byte, and a new `drift_living_ops`, chosen by the player, draws the living one, as §19 does for Silk and §22 for Aurora.
+
+What the reduced meshes are, so that nobody rebuilds them by hand: a fish's body is 6 rings of 6, its tail 2 by 4 cells (2 by 3 for the bannerfish, which is why a schooling kind stays under 360 points), each midline fin 3 cells that keep the fin's peak, each paired fin 2 cells; the manta's wing surfaces are 12 by 3 each; the turtle's shell 6 by 6, its flippers 4 and 2 cells on each skin; the jellyfish's bells 5 by 8 each, its arms 6 cells and its tentacles 4. A change to any of them is a change to the `grids` of `tools/living_mesh.mjs`, never to the C file.
+
+When Drift's CPU picture first matches the frames of §25, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `design/frames/` and the living frames of §25.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; `engine/living_mesh.c` is generated and about 2.2 MB of source, so it must be built by the tool alone and two machines must build the same bytes; the reduced meshes are closed where the page's are, and a silhouette edge found through `adjacent` must not read past the table; up to 390 fish in a frame, so a fish's cost is bounded by its 122 faces at most (154 for the yellowfin).
+
+**Build order:**
+
+1. Prove the asset against the page. Done when: a test rebuilds it and compares bytes.
+2. Place and pose a living fish in fixed point. Done when: its place and heading agree with the page's vertex stage.
+3. Paint the six fish, then the three slow swimmers. Done when: the CPU frame passes the living frames of §25.
+
+- [ ] Rebuild the asset in `tests/test_engine.py` with `node tools/living_mesh.mjs` into a scratch file. Done when: the bytes equal `engine/living_mesh.c`, and `node tools/fish_mesh.mjs` still gives `engine/fish_mesh.c` byte for byte. Cheaper substitute: trusting the checked-in file.
+- [ ] Add `engine/living_mesh.c` to the engine's sources in the build. Done when: `python3 ../SDK/tools/prove.py .` builds it with no warning and `living_kinds` has `SPECIES` rows. Cheaper substitute: none.
+- [ ] Check every reduced mesh in `tests/drift_tests.c`. Done when: each index is under its mesh's `count`, each `adjacent` entry is 65535 or under `faces`, adjacency is mutual, and each schooling kind's reduced mesh has at most 120 faces, the 360 points the approved meshes keep to. Cheaper substitute: a visual check.
+- [ ] Add `living_place` to `engine/fish.c`: the page's `place` in Q16, path plus milling, wander and surge from `living_kinds[k].swim`, then the four `dodge` reaches. Done when: at 1,000 seeded fish and times it is within 0.004 of a double-precision copy of the page's `place` in `tests/drift_tests.c`. Cheaper substitute: the approved place.
+- [ ] Add `living_reaches` to `engine/drift.c`: the manta's, the turtle's and each jellyfish's sphere from `mantaPose`, `turtlePose` and `jellyPose` in Q16. Done when: at 1,000 seeded times each centre is within 0.004 and each radius exact against the double-precision copy. Cheaper substitute: no giving way.
+- [ ] Add `living_pose` to `engine/fish.c`: heading with `0.10 * size` of the path's direction, pitch held to 0.26 of the level speed, bank, bend, `gait`, the fins' ripple, the tail lobes' trail and the pectorals' spread, per part. Done when: at 1,000 seeded fish the posed points of the reduced mesh are within 0.002 of the double-precision copy. Cheaper substitute: the approved pose.
+- [ ] Paint a living fish's body in `engine/fish.c` with the contract's light: `lit`, the fill that faces the eye, the scales by `fine_` and `strong`, the species' marks by kind, the dark underside. Done when: the one-fish close-ups of §25 drawn by the CPU at 1920 x 1080 are inside the limits the approved Drift states use, for all six kinds. Cheaper substitute: one tone a fish.
+- [ ] Paint a living fish's fins in `engine/fish.c`: rays that fade before they are finer than a pixel, the solid leading edge, clear skin between rays as coverage, spines for the trevally, the barracuda and the yellowfin. Done when: in the close-ups each fin's coverage is within 6 percent of the page's and no fin is an opaque flat shape. Cheaper substitute: opaque fins.
+- [ ] Paint the living manta in `engine/drift.c` from the manta's row of `living_kinds`, its reduced mesh shaped by a fixed-point copy of `MANTA_VS`'s `body`. Done when: the 38 second state's manta box is inside the Drift limits of the frame of §25. Cheaper substitute: the approved manta.
+- [ ] Paint the living turtle in `engine/drift.c`, its flippers from parts 3 and 4 with the upper and lower skin, the stroke of `turtlePose` and the sun's dapple. Done when: the 390 second state's turtle box is inside the Drift limits of the frame of §25. Cheaper substitute: the approved turtle.
+- [ ] Paint the living jellyfish in `engine/drift.c`: two bell skins, four frilled arms, 24 tentacles, the squeeze every 3.9 s. Done when: the 215 second state's jellyfish boxes are inside the Drift limits of the frame of §25. Cheaper substitute: the approved jellyfish.
+- [ ] Add `drift_living_ops` in `engine/drift.c` and `engine/drift.h`, chosen by the player in `src/saver.c`. Done when: `im_engine_render`, `drift_render` and `drift_ops` equal the approved frames byte for byte and the player draws the living sea life. Cheaper substitute: replacing the approved painter.
+- [ ] Draw the simulated school of §1 with the living kinds in `drift_live_ops` of `engine/drift.c`. Done when: `drift_live_ops` poses each simulated fish with `living_pose` from its own velocity and `tools/soak.py --engine drift` still reports no overlap. Cheaper substitute: the approved fish on simulated paths.
+- [ ] Add the living states to `tools/check_frames.py` as a living set beside Silk's and Aurora's. Done when: the CPU's `drift-living-38`, `-215`, `-290` and `-390` pass the frames of §25 inside the limits the approved Drift states use, or each difference is recorded with both pictures in `docs/design-log.md`. Cheaper substitute: the approved states alone.
+- [ ] Record the cost in `docs/design-log.md` with `tools/measure_drift.c`. Done when: the entry "Living sea life for Drift" gives the frame time at 1920 x 1080 beside the approved painter's at 38, 215 and 390 seconds, and the program's size with and without `engine/living_mesh.c`. Cheaper substitute: a sentence.
+- [ ] Commit: `drift: living sea life in the CPU painter`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, and the new tests in `tests/drift_tests.c` fail when `living_place`, `living_pose` or a painter falls back to the approved function.
+
+## 27. Living sea life on the GPU
+
+The living sea life of `design/SPEC.md` "The living sea life" in the GPU painter: the page's `LIVEFISH_VS` and `LIVEFISH_FS`, `MANTA_VS` and `MANTA_FS`, `TURTLE_VS` and `TURTLE_FS`, `JELLY_VS` and `JELLY_FS`, ported to `src/gpu/fish.hlsl`, `src/gpu/manta.hlsl`, `src/gpu/turtle.hlsl` and `src/gpu/jelly.hlsl` as a branch on the strength. Strength 0 is the approved picture. The page adds no program for it, so `tools/build_shaders.py` keeps its entry points. The vertex buffers are the full meshes of `engine/living_mesh.c`.
+
+When Drift's GPU picture first matches the frames of §25, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `design/frames/` and the living frames of §25.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the living fish's fins use alpha to coverage, which needs a multisampled target or an ordered blend; the fins' rays use screen derivatives, which differ between cards at a fin's edge; the largest full mesh has 5,682 points and 8,832 triangles, and 140 pilchards are 370,720 triangles in one instanced draw.
+
+**Build order:**
+
+1. Port the four living sources. Done when: `python3 tools/build_shaders.py --shader fish manta turtle jelly` compiles them.
+2. Hold both pictures. Done when: strength 0 passes the approved frames and strength 1 the living ones.
+
+- [ ] Upload the full meshes of `engine/living_mesh.c` in the GPU painter of D01 T02 §13, with position, normal, part and sheet place as the page's four attributes. Done when: the buffers' point and triangle counts equal `living_kinds[k].full` for all nine kinds. Cheaper substitute: the approved meshes.
+- [ ] Port `LIVEFISH_VS` to the living branch of `src/gpu/fish.hlsl`: `place`, `dodge`, heading, pitch limit, bank, bend, `gait`, the fins' motion by part and `lit`. Done when: the shader compiles for `vs_5_0` and the clip positions of 1,000 seeded points agree with the page's to within a quarter of a pixel at 1920 x 1080. Cheaper substitute: the approved vertex stage with the living mesh.
+- [ ] Port `LIVEFISH_FS` to the living branch of `src/gpu/fish.hlsl`: the light, the scales, the nine `mark` branches and the fins' rays, spines, clear skin and scalloped edge. Done when: the one-fish close-ups of §25 are inside the Drift limits for all six kinds. Cheaper substitute: the approved fragment stage.
+- [ ] Port `MANTA_VS` and `MANTA_FS` to the living branch of `src/gpu/manta.hlsl`. Done when: the 38 second state's manta box is inside the Drift limits of the frame of §25. Cheaper substitute: the approved manta.
+- [ ] Port `TURTLE_VS` and `TURTLE_FS` to the living branch of `src/gpu/turtle.hlsl`. Done when: the 390 second state's turtle box is inside the Drift limits of the frame of §25. Cheaper substitute: the approved turtle.
+- [ ] Port `JELLY_VS` and `JELLY_FS` to the living branch of `src/gpu/jelly.hlsl`. Done when: the 215 second state's jellyfish boxes are inside the Drift limits of the frame of §25. Cheaper substitute: the approved jellyfish.
+- [ ] Pass the strength and the four reaches in the constants of the fish draw, in the GPU painter of D01 T02 §13 and §14. Done when: switching strength changes no buffer but the mesh bound, and `shy0` to `shy3` equal `living_reaches` of §26 at 100 seeded times. Cheaper substitute: a restart.
+- [ ] Give the fins a multisampled target or an ordered blend in the GPU painter. Done when: at 1920 x 1080 no fin's edge shows a step wider than a pixel in the close-ups and no fish behind a fin is hidden by it. Cheaper substitute: alpha test.
+- [ ] Prove both strengths in the GPU's frame check. Done when: the approved Drift states pass at strength 0 and the four living states of §25 at strength 1. Cheaper substitute: strength 1 alone.
+- [ ] Commit: `drift: living sea life on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+## 28. Fins that are right on every fish
+
+The first of the operator's four points of 2026-12-21, said of the first living pass: "the fin rendering is still incorrect". The second pass, which he accepted with its gaps named, gave every fin rays, a solid leading edge and clear skin between rays, spines to the three fish that have them, and the right fin colours. It is a starting point, not the target. This section is design work in `design/screensavers.html` behind `driftLive`, and because it carries his words it changes the page without asking again (`design/SPEC.md` "Changing the design"): he sees the result in `docs/design-log.md`. If §26 or §27 is stamped by then, it is reopened for the changed numbers.
+
+What each fish's fins are in the animal, to build from. Check each count against the species' published description before building; where one here is wrong the published one wins and the difference is recorded.
+
+- Yellowtail amberjack: a first back fin of about 7 short spines that often lies folded; a long second back fin of about 34 soft rays and an anal fin of about 21, each with a low lobe at the front; a deeply forked yellow tail; short pectorals.
+- Giant trevally: a triangular first back fin of 8 spines; a second back fin of about 20 soft rays and an anal fin of about 16, each with a tall sickle lobe at the front; a long sickle pectoral; a strongly forked tail; a row of about 30 scutes along the rear of the lateral line.
+- Pilchard: one small back fin of about 18 soft rays at mid body and no spines; pelvics under it; a small anal fin far back; a forked tail.
+- Great barracuda: a first back fin of 5 spines above the pelvics; a second back fin of about 10 soft rays far behind it, above the anal fin; a forked tail, dark with pale tips.
+- Schooling bannerfish: one back fin whose fourth spine is drawn out into the long white pennant; a yellow soft back fin and yellow tail; dark pelvic fins; a clear pectoral.
+- Yellowfin tuna: a first back fin of about 13 spines that folds into a groove; a second back fin and an anal fin drawn out into long yellow sickles; 8 to 10 yellow finlets with dark edges behind each; a long pectoral; a stiff crescent tail with a keel either side of its root.
+
+What is wrong in the page today, seen in the close-ups of `docs/design-log/drift-living/`:
+
+- The pilchard's tail shows no rays: at its size they fade under a pixel, and the tail is one flat tone.
+- Every fin is a sheet with no thickness and no base: it meets the body in a line, where the animal has a fleshy root.
+- Rays are straight evenly spaced lines. Soft rays branch towards the edge, and a spine is thicker than a soft ray.
+- No fin folds. The trevally's and the yellowfin's first back fins stand up always, and the amberjack has none.
+- The bannerfish's pelvic fins are not dark, and the barracuda's tail has no pale tips.
+- The yellowfin's yellow fins are one bright tone from root to tip.
+
+When Drift's painters first match the frames of §25, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better. This section's changes may be the work of one of them, and it is still not a review pass.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `docs/design-log/drift-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00; the approved picture at strength 0 and the tests that hold it must not change; rays finer than a pixel flicker as a fish moves, so every ray fades by its footprint; a schooling kind's reduced mesh stays under 360 points when `LIVE` gains a fin; a change to `LIVE` or to a builder changes `engine/living_mesh.c`, which is rebuilt by its tool in the same commit; the frame's cost with 390 fish.
+
+**Build order:**
+
+1. Give each fish the fins the animal has. Done when: the list above holds for all six in the close-ups.
+2. Make a fin a thing with a root, rays and an edge. Done when: no fin reads as a flat sheet at 3840 x 2160.
+3. Record the result. Done when: before and after close-ups and the changed contract are in the repository.
+
+- [ ] Add the amberjack's folded first back fin and the fold of the trevally's and the yellowfin's to `LIVE` and `LIVEFISH_VS` in `design/screensavers.html`: a spiny fin lies back while the fish cruises and stands in a turn. Done when: in a 10 second clip of each of the three the fin is down for most of a straight run and up within half a second of a turn. Cheaper substitute: fins always up.
+- [ ] Give every midline and paired fin a root in `makeFishLive` of `design/screensavers.html`: the fin's first cells follow the body's surface and its thickness falls from the body to nothing over the first tenth of its height. Done when: at 3840 x 2160 no fin meets the body in a hard line in the six close-ups. Cheaper substitute: a darker line at the root.
+- [ ] Branch the soft rays and thicken the spines in `LIVEFISH_FS` of `design/screensavers.html`. Done when: counted across the middle of each soft fin in the close-ups, the rays number within 2 of the animal's count above, each splits in two over its outer third, and a spine is at least twice a soft ray's width. Cheaper substitute: more straight lines.
+- [ ] Keep the pilchard's and the amberjack's tail rays visible at their size in `LIVEFISH_FS`. Done when: at 3840 x 2160 each tail lobe shows at least 8 rays in the close-up, at 1920 x 1080 the lobe is not one flat tone (its brightness varies by at least 6 steps across it), and a clip of the school shows no flicker in the tails. Cheaper substitute: a darker edge alone.
+- [ ] Correct the fin colours in `LIVEFISH_FS`: dark pelvic fins on the bannerfish, pale tips on the barracuda's tail, the yellowfin's sickles deepening from pale yellow at the root to gold at the tip. Done when: each is seen in its close-up. Cheaper substitute: none.
+- [ ] Rebuild `engine/living_mesh.c` with `node tools/living_mesh.mjs` and correct its `grids`. Done when: the tool runs without its "grids no longer match" error, each schooling kind's reduced mesh is under 360 points and the file compiles with `-Wall -Wextra`. Cheaper substitute: none.
+- [ ] Draw each fish's fins before and after as close-ups in `docs/design-log/drift-living/` and write the entry in `docs/design-log.md`. Done when: six pairs at 3840 x 2160 are in the folder and the entry names what changed. Cheaper substitute: one sheet.
+- [ ] Correct `design/SPEC.md` "The living sea life", "Fins as parts" and "Fin skin". Done when: the contract's numbers equal the page's and §26 and §27 are named as reopened if they were stamped. Cheaper substitute: the page alone.
+- [ ] Commit: `design: fins that are right on every fish`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, the pinned reviewer, shown each fish's fins before and after without captions, calls the after better for all six (§32), and the six pairs are in `docs/design-log.md`.
+
+## 29. Fish skin as rich as the approved fish's
+
+The second of the operator's four points of 2026-12-21: "it looks like some fish got a texture downgrade". He was right: the first living pass dropped the approved fish's light that faces the eye and its scales' glint. The second pass put both back and added each species' marks. Measured on the close-ups of `docs/design-log/drift-living/` at 3840 x 2160, the fine detail at mid flank (the mean step between neighbouring pixels in an 80 by 48 box at the middle of the fish, a little below its centre line) is, for the approved fish, the first pass and the second: amberjack 3.09, 1.33, 2.41; trevally 1.78, 1.09, 2.58; pilchard 3.19, 1.22, 3.03; barracuda 2.01, 1.07, 2.38; bannerfish 6.05, 1.34, 1.42; yellowfin 1.85, 0.67, 1.42. So the trevally and the barracuda now pass the approved fish, the pilchard is level, and the amberjack, the bannerfish and the yellowfin are still under it. The bannerfish's approved number is raised by a band's edge inside its box, so its box is moved onto one band before it is used as a floor. This section is design work in `design/screensavers.html` behind `driftLive`, and because it carries his words it changes the page without asking again; if §26 or §27 is stamped by then, it is reopened.
+
+What each fish's skin is in the animal:
+
+- Yellowtail amberjack: blue green back, silver white belly, a brassy yellow stripe along the side; small smooth scales.
+- Giant trevally: silver grey, darker in large fish, with scattered small black dots; small scales, larger along the lateral line's scutes.
+- Pilchard: blue green back, bright silver flank with one to three rows of dark spots; large loose scales; fine bony rays on the gill cover.
+- Great barracuda: grey green back, silver sides with about 20 faint slanting bars above the lateral line, and scattered inky blotches low on the rear flank.
+- Schooling bannerfish: white with two broad black bands, a dark bar through the eye, yellow on the soft back fin and tail; small scales.
+- Yellowfin tuna: metallic dark blue back, a golden band along the side, silver belly crossed by about 20 broken, nearly upright pale lines; tiny scales, larger in the corselet behind the head.
+
+What is wrong in the page today:
+
+- The amberjack's, the bannerfish's and the yellowfin's scales are finer and fainter than the approved fish's, by the numbers above.
+- A silver fish is a mirror. The page mirrors the water around the fish but the flank does not flash as the fish rolls or turns.
+- Scales are one size from shoulder to tail, where the animal's shrink towards the tail and differ along the lateral line.
+- Every fish of a kind carries the same marks in the same places; only tint, length and scars differ.
+- Marks are flat tone on the skin: the barracuda's blotches and the pilchard's spots have hard even edges.
+
+When Drift's painters first match the frames of §25, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better. This section's changes may be the work of one of them, and it is still not a review pass.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `docs/design-log/drift-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00; the approved picture at strength 0 and the tests that hold it must not change; scales finer than a pixel shimmer on a moving school, so they fade by their footprint as the fins' rays do; "Light belongs to a place" holds, so a richer skin may not make every fish equally bright; a flash is a brightness change and must keep "No strobing"; the fragment stage runs for up to 390 fish.
+
+**Build order:**
+
+1. Write the measure as a test. Done when: it gives the numbers above for the three versions.
+2. Raise the three fish that are under the approved one. Done when: all six are at or over it.
+3. Add what the animal has and the page lacks. Done when: the close-ups show it and the school does not shimmer.
+
+- [ ] Add `flank_detail(picture, box)` to `tests/test_drift_living.py`: the mean absolute step between neighbouring pixels of the luminance, across and down, in an 80 by 48 box at 3840 x 2160. Done when: on the close-ups of `docs/design-log/drift-living/` it gives each approved and living number above to within 0.05, with the bannerfish's box moved onto its white band and that number recorded. Cheaper substitute: judging by eye.
+- [ ] Raise the scales of the amberjack, the bannerfish and the yellowfin in `LIVEFISH_FS` of `design/screensavers.html` (`fine_`, `strong`, and the weight `0.16` on `sc.y`). Done when: `flank_detail` of each living fish is at least the approved fish's, for all six kinds, and a clip of each school at 1920 x 1080 shows no shimmer. Cheaper substitute: a lower floor.
+- [ ] Shrink the scales towards the tail and enlarge them along the lateral line in `LIVEFISH_FS`. Done when: in each close-up the scale width at 0.75 of the length is between 0.5 and 0.7 of that at 0.35, and the lateral line's row is visibly larger. Cheaper substitute: one size.
+- [ ] Make the flank flash in `LIVEFISH_FS`: the mirror's weight follows the angle between the flank and the eye, so a turning fish brightens for a moment. Done when: in a 10 second clip of the pilchard school single fish brighten and dim as they turn, no more than a tenth of the school at once, and no area over a quarter of the screen changes brightness more than three times a second. Cheaper substitute: a steady glint.
+- [ ] Vary the marks between fish of a kind in `LIVEFISH_FS` from the instance's seed: the place and number of the pilchard's spots, the barracuda's blotches and the trevally's dots. Done when: in a close-up of five neighbours no two carry the same marks. Cheaper substitute: tint alone.
+- [ ] Soften the marks' edges by noise in `LIVEFISH_FS` and draw the barracuda's slanting bars and the yellowfin's pale belly lines so that they are seen at 1920 x 1080. Done when: each is seen in its close-up scaled to half size. Cheaper substitute: none.
+- [ ] Draw each fish's skin before and after as close-ups in `docs/design-log/drift-living/` and write the entry in `docs/design-log.md` with the six `flank_detail` numbers. Done when: six pairs and the table are in the repository. Cheaper substitute: one sheet.
+- [ ] Correct `design/SPEC.md` "The living sea life", "Skin". Done when: the contract's numbers equal the page's and §26 and §27 are named as reopened if they were stamped. Cheaper substitute: the page alone.
+- [ ] Commit: `design: fish skin as rich as the approved fish's`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, `tests/test_drift_living.py` holds every living fish's `flank_detail` at or over the approved fish's and fails when the scales' weight is halved, and the pinned reviewer, shown each fish's skin before and after without captions, calls the after better for all six (§32).
+
+## 30. Every animal true to its species
+
+The third of the operator's four points of 2026-12-21: "it should look like the real fish it is imitating". The second pass named a species for each kind and gave it that animal's outline, fin places and marks (`design/SPEC.md` "The living sea life", the table). It is a starting point, not the target: they are recognisable drawings, and the operator was told that everything still looks drawn. This section is design work in `design/screensavers.html` behind `driftLive`, and because it carries his words it changes the page without asking again; if §26 or §27 is stamped by then, it is reopened.
+
+The body each kind has in the page, as its greatest depth over its length from `LIVE` (`top` plus `bot`), beside the animal's:
+
+| Kind | Animal | Page | Animal, about |
+| --- | --- | --- | --- |
+| `yellowline` | Yellowtail amberjack | 0.23 | 0.22 to 0.25 |
+| `jack` | Giant trevally | 0.31 | 0.33 to 0.38 |
+| `sardine` | Pilchard | 0.16 | 0.18 to 0.20 |
+| `barracuda` | Great barracuda | 0.11 | 0.12 to 0.14 |
+| `bannerfish` | Schooling bannerfish | 0.54 | 0.60 to 0.70 |
+| `tuna` | Yellowfin tuna | 0.27 | 0.25 to 0.27 |
+
+Check each range against the species' published description before building; where one here is wrong the published one wins and the difference is recorded. The operator's words "The size of the fish is not the problem" hold: lengths and distances stay.
+
+What is wrong in the page today:
+
+- The trevally, the pilchard, the barracuda and above all the bannerfish are shallower than the animal.
+- Heads are simple: the trevally's steep forehead, the barracuda's long lower jaw with its teeth, the bannerfish's small pointed snout below a hollow forehead and the yellowfin's large eye are only hinted at.
+- A mouth is a line and a gill cover an arc. Neither moves, and a fish's gill covers pump as it swims.
+- Colour: the water's light takes nearly all of the yellow and gold out, so the amberjack's stripe and the yellowfin's band are weak at 1920 x 1080.
+- Every fish of a kind is the same individual scaled: no fish is thinner, older or deeper in the chest than its neighbour beyond the approved spread.
+- The jellyfish is named a sea nettle here for the first time. Its bell is plain: a sea nettle's has a pattern of dark rays from the top.
+
+When Drift's painters first match the frames of §25, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better. This section's changes may be the work of one of them, and it is still not a review pass.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `docs/design-log/drift-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00; the approved picture at strength 0 and the tests that hold it must not change; "Our own art" holds, so no photograph and no generated picture is used as a texture or traced, and a species' description is read, never copied; lengths, counts, paths and distances are the operator's and stay; a deeper body changes how fish overlap in a school, so `crowd` is checked again; a change to `LIVE` changes `engine/living_mesh.c`, rebuilt by its tool in the same commit.
+
+**Build order:**
+
+1. Correct the outlines. Done when: each kind's depth is inside the animal's range.
+2. Draw the heads. Done when: each fish is told from its nearest relative by its head alone.
+3. Prove likeness without captions. Done when: the species test below passes.
+
+- [ ] Correct `top`, `bot` and `wid` in `LIVE` of `design/screensavers.html` for the trevally, the pilchard, the barracuda and the bannerfish. Done when: each kind's greatest depth over its length is inside the animal's range above and `tests/test_drift_living.py` holds all six inside theirs. Cheaper substitute: the bannerfish alone.
+- [ ] Draw each head in `makeFishLive` and `LIVEFISH_FS`: the trevally's steep forehead, the barracuda's longer lower jaw and teeth, the bannerfish's snout and hollow forehead, the yellowfin's large eye, the pilchard's lower jaw meeting the upper at the snout's tip. Done when: in head close-ups at 3840 x 2160 each is seen, and the eye's width over the head's length is within a fifth of the animal's. Cheaper substitute: marks painted on the approved head.
+- [ ] Pump the gill covers and part the jaws a little in `LIVEFISH_VS`, in step with the fish's own beat. Done when: in a close-up clip the gill cover's rear edge moves by at least a pixel at 1920 x 1080, about once a second, and never on two neighbours in step. Cheaper substitute: none.
+- [ ] Keep the species' colours through the water in `LIVEFISH_FS`: let a mark's own colour survive the water's light near the eye and fade with distance. Done when: at 1920 x 1080 the amberjack's stripe and the yellowfin's band are seen on a fish nearer than 8 and are gone by 20, and "Light belongs to a place" still holds a school's bright and dark fish. Cheaper substitute: brighter albedo everywhere.
+- [ ] Vary build between fish of a kind in `LIVEFISH_VS` from the instance's seed: depth by up to 8 percent and the chest's fullness, beside the approved length spread. Done when: in a close-up of five neighbours no two outlines are equal and no fish is outside the animal's range. Cheaper substitute: the approved spread alone.
+- [ ] Give the sea nettle's bell its dark rays in `JELLY_FS`. Done when: the 215 second close-up shows 16 rays from the top of each bell, faint enough that the bell stays translucent. Cheaper substitute: none.
+- [ ] Add the species test to `tests/test_drift_living.py` and `docs/enhancement-pass-prompt.md` of §32: the pinned reviewer is shown one close-up at a time without a caption and a list of twelve species that holds the right one and its nearest relatives, and names the one drawn. Done when: it names all nine animals rightly, and the reply is quoted in `docs/design-log.md`. Cheaper substitute: the writer's own opinion.
+- [ ] Rebuild `engine/living_mesh.c` with `node tools/living_mesh.mjs`, draw the nine animals before and after in `docs/design-log/drift-living/` and write the entry in `docs/design-log.md`. Done when: the tool runs clean, nine pairs are in the folder and the entry names what changed. Cheaper substitute: one sheet.
+- [ ] Correct `design/SPEC.md` "The living sea life". Done when: the contract's numbers equal the page's and §26 and §27 are named as reopened if they were stamped. Cheaper substitute: the page alone.
+- [ ] Commit: `design: every animal true to its species`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, `tests/test_drift_living.py` holds each kind's depth inside its animal's range, and the species test names all nine animals rightly.
+
+## 31. A manta and a turtle much improved
+
+The fourth of the operator's four points of 2026-12-21: "The Mantar and Turtle still can be much improved." This is the point the second pass answered least, and he was told so before he said "Bring it in": the manta looks almost the same as the first pass, and the turtle only a little better. Their mockups in `docs/design-log/drift-living/` (`drift-living-manta.png`, `drift-living-turtle.png`) are a starting point and plainly not the target. This section is design work in `design/screensavers.html` behind `driftLive`, and because it carries his words it changes the page without asking again; if §26 or §27 is stamped by then, it is reopened.
+
+The reef manta ray, *Mobula alfredi*, in the animal: a flat body about 2.2 times as wide as it is long; a wide mouth at the very front between two head fins that are rolled into forward horns when it cruises and opened into paddles when it feeds; five gill slits a side on the belly; a white belly with dark spots gathered between the gill slits and across the rear, and dark shading along the wings' rear edges; a black back with a pale patch on each shoulder; a whip tail about as long as the body, with no spine; often a remora or two riding under it.
+
+The green turtle, *Chelonia mydas*, in the animal: a smooth teardrop shell with five plates down the middle, four a side and about twelve edge plates a side, olive to brown with rays and blotches; one pair of scales between the eyes; a small blunt head with a horn beak whose lower edge is notched; dark head and flipper scales edged with pale skin; long front flippers with one claw, large scales along the leading edge and a scalloped rear edge; short rounded hind flippers; a cream yellow underside; it rows with both front flippers at once and glides between strokes.
+
+What is wrong in the page today:
+
+- Manta: the belly is lit nearly flat, so the body has no volume, the gill region no bulge and the mouth no depth.
+- Manta: the head fins are two curved horns of one shape. They do not roll, open or move with its turn.
+- Manta: the spots are scattered evenly over a field, where the animal's gather between the gills and across the rear.
+- Manta: the tail is a stiff needle, and the wings' leading edge has no thickness.
+- Manta: it is far off, about 11 from the eye, and the water takes most of its contrast.
+- Turtle: the head's and flippers' scale lines read as a net drawn on the skin, not as plates with pale skin between them.
+- Turtle: the hind flippers are flat pale wedges and the tail a plain cone.
+- Turtle: the head is a smooth lump: no beak edge, no pair of scales between the eyes, no neck folds worth the name.
+- Turtle: the shell is smooth between its grooves and its rim is plain. In the animal the edge plates are distinct and the rear rim is a little scalloped.
+- Turtle: its colours are one blue green, where the animal's shell, skin and underside differ.
+
+When Drift's painters first match the frames of §25, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better. This section's changes may be the work of one of them, and it is still not a review pass.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life" and "Pixel acceptance", `docs/design-log/drift-living/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** strict WebGL 2 and GLSL ES 3.00; the approved picture at strength 0 and the tests that hold it must not change; "Our own art" holds, so no photograph and no generated picture is used or traced; the manta's pass and the turtle's crossing are timed by `mantaPose` and `turtlePose`, which the fish's reaches read, so a moved path moves the reaches with it; a nearer manta covers more of the screen and must keep "Nothing rests" and "No strobing"; a change to a builder changes `engine/living_mesh.c`, rebuilt by its tool in the same commit.
+
+**Build order:**
+
+1. Give the manta volume, a head and the animal's belly. Done when: its close-up is told from the first pass at a glance.
+2. Give the turtle plates, a head and flippers that are limbs. Done when: its close-up is told from the first pass at a glance.
+3. Prove both. Done when: the checks below pass and the pairs are in the design log.
+
+- [ ] Light the manta's belly by its shape in `MANTA_FS` of `design/screensavers.html`: shade the hollows where the wings meet the body and behind the gills, and let the body's bulge catch the water's light. Done when: in the 38 second close-up the brightness across the body at the gills varies by at least 25 steps where the first pass's varied by under 10, and the body reads as round. Cheaper substitute: a painted gradient.
+- [ ] Roll and open the manta's head fins in `MANTA_VS`: rolled forward horns while it cruises, opening to paddles through part of its pass. Done when: a clip of the pass shows both states and the change takes at least 2 seconds. Cheaper substitute: one shape.
+- [ ] Give the manta a mouth with depth and the animal's spots in `MANTA_FS`: a dark open mouth between the head fins with a pale lower lip, spots gathered between the gill slits and across the rear belly, dark shading along the wings' rear edges. Done when: the close-up shows each, and no spot lies on the outer half of a wing. Cheaper substitute: the scattered field.
+- [ ] Give the manta's wing a rounded leading edge and its tail a whip's sway in `MANTA_VS`. Done when: the leading edge shows a lit rim at 3840 x 2160 and the tail's tip trails the body's turn by at least a tenth of its length. Cheaper substitute: none.
+- [ ] Bring the manta's pass nearer in `mantaPose`, from about 11 to about 8 from the eye at its nearest, with its reach moved with it. Done when: its belly's contrast in the 38 second close-up rises by at least a third, no fish is drawn inside its reach, and the 38 second frame keeps "Nothing rests". Cheaper substitute: less haze on the manta alone.
+- [ ] Draw the turtle's head and flipper scales as plates in `TURTLE_FS`: each plate a little raised by its own normal, darker at its edge, with pale skin of uneven width between plates, never a line of one width. Done when: at 3840 x 2160 the gaps' width varies by at least a factor of two along a flipper and no gap is brighter than the plates' own highlights. Cheaper substitute: thinner lines.
+- [ ] Shape the turtle's head in `makeTurtleLive` and `TURTLE_FS`: a horn beak with a notched lower edge, the pair of scales between the eyes, a brow over the eye, and folds of skin where the neck meets the shell. Done when: the head's close-up at 3840 x 2160 shows each. Cheaper substitute: marks painted on the lump.
+- [ ] Make the turtle's hind flippers and tail limbs in `TURTLE_VS` and `TURTLE_FS`: rounded paddles with scales and a thick root, a scalloped rear edge and one claw on each front flipper. Done when: in the 390 second close-up the hind flippers are told from wedges and show at least five scales each. Cheaper substitute: none.
+- [ ] Give the turtle's shell distinct edge plates, a slightly scalloped rear rim and its own colours in `makeTurtleLive` and `TURTLE_FS`: olive brown shell, darker scales on paler skin, cream yellow underside, each still seen through the water's light. Done when: in the close-up the shell, the skin and the underside are three tones at least 15 steps apart. Cheaper substitute: one tone.
+- [ ] Check the turtle's stroke in `TURTLE_VS` against the animal's: both front flippers together, down and back with the leading edge turned down, forward feathered, a glide after each stroke. Done when: an 8 frame strip of one stroke in `docs/design-log/drift-living/` shows it and the body rises a little on each stroke. Cheaper substitute: the stroke as it is.
+- [ ] Rebuild `engine/living_mesh.c` with `node tools/living_mesh.mjs`, draw the manta and the turtle before and after in `docs/design-log/drift-living/` and write the entry in `docs/design-log.md`. Done when: the tool runs clean, the pairs and the strip are in the folder and the entry names what changed. Cheaper substitute: one picture.
+- [ ] Correct `design/SPEC.md` "The living sea life", "Manta" and "Turtle". Done when: the contract's numbers equal the page's and §26 and §27 are named as reopened if they were stamped. Cheaper substitute: the page alone.
+- [ ] Commit: `design: a manta and a turtle much improved`
+
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, the pinned reviewer, shown the manta and the turtle before and after without captions, calls each after "much better" and not only "better" (§32), and the species test of §30 still names both.
+
+## 32. Detail and movement passes on every saver
+
+The operator's rule of 2026-12-21 for building all six savers, in his words: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." "I'm thinking 3 passes." For clear gaps after the third he approved "until resolved, capped at 5 more" with "Yes, write it that way", and then said: "Not bring me; it is an unattended runner, so it should be filed. And please note that this is separate from the normal review passes, but still runs on the pinned reviewer." `design/SPEC.md` "Enhancement passes" is the rule. This section builds what runs the passes and keeps their record, and then every saver's sections use it: Silk (§7, §18 to §20), Aurora (§22, §23), Drift (§26 to §31), and Starfield, Glyphfall and Clock in the painter sections of `TODO-01-screensavers.md` and `TODO-02-gpu-scenes.md`.
+
+What exists and what does not, read in this repository on 2026-12-21. The pinned reviewer is defined: `.conclave/reviewers.toml` routes each writer to one reviewer (`[routes]`), `scripts/review_pin.py --check` checks the pin, and `scripts/review-dispatch.py` runs it. Filing is defined: the `add-todo` skill adds a section, and `review-todo-section` records it with a `- Filed:` line. What does not exist is a way to run the pinned reviewer on a pass that is not a review pass: `scripts/review-dispatch.py --kind` takes only `round`, `completion`, `plan` and `reconciliation`, and each of those is counted in a section's findings file. So this section adds a small runner of its own beside the dispatcher, and changes neither the dispatcher nor the pin.
+
+The pass, as the runner does it:
+
+1. Name the saver, the painter and the pass's subject (detail, movement or both), and the gaps it means to close. The suggested order, which is not the operator's, is detail, then movement, then the whole picture on a real screen.
+2. Save close-ups before: the same boxes at the same saver times as the saver's mockups in `docs/design-log/`, and for movement a strip of 8 frames.
+3. Make the change in its own commits.
+4. Save the same close-ups after.
+5. Ask the pinned reviewer, read only, in a scratch folder that holds the prompt and the pictures alone, which of each pair is better and what clear gaps remain. It is not told which is which.
+6. Record the pass. A pass counts only if the reviewer calls the after better; a pass it calls equal or worse is recorded and does not count, and its change is fixed or taken out again in new commits, since nothing may get worse.
+7. After three counted passes, stop if the reviewer names no clear gap. Otherwise go on, each extra pass naming the gaps it closes, for at most five more.
+8. File each gap still open after the fifth extra pass through `add-todo`, with the saver, the gap, the close-ups and what was tried, and write a `- Filed:` line in the record. The saver is not called done and the runner goes on to its next work without waiting for the operator.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** no
+**Threat model:** the runner is unattended on Linux and WSL, so nothing here may wait for a person; the reviewer is another model's CLI that may be missing, fail, time out or return nothing, which is no verdict and never "better"; a reviewer shown labelled pictures favours the label, so the pairs are unlabelled and their order is drawn from a seed kept in the record; the scratch folder holds pictures and the prompt only, never the code or the writer's notes; records are written whole or not at all; two runs on one saver must not interleave a record; the review schedule's findings files and `pass_cap` must not be touched.
+
+**Build order:**
+
+1. Write the prompt and the record's form. Done when: a pass can be recorded by hand.
+2. Write the runner. Done when: it runs a pass end to end against a planted pair.
+3. Wire the rule into the workflow. Done when: the runner's instructions name it and each saver's sections point to it.
+
+- [ ] Write `docs/enhancement-pass-prompt.md`: the reviewer is given pairs `pair-<n>-a` and `pair-<n>-b` and answers one line a pair, `PAIR <n>: a better`, `b better`, `a much better`, `b much better` or `equal`, then `GAPS:` with one clear gap a line or `none`, then `PASS: better`, `PASS: equal` or `PASS: worse`. Done when: the file states that format, says the reviewer judges the picture alone, and names the species question of §30 as an optional block. Cheaper substitute: free prose.
+- [ ] Write `scripts/enhancement-pass.py`: it resolves the reviewer for the writer through `scripts/review_pin.py`, refuses when `--check` fails, copies the prompt and the pictures into a new folder under the scratch folder with the pair order drawn from a seed, runs the reviewer's CLI read only with the pin's model and effort, and prints the reply. Done when: `python3 scripts/enhancement-pass.py --saver drift --painter cpu --pass 1 --before <dir> --after <dir>` runs a pass and exits 0, and exits 2 with the pin's own refusal when the pin is broken. Cheaper substitute: a hand-run command.
+- [ ] Write the record in `scripts/enhancement-pass.py`: `docs/enhancements/<saver>/<painter>-pass-<n>.md` with the subject, the gaps named, the commits, the seed, the reviewer and its model, the reply quoted whole, the verdict and whether the pass counts, and the pictures beside it. Done when: the record is written to a temporary file and renamed, and a second run of the same pass number refuses rather than overwrite. Cheaper substitute: the commit message alone.
+- [ ] Count the passes in `scripts/enhancement-pass.py --status`. Done when: for a saver and painter it prints the counted passes, the passes that did not count, the open gaps of the last reply and one of `needs 3`, `clean`, `extra <k> of 5` or `file`, and exits 0 only on `clean`. Cheaper substitute: counting files by hand.
+- [ ] Treat no verdict as no pass in `scripts/enhancement-pass.py`. Done when: a missing CLI, a timeout, an empty reply and a reply without a `PASS:` line are each recorded as `PASS: unavailable` with the reason, count for nothing and leave the pass number free to be run again. Cheaper substitute: counting it as better.
+- [ ] Test the runner in `scripts/tests/test_enhancement_pass.py` with a stand-in reviewer. Done when: tests cover a counted pass, an equal pass, a worse pass, no verdict, a broken pin, the refusal to overwrite, the seed's order, `needs 3`, `clean`, `extra 5 of 5` and `file`, and each fails when its branch is removed. Cheaper substitute: one happy path.
+- [ ] Prove the separation in `scripts/tests/test_enhancement_pass.py`. Done when: after ten passes no file under the receipts folder of `todo/plan.json` has changed, `.conclave/reviewers.toml` is byte for byte the same and `python3 scripts/review_pin.py --caps` prints what it printed before. Cheaper substitute: reading the code.
+- [ ] File open gaps from `scripts/enhancement-pass.py --status` when it prints `file`: the runner adds one section a gap through the `add-todo` skill, with the saver, the gap in the reviewer's words, the close-ups' paths and what each pass tried, and writes `- Filed: DNN TNN §N (<gap>)` in the last record. Done when: a planted saver with a gap open after eight passes ends with a new section that `python3 scripts/todo-graph.py validate` accepts and a `- Filed:` line, and `--status` then prints `filed` and exits 0. Cheaper substitute: a note in `todo/findings.md`.
+- [ ] Name the passes in `docs/unattended-prompt.md` and `docs/todo-workflow.md`. Done when: both say that a painter section of a saver is not done until `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for that saver and painter, that the passes are not review passes, and that the runner never waits for the operator on them. Cheaper substitute: this section alone.
+- [ ] Add the same sentence to the `process-todo-section` skill in `.claude/skills/`, `.agents/skills/` and `.codex/skills/`, all three together. Done when: the three files are equal where they were equal before and `python3 scripts/hooks/pre-commit` accepts them. Cheaper substitute: one copy.
+- [ ] Point every saver's painter sections at this one in `todo/01-savers/TODO-01-screensavers.md` and `todo/01-savers/TODO-02-gpu-scenes.md`: Starfield's, Glyphfall's and Clock's, as §17 to §31 of this file already do for Silk, Aurora and Drift. Done when: each unstamped painter section of the six savers carries the line, no stamped section is edited, and each stamped painter section's saver has a row in `docs/enhancements/README.md` saying its passes are owed. Cheaper substitute: this section's list alone.
+- [ ] Run the first pass for real on the first saver whose painter matches its frames, and keep it. Done when: `docs/enhancements/<saver>/<painter>-pass-1.md` holds a reply from the pinned reviewer, not the stand-in. Cheaper substitute: the stand-in alone.
+- [ ] Commit: `workflow: detail and movement passes on every saver`
+
+**Test checkpoint:** `python3 -m unittest scripts.tests.test_enhancement_pass` passes and each test fails when its branch is removed, `python3 scripts/review_pin.py --check` is unchanged, `python3 scripts/todo-graph.py validate` passes, and one real record is in `docs/enhancements/`.
+
 ## Verification
 
 - `python3 tools/soak.py --engine drift` runs ten hours with no overlap.
 - Every state of `design/frames/` still passes.
 - Every living state of `design/frames/living/` passes on both Silk painters.
 - Aurora's three winter states of `design/frames/living/` pass on both Aurora painters, and its three approved states still pass at strength 0.
+- Drift's four living states of `design/frames/living/` pass on both Drift painters, and its approved states still pass at strength 0.
+- `node tools/living_mesh.mjs` gives `engine/living_mesh.c` byte for byte.
+- `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for every saver and painter.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.
