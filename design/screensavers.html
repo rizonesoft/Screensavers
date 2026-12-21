@@ -1887,6 +1887,86 @@ const dial=document.createElement('canvas')
 const grain=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const b=c.getContext('2d'),d=b.createImageData(256,256);for(let i=0;i<65536;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=rand()*255;d.data[4*i+3]=255}b.putImageData(d,0,0);return b.createPattern(c,'repeat')})()
 // Pre-compute deterministic CPU seed arrays once in canonical load order so navigation order and WebGL context restoration never perturb any saver.
 const skySeeds=seeds(2600),yellowlineSeeds=seeds(420),snowSeeds=seeds(700),starSeeds=seeds(7000)
+// ---------------------------------------------------------------- Clock, living: the approved clock as a made thing under one light that moves
+// Off by default, so the approved clock is untouched. Key L or #living turns it on.
+let clockLive=/living/.test(location.hash)?1:0
+const rays=document.createElement('canvas')
+function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
+ // One light for everything. lam is the direction towards it; at the start it is the approved one, upper left, and it goes round once in two hours.
+ const lam=-3*PI/4+TAU*t/7200,lx=cos(lam),ly=sin(lam)
+ // No line is thinner than a pixel: a thinner one keeps its weight as a paler line of one pixel, so it cannot break into dots.
+ const line=(w,a=1)=>{const v=r*w;g.lineWidth=max(v,1);g.globalAlpha=a*min(1,v)}
+ const ring=(n,w,c,a=1)=>{g.strokeStyle=c;line(w,a);g.beginPath();g.arc(0,0,r*n,0,TAU);g.stroke();g.globalAlpha=1}
+ const conic=(start,stops)=>{const q=g.createConicGradient(start,0,0);stops.forEach(([p,c])=>q.addColorStop(p,c));return q}
+ const lit=(nx,ny)=>.5+.5*(nx*lx+ny*ly),tone=(k,lo,hi)=>'rgb('+lo.map((v,i)=>Math.round(v+(hi[i]-v)*k)).join(',')+')'
+ // The clock stands off the wall: its shadow falls away from the light.
+ g.save();g.shadowColor='#000c';g.shadowBlur=.16*r;g.shadowOffsetX=-lx*.07*r;g.shadowOffsetY=-ly*.07*r;dot(0,0,r*1.004,'#02060d');g.restore()
+ // The face, lit from the light's side.
+ const face=g.createRadialGradient(lx*.42*r,ly*.42*r,0,0,0,r)
+ ;['#27486a','#132c44','#08131e','#02060d'].forEach((c,i)=>face.addColorStop(i/3,c));dot(0,0,r*.952,face)
+ // Sunray brushing: the approved 490 rays, each at least a pixel wide, kept in a picture of their own because they are soft enough to be moved by parts of a pixel.
+ if(rays.size!==r){
+  rays.size=r;rays.width=rays.height=2*Math.ceil(r*.94)+2;const d=rays.getContext('2d'),v=r*.002;d.translate(rays.width/2,rays.height/2);d.lineWidth=max(v,1)
+  for(let i=0;i<490;i++){d.rotate(TAU/490);d.strokeStyle=i%2?'#b9deff':'#000000';d.globalAlpha=(i%2?9:24)/255*min(1,v);d.beginPath();d.moveTo(0,-r*.06);d.lineTo(0,-r*.936);d.stroke()}
+ }
+ g.drawImage(rays,-rays.width/2,-rays.height/2)
+ // The two bright fans a brushed face shows towards and away from its light.
+ dot(0,0,r*.936,conic(lam,[[0,'#a8d4ff20'],[.07,'#a8d4ff0e'],[.2,'#a8d4ff00'],[.3,'#00000010'],[.43,'#a8d4ff08'],[.5,'#a8d4ff13'],[.57,'#a8d4ff08'],[.7,'#00000010'],[.8,'#a8d4ff00'],[.93,'#a8d4ff0e'],[1,'#a8d4ff20']]))
+ // The minute track is a step down: a dark ring, a shadow under its inner edge on the light's side and a bright line where the edge catches the light.
+ const track=g.createRadialGradient(0,0,r*.79,0,0,r*.952);track.addColorStop(0,'#00000048');track.addColorStop(.12,'#0000001a');track.addColorStop(1,'#00000030')
+ g.fillStyle=track;g.beginPath();g.arc(0,0,r*.952,0,TAU);g.arc(0,0,r*.79,0,TAU,true);g.fill('evenodd')
+ ring(.79,.004,conic(lam,[[0,'#3a2418'],[.25,'#b98a5e'],[.5,'#ffe2b6'],[.75,'#b98a5e'],[1,'#3a2418']]))
+ // The rim lies over the face and shades it, darkest just inside the rim on the light's side. The marks are drawn after the shade, so they keep their strength.
+ const under=g.createRadialGradient(lx*.035*r,ly*.035*r,r*.84,0,0,r*.955);under.addColorStop(0,'#00000000');under.addColorStop(.6,'#00000030');under.addColorStop(1,'#000000b0');dot(0,0,r*.955,under)
+ // Minute marks and raised hour marks. Each hour mark throws a small shadow and its two long edges are lit by how they face the light.
+ for(let i=0;i<60;i++){
+  g.save();g.rotate(i*TAU/60);const a=i*TAU/60
+  if(i%5===0){
+   for(const k of i===0?[-.026,.026]:[0]){
+    const edge=s=>tone(lit(s*cos(a),s*sin(a)),[110,62,36],[255,246,222])
+    g.save();g.shadowColor='#000b';g.shadowBlur=.022*r;g.shadowOffsetX=-lx*.012*r;g.shadowOffsetY=-ly*.012*r
+    g.fillStyle=grad(r*(k-.015),0,r*(k+.015),0,[edge(-1),'#f3d6ae','#e6c08f',edge(1)]);g.fillRect(r*(k-.015),-r*.896,r*.03,r*.118);g.restore()
+   }
+  }else{g.fillStyle='#d6b995';const w=max(.0075*r,1);g.globalAlpha=min(1,.0075*r);g.fillRect(-w/2,-.9*r,w,.033*r);g.globalAlpha=1}
+  g.restore()
+ }
+ // The copper rim: a brushed band with a highlight towards the light and a weaker one opposite, an outer chamfer that faces outwards and an inner one that faces in.
+ ring(.981,.058,conic(lam,[[0,'#fff1d2'],[.06,'#f0c391'],[.2,'#8b4b2c'],[.34,'#5c2c19'],[.44,'#c08658'],[.5,'#f1cfa0'],[.56,'#c08658'],[.66,'#5c2c19'],[.8,'#8b4b2c'],[.94,'#f0c391'],[1,'#fff1d2']]))
+ const bevel=[[0,'#fff3d8'],[.22,'#c58a5c'],[.5,'#3b1c10'],[.78,'#c58a5c'],[1,'#fff3d8']]
+ ring(1.004,.012,conic(lam,bevel));ring(.957,.010,conic(lam+PI,bevel));ring(.9505,.005,'#0b0605')
+ // Date and figures, as approved. A new minute comes up from three quarters to full strength in half a second, and AM or PM sits as close under the figures as the date sits over them.
+ g.save();g.translate(wide?2.16*r:0,wide?0:1.51*r);g.textBaseline='middle';g.textAlign='center'
+ g.font='600 '+r*.133+'px Selenium';g.fillStyle='#ebcfab'
+ g.fillText(now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).toUpperCase(),0,-r*.314)
+ const text=String(hr).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')
+ g.font='300 '+r*.59+'px Selenium';g.fillStyle='#fff0d5';g.globalAlpha=.75+.25*min(1,sec/.5);g.fillText(text,0,r*.11);g.globalAlpha=1
+ if(!$('#hour').checked){g.font='600 '+r*.105+'px Selenium';g.fillText(hours>=12?'PM':'AM',0,r*.45)}
+ g.restore()
+ // Hands at three heights above the face: the higher the hand, the farther its shadow falls from it.
+ const hand=(a,n,w,lift)=>{
+  g.save();g.rotate(a);g.beginPath();g.moveTo(0,r*.17);g.lineTo(-w*r,-.02*r);g.lineTo(0,-n*r);g.lineTo(w*r,-.02*r);g.closePath()
+  // The shadow's offset is set in screen directions, so it does not turn with the hand.
+  g.shadowColor='#000b';g.shadowBlur=(.02+.6*lift)*r;g.shadowOffsetX=-lx*lift*r;g.shadowOffsetY=-ly*lift*r;g.fillStyle='#c98a5c';g.fill();g.shadowColor='transparent'
+  for(const side of [-1,1]){const k=lit(side*cos(a),side*sin(a))
+   g.beginPath();g.moveTo(0,r*.17);g.lineTo(side*w*r,-.02*r);g.lineTo(0,-n*r);g.closePath();g.fillStyle=tone(k,[128,76,48],[255,238,208]);g.fill()}
+  // The ridge between the two facets catches a line of light.
+  g.strokeStyle='#fff8e6';line(.004,.55);g.beginPath();g.moveTo(0,r*.15);g.lineTo(0,-n*r*.97);g.stroke();g.globalAlpha=1
+  g.restore()
+ }
+ hand((hours+mins/60)*TAU/12,.52,.052,.020);hand(mins*TAU/60,.80,.038,.030)
+ g.save();g.rotate(sec*TAU/60);g.shadowColor='#000a';g.shadowBlur=.03*r;g.shadowOffsetX=-lx*.04*r;g.shadowOffsetY=-ly*.04*r;g.fillStyle='#ff9451'
+ {const w=max(.008*r,1);g.fillRect(-w/2,-r*.881,w,r*1.09)}
+ dot(0,.205*r,.032*r,'#ff9451');dot(0,.205*r,.018*r,'#112030');g.restore()
+ // The cap is a small dome with a recess at its centre: the dome's highlight sits towards the light, and the recess is darkest under its wall on that side.
+ const cap=g.createRadialGradient(lx*.022*r,ly*.022*r,0,0,0,.054*r);cap.addColorStop(0,'#fff6e2');cap.addColorStop(.45,'#f1c08e');cap.addColorStop(1,'#8f5231')
+ g.save();g.shadowColor='#0009';g.shadowBlur=.02*r;g.shadowOffsetX=-lx*.012*r;g.shadowOffsetY=-ly*.012*r;dot(0,0,.054*r,cap);g.restore()
+ const hole=g.createRadialGradient(-lx*.010*r,-ly*.010*r,0,0,0,.026*r);hole.addColorStop(0,'#1b2331');hole.addColorStop(1,'#06080c');dot(0,0,.026*r,hole)
+ // Glass over everything: a faint crescent of light on the light's side, weak enough that the hands stay readable through it.
+ const glass=g.createRadialGradient(lx*1.02*r,ly*1.02*r,0,lx*1.02*r,ly*1.02*r,r*1.05);glass.addColorStop(0,'#cfe6ff2c');glass.addColorStop(.45,'#cfe6ff0c');glass.addColorStop(1,'#cfe6ff00');dot(0,0,r*.95,glass)
+ // At night the whole scene has half its light, by the clock on the wall: it goes down over the ten minutes before 22:00 and comes up over the ten minutes after 06:00.
+ const day=hours+mins/60,night=day>=22||day<6?1:day>21+5/6?(day-21-5/6)*6:day<6+1/6?1-(day-6)*6:0
+ if(night>0){g.globalAlpha=.5*night;g.fillStyle='#000';g.fillRect(-W,-H,2*W,2*H);g.globalAlpha=1}
+}
 function clock(t){
  bg('#03070d')
  let wide=W>H*1.25,r=S*(wide?.262:.249)
@@ -1897,6 +1977,7 @@ function clock(t){
  g.save();g.globalCompositeOperation='overlay';g.globalAlpha=.045;g.fillStyle=grain;g.fillRect(0,0,W,H);g.restore()
  let sec=now.getSeconds()+now.getMilliseconds()/1000,mins=now.getMinutes()+sec/60,hours=now.getHours(),hr=$('#hour').checked?hours:hours%12||12
  g.translate(x,y)
+ if(clockLive){clockLiveDraw(r,t,wide,hours,mins,sec,hr);return}
  if(dial.size!==r){
   dial.size=r;dial.width=dial.height=Math.ceil(r*2.24)
   let display=g;g=dial.getContext('2d');g.translate(dial.width/2,dial.height/2)
@@ -1980,7 +2061,7 @@ stage.onclick=closeScene
 document.onkeydown=e=>{
  if(e.target.matches('select,textarea'))return
  if(e.key==='Escape')closeScene()
- if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=glyphLive=silkLive?0:1;force=true}
+ if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=silkLive?0:1;force=true}
  if(active<0)return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){active=(active+(e.key==='ArrowLeft'?5:1))%6;force=true}
  if(e.code==='Space'){e.preventDefault();pause()}
