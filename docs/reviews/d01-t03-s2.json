@@ -1,0 +1,102 @@
+{
+  "ref": "D01 T03 \u00a72",
+  "title": "Fish that never pass through each other",
+  "implementation_sha": "0163f2642ad8ff01c96ae8d6149553da52e2bb25",
+  "date": "2026-12-21",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-savers/D01-T03-s2.md",
+      "verdict": "fixed",
+      "writer_model": "gpt-6.3-astra"
+    }
+  ],
+  "checks": [
+    "python3 tools/check_frames.py --tiles drift -> 5 states match in 16x9 tile mode (<= 12.0 steps). python3 scripts/design-lint.py exited 0. python3 ../SDK/tools/app_build.py . -> Ran 58 tests in 1492.363s, OK. In 1000 crossings the heading and velocity changed 35 to 44 ticks before contact. 100 one-hour seeds, ten-hour soak, Windows hour match and 15 captures passed. Build 50718846055 and commit checks 50718845880 passed."
+  ],
+  "completion": {
+    "report": "docs/reviews/01-savers/D01-T03-s2.md",
+    "verdict": "reconciled",
+    "candidate": "0163f2642ad8ff01c96ae8d6149553da52e2bb25",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [],
+    "writer_model": "gpt-6.3-astra"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-savers/D01-T03-s2.md",
+    "candidate": "9c361e3d823ab38fce5969c0c522c1d1094c113e",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "gpt-6.3-astra"
+  },
+  "schedule_sha": "9c361e3d823ab38fce5969c0c522c1d1094c113e",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 4,
+  "pass_cap": 33,
+  "writer_model": "gpt-6.3-astra",
+  "reconciliations": [
+    {
+      "run": "2026-12-21T03:08:07Z",
+      "candidate": "0163f2642ad8ff01c96ae8d6149553da52e2bb25",
+      "writer_model": "gpt-6.3-astra"
+    }
+  ]
+}

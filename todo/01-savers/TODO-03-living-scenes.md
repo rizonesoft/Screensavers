@@ -34,7 +34,7 @@ title: "TODO-03 -- Living scenes"
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
 | 1 | §1 | A simulated school | T01 §13 | [x] |
-| 2 | §2 | Fish that never pass through each other | §1, T01 §16 | [ ] |
+| 2 | §2 | Fish that never pass through each other | §1, T01 §16 | [x] |
 | 3 | §3 | Swimming as a fish swims | §2 | [ ] |
 | 4 | §4 | A school that answers | §3 | [ ] |
 | 5 | §5 | Light on moving fish | §3, T02 §13 | [ ] |
@@ -128,9 +128,12 @@ Bodies, not points. The operator asked for collision detection by name.
 - [x] Part two bodies that still touch in `engine/school_touch.c`. Done when: after each step no overlap is deeper than 2 percent of a body's width, in an hour for each of 100 seeds. Cheaper substitute: a random jump.
 - [x] Keep both moving on in `engine/school_touch.c`. Done when: no fish stops, spins or gains speed from a touch. Cheaper substitute: stopping both.
 - [x] Keep fish and manta, and the two kinds of fish, apart in `engine/school_touch.c`. Done when: the same test passes for all pairs of kinds. Cheaper substitute: the school alone.
-- [ ] Commit: `engine: fish never overlap`
+- [x] Commit: `engine: fish never overlap`
 
 **Test checkpoint:** `python3 ../SDK/tools/app_build.py .` exits 0 and the new tests fail when their production change is reverted. Link `tools/check_contacts.c` against the freestanding engine objects. Run it with `0 100` for the hourly seeds and `12345 12346 10` for the ten-hour swept soak. Also run the §1 native and Windows hour comparison, warmed timing, `tools/check_school.py` and all 15 Drift reference captures.
+
+> **Verified:** 2026-12-21 | §2 | 0163f2642ad8ff01c96ae8d6149553da52e2bb25
+> **Review:** `docs/reviews/d01-t03-s2.json`
 
 ## 3. Swimming as a fish swims
 

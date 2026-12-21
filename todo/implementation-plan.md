@@ -85,7 +85,7 @@ Sections: 21 | Checklist items: 181
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
 | [x]    | D01 T03 §1  | A simulated school                         | none                                   | 7     |
-| [ ]    | D01 T03 §2  | Fish that never pass through each other    | none                                   | 6     |
+| [x]    | D01 T03 §2  | Fish that never pass through each other    | none                                   | 6     |
 | [ ]    | D01 T03 §3  | Swimming as a fish swims                   | none                                   | 7     |
 | [ ]    | D01 T03 §4  | A school that answers                      | none                                   | 6     |
 | [ ]    | D01 T03 §5  | Light on moving fish                       | windows-host, display-session, sdk-gpu | 8     |
@@ -125,6 +125,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 16/70 verified sections, 5 ready to run now.
+Progress: 17/70 verified sections, 5 ready to run now.
 
-Checklist: 127/521 items completed (includes Commit items).
+Checklist: 128/521 items completed (includes Commit items).
