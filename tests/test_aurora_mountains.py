@@ -508,8 +508,7 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     const tmpLand = target(q.land_.w, q.land_.h);
                     const w = stage.firstChild.width, hCanvas = stage.firstChild.height;
                     const fov = .56, pitch = .235;
-                    function evalLandVariant(name, fragBody, peaksTex) {
-                        const prog = program(name, FULL, HEAD + NOISE + raySrc + fragBody);
+                    function drawLand(prog, peaksTex) {
                         into(tmpLand);
                         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
                         use(prog, {lens: [fov * w / hCanvas, fov], pitch, t: 38, peaks: peaksTex, res: [w, hCanvas], sampleNo: 0});
@@ -518,7 +517,11 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                         gl.readPixels(0, 0, tmpLand.w, tmpLand.h, gl.RGBA, gl.FLOAT, out);
                         return out;
                     }
-                    const baseSingle = evalLandVariant('land_ab_base', landFrag, peaks.tex);
+                    function evalLandVariant(name, fragBody, peaksTex) {
+                        return drawLand(program(name, FULL, HEAD + NOISE + raySrc + fragBody), peaksTex);
+                    }
+                    // Only the peaks texture changes in the AO comparison. Use the same live shader for both draws.
+                    const baseSingle = drawLand(programs.land, peaks.tex);
                     const noShadowPx = evalLandVariant('land_ab_nosh',
                         landFrag.replace('float sh1=shadow(p+n*.016,L1),sh2=shadow(p+n*.016,L2);', 'float sh1=1.,sh2=1.;'), peaks.tex);
                     const noTreesPx = evalLandVariant('land_ab_notr',
@@ -535,7 +538,7 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-                    const noAoPx = evalLandVariant('land_ab_noao', landFrag, noAoTex);
+                    const noAoPx = drawLand(programs.land, noAoTex);
                     gl.deleteTexture(noAoTex); tmpLand.free();
                     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
