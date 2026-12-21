@@ -508,26 +508,29 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     const tmpLand = target(q.land_.w, q.land_.h);
                     const w = stage.firstChild.width, hCanvas = stage.firstChild.height;
                     const fov = .56, pitch = .235;
-                    function drawLand(prog, peaksTex) {
+                    function drawLand(prog, peaksTex, variant = 0) {
                         into(tmpLand);
                         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-                        use(prog, {lens: [fov * w / hCanvas, fov], pitch, t: 38, peaks: peaksTex, res: [w, hCanvas], sampleNo: 0});
+                        use(prog, {lens: [fov * w / hCanvas, fov], pitch, t: 38, peaks: peaksTex, res: [w, hCanvas], sampleNo: 0, variant});
                         full();
                         const out = new Float32Array(tmpLand.w * tmpLand.h * 4);
                         gl.readPixels(0, 0, tmpLand.w, tmpLand.h, gl.RGBA, gl.FLOAT, out);
                         return out;
                     }
-                    function evalLandVariant(name, fragBody, peaksTex) {
-                        return drawLand(program(name, FULL, HEAD + NOISE + raySrc + fragBody), peaksTex);
-                    }
-                    // Only the peaks texture changes in the AO comparison. Use the same live shader for both draws.
+                    // Compile the controlled changes together so each comparison
+                    // uses the same executable, camera, texture and sample.
+                    const controlled = program('land_ab', FULL, HEAD + NOISE + raySrc +
+                        'uniform float variant;' + landFrag
+                        .replace('float sh1=shadow(p+n*.016,L1),sh2=shadow(p+n*.016,L2);',
+                                 '$& if(variant==1.){sh1=1.;sh2=1.;}')
+                        .replace('alb=mix(alb,.018+.016*vn(p.xz*110.),trees*.92);', 'if(variant!=2.){$&}')
+                        .replace('float rockAlb=(.042+.068*bed+.028*subBed+.020*vn(p.xz*38.))*(.66+.34*crack);',
+                                 '$& if(variant==3.)rockAlb=.076;'));
                     const baseSingle = drawLand(programs.land, peaks.tex);
-                    const noShadowPx = evalLandVariant('land_ab_nosh',
-                        landFrag.replace('float sh1=shadow(p+n*.016,L1),sh2=shadow(p+n*.016,L2);', 'float sh1=1.,sh2=1.;'), peaks.tex);
-                    const noTreesPx = evalLandVariant('land_ab_notr',
-                        landFrag.replace('alb=mix(alb,.018+.016*vn(p.xz*110.),trees*.92);', ''), peaks.tex);
-                    const flatRockPx = evalLandVariant('land_ab_nostr',
-                        landFrag.replace('float rockAlb=(.042+.068*bed+.028*subBed+.020*vn(p.xz*38.))*(.66+.34*crack);', 'float rockAlb=.076;'), peaks.tex);
+                    const control = drawLand(controlled, peaks.tex);
+                    const noShadowPx = drawLand(controlled, peaks.tex, 1);
+                    const noTreesPx = drawLand(controlled, peaks.tex, 2);
+                    const flatRockPx = drawLand(controlled, peaks.tex, 3);
 
                     const pkNoAo = new Float32Array(pk);
                     for (let k = 3; k < pkNoAo.length; k += 4) pkNoAo[k] = 1.0;
@@ -542,6 +545,14 @@ class AuroraLiveWebGLTests(unittest.TestCase):
                     gl.deleteTexture(noAoTex); tmpLand.free();
                     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+                    // These variants change light and albedo only. An empty readback
+                    // would otherwise look like a large improvement in cliff contrast.
+                    if (!control.every((v,i) => v === baseSingle[i])) throw Error('unmodified control differs from live land');
+                    for (const [label, pixels] of Object.entries({noShadowPx, noTreesPx, flatRockPx, noAoPx})) {
+                        for (let i = 3; i < pixels.length; i += 4) {
+                            if (pixels[i] !== baseSingle[i]) throw Error(label + ': land coverage changed at pixel ' + (i >> 2));
+                        }
+                    }
                     let realLandMean = 0, noAoLandMean = 0, noShadowMean = 0, shadowedPixels = 0, landMaskN = 0;
                     let lowTreeDelta = 0, lowTreeN = 0, highTreeDelta = 0, highTreeN = 0;
                     let strataDeltaSum = 0;
