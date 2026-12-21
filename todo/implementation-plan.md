@@ -43,14 +43,14 @@ Sections: 11 | Checklist items: 70
 
 Sections: 6 | Checklist items: 42
 
-| Status | Reference   | Deliverable                              | Needs                                      | Items |
-| ------ | ----------- | ---------------------------------------- | ------------------------------------------ | ----- |
-| [ ]    | D01 T01 §4  | Windows screensaver contract             | windows-host, display-session, sdk-windows | 8     |
-| [ ]    | D01 T01 §10 | Every monitor at its own size            | windows-host, display-session              | 6     |
-| [ ]    | D01 T01 §11 | Choices kept between runs                | windows-host, display-session              | 7     |
-| [ ]    | D01 T01 §5  | Settings windows                         | windows-host, display-session              | 9     |
-| [ ]    | D01 T01 §9  | Six screensaver programs from one source | windows-host, display-session              | 6     |
-| [ ]    | D01 T01 §12 | Dark screens, battery and sleep          | windows-host, display-session              | 6     |
+| Status | Reference   | Deliverable                              | Needs                         | Items |
+| ------ | ----------- | ---------------------------------------- | ----------------------------- | ----- |
+| [ ]    | D01 T01 §4  | Windows screensaver contract             | windows-host, display-session | 8     |
+| [ ]    | D01 T01 §10 | Every monitor at its own size            | windows-host, display-session | 6     |
+| [ ]    | D01 T01 §11 | Choices kept between runs                | windows-host, display-session | 7     |
+| [ ]    | D01 T01 §5  | Settings windows                         | windows-host, display-session | 9     |
+| [ ]    | D01 T01 §9  | Six screensaver programs from one source | windows-host, display-session | 6     |
+| [ ]    | D01 T01 §12 | Dark screens, battery and sleep          | windows-host, display-session | 6     |
 
 ### Phase 3: GPU scenes
 

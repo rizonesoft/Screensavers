@@ -179,9 +179,11 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave at once.
 
 **Phase:** 2
-**Needs:** windows-host, display-session, sdk-windows
+**Needs:** windows-host, display-session
+**Requested-by:** impossible/apps 1797807405279666-5fda2b
 
-**Parked 2026-12-20:** Impossible SDK owns the Windows imports. Request 1797778456328014-c069fd asks impossible/apps for the command tail, local time, single-instance claim, fullscreen and owned child windows and cursor control. The parser, input policy and six-painter player are in src/ and tests/host_tests.c. The executable still needs the SDK to dispatch and present. On delivery, check the proposed API names in tools/sdk_needs.json, pin the green SDK, wire src/main.c, preview and settings dispatch and run the desktop tests before the round.
+**SDK delivered 2026-12-21:** Pin d492abe in 8c4ca80 answers 1797778456328014-c069fd. SDK build 50679954776 passed all seven jobs. The parser, input policy and six-painter player are in src/ and tests/host_tests.c. Resume at dispatch in src/main.c and run the desktop tests before review. Use im_command_line, im_local_time, im_instance_acquire and im_instance_release from impossible/base.h. Use im_window_monitor (primary index 0), im_window_open_fullscreen, im_window_open_child, im_window_open_owned, im_window_hide_cursor and im_window_pointer_position from impossible/window.h. Follow the SDK guide docs/guide/first-window.md for lifetime, events and coordinates. Keep parsing, rendering and exit policy in the app.
+
 **Surface:** yes
 **Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
 **Job:** rest the eyes, and go away at a touch.
@@ -189,7 +191,7 @@ Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave
 **Chrome:** none while running.
 **Threat model:** Windows 11 on x64, more than one monitor, mixed DPI; Windows and other programs start, stop and kill the saver at any moment; command lines are any text.
 
-**Corrected 2026-12-20:** The executable must run a moving saver. The pinned SDK exposes neither raw arguments nor the required window modes. Use its public Windows layer when delivered (impossible/apps request 1797778456328014-c069fd). This section owns settings mode selection and forwarding the optional owner handle. §5 supplies the actual settings window and verifies it opens through every configuration route. §11 supplies saved choices for both preview and fullscreen and verifies a nondefault colour and clock format after relaunch. §9 adds individual program names. §10 extends primary screen coverage to every monitor.
+**Corrected 2026-12-20:** The executable must run a moving saver. Use the public SDK Windows layer for raw arguments and window modes. This section owns settings mode selection and forwarding the optional owner handle. §5 supplies the actual settings window and verifies it opens through every configuration route. §11 supplies saved choices for both preview and fullscreen and verifies a nondefault colour and clock format after relaunch. §9 adds individual program names. §10 extends primary screen coverage to every monitor.
 
 **Build order:**
 
