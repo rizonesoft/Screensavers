@@ -35,7 +35,7 @@ def main():
         page.evaluate("() => { frame = () => {}; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))) }")
         page.evaluate(SPY)
         # A garden, a canyon, the blue with jellyfish, a bait ball, dolphins at night and a turtle over a meadow: together they draw every program.
-        for t in (112, 674, 890, 2402, 2942, 782, 242):
+        for t in (168, 986, 1306, 3546, 2906, 1146, 346):
             page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = 2; time = {t}; driftLive = 1; paint(stage.firstChild, 2) }}")
         told = page.evaluate("Object.fromEntries(Object.entries(castPrograms).map(([k, c]) => [k, c.p.told]))")
         browser.close()

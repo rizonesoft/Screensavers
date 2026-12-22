@@ -1257,7 +1257,7 @@ function dealt(deck,n,salt){const size=deck.length,round=floor(n/size),order=r=>
  const d=order(round),before=round>0?order(round-1):[];if(d[0]===before[size-1]&&size>1)d.push(d.shift());return d[n-round*size]}
 // A leg is one place and the swim to the next. Places stand 75 metres apart; 24 of them make a chapter of 1,800 metres, after which the way along starts again
 // at nought, so that numbers stay small: the waves repeat exactly there and a chapter begins and ends in open water, where no rock is in sight.
-const LEG=108,TRAVEL=62,SPACE=75,PLACES=24,CHAPTER=SPACE*PLACES,FIRST=26
+const LEG=160,TRAVEL=112,SPACE=75,PLACES=24,CHAPTER=SPACE*PLACES,FIRST=26
 const HABITATS=['garden','garden','garden','garden','garden','wall','wall','wall','slope','slope','slope','slope','canyon','canyon','canyon','pinnacle','pinnacle','pinnacle','meadow','meadow','blue','blue']
 // What the rock does there. a: how much reef, how much higher its crest, how much nearer, how deep its grooves. b: height, place and width of a knoll, sand. c: the far side of a canyon.
 const FORMS={slope:{a:[1,0,0,1],b:[0,0,7,0]},wall:{a:[1,4.2,2.2,1.3],b:[1.5,-9,8,0]},garden:{a:[.86,-1.6,-1,.7],b:[1.2,12,9,.25]},pinnacle:{a:[.62,.4,-2,.6],b:[6.5,13,7,0]},canyon:{a:[1,4.6,8.2,.35],b:[1.0,6,12,.15],far:1},meadow:{a:[.90,-3.7,4.6,.3],b:[.5,10,14,1]},blue:{a:[0,-6,-6,1],b:[0,0,7,0]}}
@@ -1270,11 +1270,22 @@ function chapterOrder(c){const key=driftSeed+':'+c;if(orders[key])return orders[
  for(let i=2;i<out.length;i++)if(out[i]===out[i-1]){const k=out.splice(i,1)[0];let j=2;while(j<out.length&&(out[j]===k||out[j-1]===k))j++;out.splice(j,0,k)}
  if(out[out.length-1]==='blue'){const j=out.findIndex((k,i)=>i>1&&i<out.length-2&&k!=='blue'&&out[i-1]!=='blue'&&out[i+1]!=='blue'&&k!==out[out.length-2]&&out[out.length-2]!=='blue');if(j>0){out[out.length-1]=out[j];out[j]='blue'}}
  out.push('blue');return orders[key]=out}
+// Who is home and who passes in each place of a chapter. A card that was seen in the place before is put by for the next one in its deck, so that no animal is met twice running.
+function chapterCast(c){const key='c'+driftSeed+':'+c;if(orders[key])return orders[key];const order=chapterOrder(c),out=[],before={};let seen=[]
+ const cast=(c,j,nth,habitat,seen)=>{const pick=(deck,from,salt,not)=>{for(let i=0;i<deck.length;i++){const k=dealt(deck,from+i,salt);if(k==='quiet'||!not.includes(k))return k}return null}
+  const n=c*PLACES+j,a=pick(HOMES[habitat],nth,11+habitat.length*7,seen),kinds=a?[a]:[];if(chance(n,201)<.42){const b=pick(HOMES[habitat],nth+2,11+habitat.length*7,[...seen,...kinds]);if(b)kinds.push(b)}
+  const guest=pick(GUESTS[habitat],nth,29+habitat.length*5,[...seen,...kinds]);return{kinds,guest:guest==='quiet'?null:guest}}
+ const count=habitat=>order.filter(x=>x===habitat).length
+ order.forEach((habitat,j)=>{const nth=c*count(habitat)+(before[habitat]||0);before[habitat]=(before[habitat]||0)+1
+  // The last place also leaves out what the next chapter opens with.
+  if(j===PLACES-1){const next=cast(c+1,0,(c+1)*count(habitat),habitat,[]);seen=[...seen,...next.kinds,next.guest]}
+  const who=cast(c,j,nth,habitat,seen);out.push(who);seen=[...who.kinds,who.guest]})
+ return orders[key]=out}
+// What passes through a place swims against the viewer's way, so that it is met there and left there, and never drifts on into the next; dolphins alone may overtake.
 // The first place of a run is the second of its chapter, so that a start shows the reef.
 function sceneOf(k){const key=driftSeed+':'+k;if(placeOf[key])return placeOf[key];const n=max(0,k+1),c=floor(n/PLACES),j=n-c*PLACES,order=chapterOrder(c),habitat=order[j]
- const nth=c*order.filter(x=>x===habitat).length+order.slice(0,j).filter(x=>x===habitat).length,h=i=>chance(n,i),deck=HOMES[habitat],a=dealt(deck,nth,11+habitat.length*7),kinds=[a];if(h(201)<.42){const b=dealt(deck,nth+2,11+habitat.length*7);if(b!==a)kinds.push(b)}
- const guest=dealt(GUESTS[habitat],nth,29+habitat.length*5),f=FORMS[habitat],s={k,n,habitat,x:n*SPACE+(h(202)-.5)*10,centre:FIRST+k*LEG,side:h(203)<.5?-1:1,h
-  ,homes:kinds.map((kind,i)=>({kind,dir:h(210+i)<.5?-1:1,vary:h(220+i)})),guest:guest==='quiet'?null:{kind:guest,dir:h(230)<.5?-1:1,vary:h(231)}
+ const h=i=>chance(n,i),{kinds,guest}=chapterCast(c)[j],f=FORMS[habitat],s={k,n,habitat,x:n*SPACE+(h(202)-.5)*10,centre:FIRST+k*LEG,side:h(203)<.5?-1:1,h
+  ,homes:kinds.map((kind,i)=>({kind,dir:kind==='turtle'||kind==='manta'||h(210+i)<.5?-1:1,vary:h(220+i)})),guest:!guest?null:{kind:guest,dir:guest!=='dolphin'||h(230)<.5?-1:1,vary:h(231)}
   ,a:[f.a[0],f.a[1]+(f.a[0]?1.4*(h(240)-.5):0),f.a[2]+(f.far?0:1.6*(h(241)-.5)),f.a[3]*(.7+.6*h(242))],b:[f.b[0]*(.75+.5*h(243)),f.b[1]*(h(244)<.5?-1:1)*(.8+.4*h(245)),f.b[2]*(.8+.4*h(246)),f.b[3]],far:f.far||0}
  // On the way to the next place a school of its own keeps the viewer company, three times in four.
  const w=dealt(['fusilier','trevally','bannerfish','sardine','amberjack'],n,83);s.way=h(270)<.78&&!kinds.includes(w)?{kind:w,dir:h(271)<.5?-1:1,vary:h(272)}:null
@@ -1284,18 +1295,18 @@ function sceneOf(k){const key=driftSeed+':'+k;if(placeOf[key])return placeOf[key
 const legAt=t=>max(0,floor((t-FIRST+LEG/2)/LEG))
 // The swim between two places: it gathers way, holds it, and slows, with no jolt at either end. x goes 0 to 1.
 const glideTo=(x,r=.30)=>{x=min(1,max(0,x));const S=q=>q*q*q-q*q*q*q/2;return (r*S(min(1,x/r))+max(0,min(x,1-r)-r)+(x>1-r?r*(.5-S(max(0,(1-x)/r))):0))/(1-r)}
-// How the viewer moves in one place, s seconds before or after the middle of its stay: where it is and what it looks at. It goes on moving all the time.
-function viewIn(sc,s){const {h,side:d}=sc,soft=q=>q/sqrt(1+q*q),x=sc.x
+// How the viewer moves in one place, s seconds before or after the middle of its stay: where it is and what it looks at. It goes on moving all the time, and settles towards the ends, where the swim takes over.
+function viewIn(sc,s){const {h,side:d}=sc,soft=q=>q/sqrt(1+q*q),x=sc.x;s=70*soft(s/70)
  if(sc.habitat==='garden'||sc.habitat==='pinnacle'){const plan=outcropPlan(sc),host=plan.hosts[floor(h(260)*max(1,min(2,plan.hosts.length)))]
   if(host&&sc.habitat==='garden'){const D=2.35-1.05*soft(s/26)+.4*h(261),an=-.22-.30*(d*.5+.5)+.0125*s*(1-.25*h(262)),el=.24+.10*h(263)-.0006*s,at=[x+host[0],sc.top+host[1]+host[3]*.75,sc.z+host[2]];const a=soft(an)*1.0;const lift=at[1]+D*sin(el),lo=sc.top+1.0,over=(lift+lo+sqrt((lift-lo)*(lift-lo)+.2))/2;const g=D*cos(el),far=2.1*(over-at[1]),R=(g+far+sqrt((g-far)*(g-far)+.2))/2;return {eye:[at[0]+R*sin(a),over,at[2]+R*cos(a)],to:at}}
   const D=7.0-1.7*soft(s/30)+.8*h(261),a=soft(-.30-.25*(d*.5+.5)+.020*s)*.95,y=.9+1.1*h(263)+.012*s;return {eye:[x+D*sin(a),sc.top+y,sc.z+D*cos(a)],to:[x-.4*d,sc.top+.35+.004*s,sc.z-.6]}}
- if(sc.habitat==='canyon')return {eye:[x-9+.30*s,-12.6+1.0*h(261)+.010*s,.5*sin(s*.05+6*h(262))],to:[x+9+.30*s,-10.6+1.2*h(263)+.6*sin(s*.04),d*2.6*sin(s*.035+3*h(264))]}
+ if(sc.habitat==='canyon')return {eye:[x-8+.22*s,-12.6+1.0*h(261)+.010*s,.5*sin(s*.05+6*h(262))],to:[x+10+.22*s,-10.6+1.2*h(263)+.6*sin(s*.04),d*2.6*sin(s*.035+3*h(264))]}
  if(sc.habitat==='wall')return {eye:[x-1+.17*s,-13.2+1.6*h(261)+.016*s,-1.2-2.2*soft(s/40)-1.2*h(262)],to:[x+(1.4+2.6*d)+(.17-.03*d)*s,-9.4+1.4*h(263),-17]}
  if(sc.habitat==='meadow')return {eye:[x-d*(3.2-.085*s),sc.top+1.75-.55*soft(s/30)+.3*h(261),-1.4-2.4*soft(s/34)],to:[x+d*(1.6+.050*s),sc.top+1.25+.6*h(263),-11.5]}
  if(sc.habitat==='blue')return {eye:[x+.20*s,-11.4+1.2*h(261)+.012*s,-1.0*soft(s/40)],to:[x+.20*s-3.6+2.4*(h(262)-.5),-7.0+1.0*h(263),-14]}
  return {eye:[x+.15*s,-12.4+1.0*h(261)+.010*s,.3-1.8*soft(s/40)],to:[x+.15*s+1.0+d*(1.9-.03*s),-8.6+1.2*h(263),-15]}}
 function diveAt(t){const k=legAt(t),A=sceneOf(k),s=t-A.centre,late=s>0,B=sceneOf(late?k+1:max(0,k-1)),P=late?A:B,Q=late?B:A,start=P.centre+LEG/2-TRAVEL/2,u=(t-start)/TRAVEL
- const p=glideTo(P===Q?1:u),q=glideTo(P===Q?1:(t-start+13)/(TRAVEL+8),.42),a=viewIn(P,t-P.centre),b=viewIn(Q,t-Q.centre),mid=pow(sin(PI*min(1,max(0,P===Q?1:u))),2)*sin(PI*min(1,max(0,u))),w=i=>chance(Q.n,270+i)-.5
+ const p=glideTo(P===Q?1:u),q=glideTo(P===Q?1:(t-start+20)/(TRAVEL+13),.42),a=viewIn(P,t-P.centre),b=viewIn(Q,t-Q.centre),mid=pow(sin(PI*min(1,max(0,P===Q?1:u))),2)*sin(PI*min(1,max(0,u))),w=i=>chance(Q.n,270+i)-.5
  const eye=a.eye.map((v,i)=>v+(b.eye[i]-v)*p),to=a.to.map((v,i)=>v+(b.to[i]-v)*q)
  // On the way the viewer rises or dips a little, keeps clear of the rock and breathes.
  eye[1]+=mid*(1.0+1.6*w(0))+.10*sin(t*.31)+.07*sin(t*.53+1);eye[2]+=mid*(1.6+1.2*w(1))+.06*sin(t*.27+2);to[2]-=mid*7;to[1]+=mid*(1.0+1.4*w(2))+.10*sin(t*.23+.5);to[0]+=.12*sin(t*.19)
@@ -1368,12 +1379,12 @@ const REEF=`uniform sampler2D ground;uniform float ride,form0,phase,wallSide;uni
  float pres(float X){vec4 A,B;float two;formAt(X,A,B,two);float p=smoothstep(.02,.80,A.x+.10*sin(X*.19+phase));return wallSide<0.?p*two:p;}
  float sandAt(float X){vec4 A,B;float two;formAt(X,A,B,two);return B.w;}
  // The reef as a sheet: v runs up the wall from the deep (0) to the crest (0.6) and back over the reef's top (1). s is the way along it in metres,
- // so the ground's detail is never stretched. Grooves cut the wall and spurs stand out between them. A canyon has a second wall, facing the first.
+ // so the ground's detail is never stretched. Where the ground is sand it has no wall: it runs down towards the viewer as a slope, and a meadow in front lies on it without a step. Grooves cut the wall and spurs stand out between them. A canyon has a second wall, facing the first.
  vec3 wall(float X0,float v,out float s){vec4 A,B;float two;formAt(X0,A,B,two);float r=pres(X0),X=X0+phase+(wallSide<0.?211.:0.),gr=pow(.5+.5*sin(X*.55+1.3*sin(X*.19)),2.)*A.w,
    zc=-17.2-3.6*sin(X*.047+1.)-1.4*sin(X*.13)-2.4*gr-9.*(1.-r)+A.z,top=mix(-44.,-9.6+1.2*sin(X*.071)+.8*sin(X*.23)-1.4*gr+A.y+knoll(X0)*(wallSide<0.?.5:1.)+(.34*sin(X*1.31+2.*sin(X*.37))+.24*sin(X*2.63+1.))*(1.-B.w),r);
   if(A.z>6.){float q=smoothstep(6.,8.,A.z);zc=mix(zc,-8.5-1.4*sin(X*.11+1.)-.8*sin(X*.31)-1.1*gr-14.*(1.-r),q);}
   vec3 p;
-  if(v<.6){float g=v/.6,y=mix(top-19.,top,1.-pow(max(0.,1.-g),1.25)),b=1.-g;s=g*19.;p=vec3(X0,y,zc+mix(6.6,2.6,smoothstep(6.,8.,A.z))*pow(b,1.5)+1.5*sin(y*.55+X*.21)*b+.9*sin(y*1.3-X*.37)*(1.-g*g));}
+  if(v<.6){float g=v/.6,y=mix(top-19.,top,1.-pow(max(0.,1.-g),1.25)),b=1.-g;s=g*19.;p=vec3(X0,y,zc+mix(mix(6.6,2.6,smoothstep(6.,8.,A.z))*pow(b,1.5),16.*pow(b,.55),smoothstep(.5,1.,B.w))+1.5*sin(y*.55+X*.21)*b+.9*sin(y*1.3-X*.37)*(1.-g*g));}
   else{float h=(v-.6)/.4,z=zc-34.*pow(h,1.55);s=19.+(zc-z);p=vec3(X0,top-1.1*sin(3.14159*min(1.,h*2.4))*.6+.7*sin(X*.31+z*.4)*min(1.,h*6.)*(1.-.7*B.w)+.035*(zc-z),z);}
   if(wallSide<0.)p.z=-p.z;return p;}
  vec3 wallN(float X,float v){float s;vec3 a=wall(X+.25,v,s)-wall(X-.25,v,s),b=wall(X,min(1.,v+.03),s)-wall(X,max(0.,v-.03),s);return normalize(cross(a,b)*(wallSide<0.?-1.:1.)+vec3(0,1e-5,0));}
@@ -1386,12 +1397,12 @@ const REEF=`uniform sampler2D ground;uniform float ride,form0,phase,wallSide;uni
 const GROUND_FS=`in vec2 uv;out vec4 o;
  float hh(vec2 p,float n){return h1(floor(mod(floor(p+.5),n)+.5)+n*3.);}
  float tn(vec2 p,float n){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hh(i,n),hh(i+vec2(1,0),n),f.x),mix(hh(i+vec2(0,1),n),hh(i+vec2(1,1),n),f.x),f.y);}
- // Mounds: the round heads of massive corals, each with its own size and colour.
- vec3 heads(vec2 p,float n,float salt){vec2 i=floor(p);vec3 best=vec3(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=i+vec2(x,y),c=g+.5+.7*(vec2(hh(g+salt,n),hh(g+salt+17.,n))-.5);float r=(.20+.44*hh(g+salt+29.,n))*step(salt<5.?.62:.30,hh(g+salt+53.,n)),d=length(p-c)/max(r,1e-4),h=sqrt(max(0.,1.-d*d))*r;if(h>best.x)best=vec3(h,hh(g+salt+41.,n),1.-d);}return best;}
+ // Mounds: the round heads of massive corals, each with its own size and colour. Two that meet leave a groove between them, as living corals do, and never share an edge.
+ vec3 heads(vec2 p,float n,float salt){vec2 i=floor(p);vec3 best=vec3(0);float next=0.,wide=1.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=i+vec2(x,y),c=g+.5+.7*(vec2(hh(g+salt,n),hh(g+salt+17.,n))-.5);float r=(.20+.44*hh(g+salt+29.,n))*step(salt<5.?.62:.30,hh(g+salt+53.,n)),d=length(p-c)/max(r,1e-4),h=sqrt(max(0.,1.-d*d))*r;if(h>best.x){next=best.x;wide=r;best=vec3(h,hh(g+salt+41.,n),1.-d);}else next=max(next,h);}best.z=min(best.z,(best.x-next)*2.4/wide);return best;}
  void main(){vec2 p=uv;float f=0.,a=.5,n=6.;for(int k=0;k<6;k++){f+=a*tn(p*n+float(k)*7.,n);n*=2.;a*=.52;}
   vec3 b=heads(p*10.,10.,3.),c=heads(p*26.,26.,11.),d=heads(p*64.,64.,23.);
   float on=smoothstep(.36,.62,f),h=.55*f+on*(b.x*.55+c.x*.24)+d.x*.055+.02*tn(p*190.,190.);
-  float id=b.x*.55>c.x*.24?b.y:c.y+.001;o=vec4(h,id,clamp(max(b.z,c.z),0.,1.)*on,f);}`
+  float hb=b.x*.55,hc=c.x*.24,id=hb>hc?b.y:c.y+.001,in_=min(hb>hc?b.z:c.z,abs(hb-hc)*16.);o=vec4(h,id,clamp(in_,0.,1.)*on,f);}`
 // A sheet of points joined by an index, so that each point is worked out once.
 function sheet(nx,nz,sets){const m=mesh(sets),I=new Uint32Array(nx*nz*6);let k=0;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const a=i*(nz+1)+j,b=a+nz+1;I.set([a,b,a+1,a+1,b,b+1],k);k+=6}
  gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);gl.bindVertexArray(null);return {vao:m.vao,count:I.length}}
@@ -1440,25 +1451,35 @@ const SKIN=`struct Skin{vec3 alb,n;float ao;};
  float cups(vec2 p){vec2 i=floor(p),f=p-i;float m=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=g+.5+.55*(vec2(h1(i+g+31.),h1(i+g+77.))-.5)-f;m=min(m,dot(c,c));}return sqrt(m);}
  float brains(vec2 p){p+=1.3*vec2(sin(p.y*.9+1.7*sin(p.x*.6)),cos(p.x*1.1+1.4*sin(p.y*.7)));p+=.5*vec2(sin(p.y*2.3),sin(p.x*2.1+1.));return sin(p.x*2.6+1.2*sin(p.y*1.3));}
  vec3 colony(float id){return id<.18?vec3(.42,.30,.17):id<.34?vec3(.34,.30,.18):id<.50?vec3(.54,.45,.32):id<.64?vec3(.43,.25,.36):id<.78?vec3(.27,.33,.43):id<.90?vec3(.55,.41,.21):vec3(.56,.23,.17);}
- // One layer of growth: height, colony and slope at a scale of S metres to the tile.
- vec4 layer(vec2 P,float S,vec2 off,float e,out vec2 d){vec2 T=P/S+off;float r=e/S;d=vec2(texture(ground,T+vec2(r,0)).r-texture(ground,T-vec2(r,0)).r,texture(ground,T+vec2(0,r)).r-texture(ground,T-vec2(0,r)).r)/(2.*e);return texture(ground,T);}
+ // One layer of growth: height, colony and slope at a scale of S metres to the tile. The reach of a pixel on the rock (x, y) is handed in, never guessed from its neighbours:
+ // two pixels side by side may be read from two axes, and a guess across that line finds the tile's smallest picture, a dark dot.
+ vec4 layer(vec2 P,vec2 x,vec2 y,float S,vec2 off,float e,out vec2 d){vec2 T=P/S+off;x/=S;y/=S;float r=e/S;d=vec2(textureGrad(ground,T+vec2(r,0),x,y).r-textureGrad(ground,T-vec2(r,0),x,y).r,textureGrad(ground,T+vec2(0,r),x,y).r-textureGrad(ground,T-vec2(0,r),x,y).r)/(2.*e);return textureGrad(ground,T,x,y);}
  float sandy=0.;
- Skin skin(vec2 H,vec2 P,int axis,vec3 g,float S,float near){Skin k;vec2 d1,d2;vec4 a=layer(H,S,vec2(0),S*.002,d1),b=layer(P,S*.27,vec2(.37,.61),S*.0008,d2),wide=textureLod(ground,H/(S*3.4)+.3,1.);
-  float ha=smoothstep(.05,.28,a.b),hb=smoothstep(.06,.30,b.b),f=fbm(P*1.7*24./S+40.),f2=fbm(P*5.3+11.),fine=vn(P*41.),grain=fbm(P*23.+5.);
-  vec3 rock=mix(vec3(.155,.130,.105),vec3(.31,.24,.22),smoothstep(.3,.7,f));rock=mix(rock,vec3(.44,.24,.31),smoothstep(.52,.66,f2)*.75);rock=mix(rock,vec3(.150,.140,.075),smoothstep(.50,.68,1.-f2)*.60);rock=mix(rock,vec3(.50,.20,.08),smoothstep(.66,.74,fbm(P*3.1+80.))*.65);rock=mix(rock,vec3(.52,.47,.40),smoothstep(.66,.75,grain)*.5*near);
-  // Massive heads carry fine cups or, on every third one, the winding valleys of brain coral.
-  float cd=cups(P*30.),cup=smoothstep(.16,.38,cd)*(1.-.35*smoothstep(.5,.75,cd)),brain=smoothstep(-.75,.35,brains(P*17.));float mark=mix(cup,brain,step(.66,fract(a.g*7.)));
-  vec3 big=colony(a.g)*mix(1.,.58+.62*mark,near),small=colony(fract(b.g*3.7+.13))*mix(1.,.62+.6*cup,near);
-  k.alb=mix(mix(rock,small,hb*.92),big,ha*.94);float sand=max((1.-smoothstep(.33,.40,a.a))*smoothstep(.90,.985,g.y)*(1.-ha)*(1.-hb*.8),sandy*smoothstep(.55,.80,g.y)*(1.-ha*smoothstep(.55,.85,a.r)));float ripple=.5+.5*sin(P.y*19.+3.*vn(P*1.7)+1.5*sin(P.x*.9));k.alb=mix(k.alb,mix(vec3(.50,.45,.36),vec3(.66,.61,.49),sandy)*(.72+.2*fine+.16*ripple+.24*grain),sand);
-  vec3 ac=axis==0?vec3(0,0,1):vec3(1,0,0),up=axis==1?vec3(0,0,1):vec3(0,1,0);ac-=g*dot(g,ac);up-=g*dot(g,up);vec2 sl=d1*S*.075*mix(.5,1.,near)+d2*S*.020*near*(1.-.8*ha);sl=sl/(1.+.45*length(sl));
-  k.n=normalize(g-ac*sl.x-up*sl.y*(1.-.6*sand)+(vec3(fine,.5,grain)-.5)*.42*near*(1.-sand));
-  k.ao=mix(.26,1.,smoothstep(.10,.70,a.r))*mix(1.,mix(.45,1.,smoothstep(.15,.6,b.r)),(1.-ha)*near)*mix(.55,1.,smoothstep(.25,.6,wide.r));k.alb*=.85+.3*f;return k;}
- // Each face is painted from the axis it looks along (above, front or side), the two nearest melted together: a cliff's cracks and cups keep their true size.
- // A0 and N0 are the place and slope before the relief was raised, so a head's colour sits on its own mound; A is the place after it.
- // Its mounds are read as they were raised (A0, N0), its fine marks as the raised surface now lies (A, g).
- void pair(vec3 N,out int a,out int b,out float m){vec3 w=facing(N);a=w.x>w.y?(w.x>w.z?0:2):(w.y>w.z?1:2);b=a==0?(w.y>w.z?1:2):a==1?(w.x>w.z?0:2):(w.x>w.y?0:1);m=smoothstep(.10,.90,w[b]/(w[a]+w[b]+1e-5));}
- Skin skinAll(vec3 A0,vec3 A,vec3 N0,vec3 g,float S,float near){int a,b,c,d;float m,k;pair(normalize(N0),a,b,m);pair(g,c,d,k);
-  Skin p=skin(planeAt(a,A0),planeAt(c,A),c,g,S,near);float f=max(m,k);if(f<=.01)return p;Skin q=skin(planeAt(m>.01?b:a,A0),planeAt(k>.01?d:c,A),k>.01?d:c,g,S,near);p.alb=mix(p.alb,q.alb,f);p.n=normalize(mix(p.n,q.n,f));p.ao=mix(p.ao,q.ao,f);return p;}
+ vec2 planeOf(int i,vec3 v){return i==0?vec2(v.z*1.03,v.y):i==1?v.xz:v.xy;}
+ vec3 planeUp(int i,vec2 d){return i==0?vec3(0,d.y,d.x):i==1?vec3(d.x,0,d.y):vec3(d,0);}
+ // The rock is read from the axes it faces: above, front or side. Two are enough, and each one's share falls to nothing before the next takes its place, so no line is left
+ // where they change: that is why the least of the three is taken from the others.
+ void pair(vec3 N,out int a,out int b,out float m){vec3 w=facing(N);a=w.x>w.y?(w.x>w.z?0:2):(w.y>w.z?1:2);b=a==0?(w.y>w.z?1:2):a==1?(w.x>w.z?0:2):(w.x>w.y?0:1);float c=w[3-a-b];m=smoothstep(.08,.92,(w[b]-c)/(w[a]+w[b]-2.*c+1e-5));}
+ // Mounds, read as they were raised; and fine marks, read as the raised surface now lies. Each is gathered from its two axes first and only then turned into colour, once.
+ struct Mound{float h,on,all,brain,wide;vec3 col,up;};
+ struct Fine{float f,f2,red,fine,grain,cup,brain,ripple,on,h;vec3 col,up;};
+ void mound(inout Mound k,float w,int i,vec3 A,vec3 dx,vec3 dy,float S){vec2 P=planeAt(i,A),d;vec4 a=layer(P,planeOf(i,dx),planeOf(i,dy),S,vec2(0),S*.002,d);float ha=smoothstep(.05,.28,a.b);
+  k.h+=w*a.r;k.on+=w*ha;k.all+=w*a.a;k.brain+=w*ha*step(.66,fract(a.g*7.));k.wide+=w*textureLod(ground,P/(S*3.4)+.3,1.).r;k.col+=w*ha*colony(a.g);k.up+=w*planeUp(i,d);}
+ void fineOf(inout Fine k,float w,int i,vec3 A,vec3 dx,vec3 dy,float S){vec2 P=planeAt(i,A),d;vec4 b=layer(P,planeOf(i,dx),planeOf(i,dy),S*.27,vec2(.37,.61),S*.0008,d);float hb=smoothstep(.06,.30,b.b),cd=cups(P*30.);
+  k.f+=w*fbm(P*1.7*24./S+40.);k.f2+=w*fbm(P*5.3+11.);k.red+=w*fbm(P*3.1+80.);k.fine+=w*vn(P*41.);k.grain+=w*fbm(P*23.+5.);k.cup+=w*smoothstep(.16,.38,cd)*(1.-.35*smoothstep(.5,.75,cd));k.brain+=w*smoothstep(-.75,.35,brains(P*17.));
+  k.ripple+=w*(.5+.5*sin(P.y*19.+3.*vn(P*1.7)+1.5*sin(P.x*.9)));k.on+=w*hb;k.h+=w*b.r;k.col+=w*hb*colony(fract(b.g*3.7+.13));k.up+=w*planeUp(i,d);}
+ // A0 and N0 are the place and slope before the relief was raised, A and g after it.
+ Skin skinAll(vec3 A0,vec3 A,vec3 N0,vec3 g,float S,float near){int a,b,c,d;float m,q;vec3 x0=dFdx(A0),y0=dFdy(A0),x=dFdx(A),y=dFdy(A);pair(normalize(N0),a,b,m);pair(g,c,d,q);
+  Mound M=Mound(0.,0.,0.,0.,0.,vec3(0),vec3(0));Fine F=Fine(0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,vec3(0),vec3(0));
+  mound(M,1.-m,a,A0,x0,y0,S);if(m>0.)mound(M,m,b,A0,x0,y0,S);fineOf(F,1.-q,c,A,x,y,S);if(q>0.)fineOf(F,q,d,A,x,y,S);
+  float ha=M.on,hb=F.on;Skin k;
+  vec3 rock=mix(vec3(.155,.130,.105),vec3(.31,.24,.22),smoothstep(.3,.7,F.f));rock=mix(rock,vec3(.44,.24,.31),smoothstep(.52,.66,F.f2)*.75);rock=mix(rock,vec3(.150,.140,.075),smoothstep(.50,.68,1.-F.f2)*.60);rock=mix(rock,vec3(.50,.20,.08),smoothstep(.66,.74,F.red)*.65);rock=mix(rock,vec3(.52,.47,.40),smoothstep(.66,.75,F.grain)*.5*near);
+  // Massive heads carry fine cups or, on every third one, the winding valleys of brain coral. Where a head thins out to its rim its cups do too, so two heads meet without a row of dots.
+  float rim=smoothstep(.25,.85,ha),mark=mix(F.cup,F.brain,M.brain/(ha+1e-4));vec3 big=M.col/(ha+1e-4)*mix(1.,.58+.62*mix(.75,mark,rim),near),small=F.col/(hb+1e-4)*mix(1.,.62+.6*mix(.7,F.cup,smoothstep(.2,.8,hb)),near);
+  k.alb=mix(mix(rock,small,hb*.92),big,ha*.94);float sand=max((1.-smoothstep(.33,.40,M.all))*smoothstep(.90,.985,g.y)*(1.-ha)*(1.-hb*.8),sandy*smoothstep(.55,.80,g.y)*(1.-ha*smoothstep(.55,.85,M.h)));k.alb=mix(k.alb,mix(vec3(.50,.45,.36),vec3(.66,.61,.49),sandy)*(.72+.2*F.fine+.16*F.ripple+.24*F.grain),sand);
+  vec3 up=M.up*S*.075*mix(.5,1.,near)+F.up*S*.020*near*(1.-.8*ha);up-=g*dot(g,up);up/=1.+.45*length(up);
+  k.n=normalize(g-up*(1.-.4*sand)+(vec3(F.fine,.5,F.grain)-.5)*.42*near*(1.-sand));
+  k.ao=mix(.26,1.,smoothstep(.10,.70,M.h))*mix(1.,mix(.45,1.,smoothstep(.15,.6,F.h)),(1.-ha)*near)*mix(.55,1.,smoothstep(.25,.6,M.wide));k.alb*=.85+.3*F.f;return k;}
 `
 const LAND_FS=`in vec3 G;in vec3 A0,N0;out vec4 o;void main(){vec3 V=normalize(W-eye),g=normalize(G);if(dot(g,V)>.25)g=-g;float x=length(W-eye),near=1.-smoothstep(12.,38.,x);sandy=sandAt(W.x);Skin k=skinAll(A0,W+along(),N0,g,24.,near);o=vec4(veil(lamp(k.alb,k.n,V,k.ao,.012,vec3(0))),1);}`
 // Where each colony stands is worked out once a frame for the colony, not for each of its points: two texels of a small table hold its height, depth, size and the rock's slope.

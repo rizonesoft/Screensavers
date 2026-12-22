@@ -10,7 +10,7 @@ title: "TODO-05 -- Drift, one dive that never repeats"
 
 > **Goal:** Drift is one unbroken swim along a living reef that never comes to the same place twice, equal to the design page in both painters, and then better.
 
-> **Current state:** Measured 2026-12-22. The operator approved the picture after two videos ("I approve") and set three more rules: fix the night glow and the rock first (done in the page the same day), no transitions, and scenes that are never the same. The dive is in `design/screensavers.html` behind `driftLive` (0 in the page, 1 with `#living` or L), `design/SPEC.md` "The dive" is its contract, sixteen pictures, eight large ones, 22 close-ups and 8 strips of strokes are in `docs/design-log/drift-dive/`, its models are in `engine/dive_mesh.c`, and four tools read the page itself: `tools/dive_mesh.mjs` (models), `tools/dive_shaders.py` (whole shader sources with inputs and draw states), `tools/dive_closeup.py` (one animal alone) and `tools/check_dive_route.mjs` (the viewer's way). No painter draws it. The engine's Drift is the approved sea with a simulated school. It takes the place of `TODO-03-living-scenes.md` §25 to §31.
+> **Current state:** Measured 2026-12-22. The operator approved the picture after two videos ("I approve") and set three more rules: fix the night glow and the rock first (done in the page the same day), no transitions, and scenes that are never the same. On the first film of the swim he asked for a slower camera and no "black" seam "where it meets", both done in the page the same day, and gave the runner the right to "make small improvements" (`design/SPEC.md` "Small improvements by the runner"). The dive is in `design/screensavers.html` behind `driftLive` (0 in the page, 1 with `#living` or L), `design/SPEC.md` "The dive" is its contract, sixteen pictures, eight large ones, 22 close-ups and 8 strips of strokes are in `docs/design-log/drift-dive/`, its models are in `engine/dive_mesh.c`, and four tools read the page itself: `tools/dive_mesh.mjs` (models), `tools/dive_shaders.py` (whole shader sources with inputs and draw states), `tools/dive_closeup.py` (one animal alone) and `tools/check_dive_route.mjs` (the viewer's way). No painter draws it. The engine's Drift is the approved sea with a simulated school. It takes the place of `TODO-03-living-scenes.md` §25 to §31.
 
 ## Inputs
 
@@ -25,7 +25,11 @@ title: "TODO-05 -- Drift, one dive that never repeats"
 - -> XREF: D01 T04 §2 -- the soak tool that §34 runs
 - -> XREF: D01 T04 §3 -- the flash rule that the swim must keep
 
-How to work through it, for a session that starts here: take the sections in order. `tests/test_engine.py` and the C tests run through `python3 ../SDK/tools/prove.py .`, which sets the build they read; the page's tests run on their own. Never port from memory or from this file: write the shaders out with `python3 tools/dive_shaders.py`, read the function in the page, and prove the port on numbers before looking at a picture. A picture that is nearly right is not right: find the first stage where the numbers part. Never raise a limit, and never leave out a thing because it is small. When this file and the page disagree, the page wins and this file is corrected in the same commit.
+How to work through it, for a session that starts here: take the sections in order. `tests/test_engine.py` and the C tests run through `python3 ../SDK/tools/prove.py .`, which sets the build they read; the page's tests run on their own. Never port from memory or from this file: write the shaders out with `python3 tools/dive_shaders.py`, read the function in the page, and prove the port on numbers before looking at a picture. When a picture is off, find the first stage where the numbers part. Never leave out a thing because it is small.
+
+How close is close enough: the operator, 2026-12-22, "about the 1:1 pixel perfect; I meant as closely as possible". Every "inside `LIMITS`", "within 1/255" and "equal to the page" about a picture in this file is the aim. After two honest searches for the cause, the rule of `design/SPEC.md` "Pixel acceptance", "The dive is as close as possible", decides: record it, hold it there, and go on. Do not spend a section chasing single pixels. Whole numbers (the deal, the way, the models) stay exact. When this file and the page disagree, the page wins and this file is corrected in the same commit.
+
+What may be made better on the way: the operator, 2026-12-22, "The runner itself should also be able to make small improvements." Finish the section's own work first and prove it equal. Then, where something small still looks less than real beside its source, make it better inside the limits of `design/SPEC.md` "Small improvements by the runner": the page first, then the painters that draw it, one commit of its own, before and after in `docs/design-log.md`, the pinned reviewer's word on the unlabelled pair, at most two in a section. What is larger goes through the `add-todo` skill. "Equal to the page" always means the page as it then is, so an improvement never loosens a limit.
 
 ## Outcome
 
@@ -96,14 +100,14 @@ The dive is in `design/screensavers.html` behind `driftLive`. Its sixteen pictur
 2. Prove that each check can fail. Done when: a broken source, a moved picture and a wrong seed are each refused.
 
 - [ ] Make `tests/test_silk_living.py` take only the entries of `preview.LIVING` whose saver is `silk`. Done when: its tests see four states before and after Drift's are added. Cheaper substitute: a second mapping the checker does not know.
-- [ ] Add `drift-dive-26`, `-112`, `-188`, `-242`, `-440`, `-674`, `-782`, `-890`, `-1214`, `-1322`, `-1970`, `-2402`, `-2510`, `-2618`, `-2942` and `-3266` to `LIVING` in `design/check_preview.py`, each `("drift", t, "driftLive=1")`. Done when: `STATES` still has 22 entries and `--living --savers drift` reads and writes only these sixteen. Cheaper substitute: fewer states.
+- [ ] Add `drift-dive-26`, `-168`, `-266`, `-346`, `-660`, `-986`, `-1146`, `-1306`, `-1786`, `-1946`, `-2586`, `-2906`, `-3386`, `-3546`, `-3706` and `-3866` to `LIVING` in `design/check_preview.py`, each `("drift", t, "driftLive=1")`. Done when: `STATES` still has 22 entries and `--living --savers drift` reads and writes only these sixteen. Cheaper substitute: fewer states.
 - [ ] Write the frames with `python3 design/check_preview.py --living --write --savers drift`. Done when: sixteen 960 x 540 PNGs are in `design/frames/living/`, and each is inside `LIMITS["drift"]` of the picture of the same name in `docs/design-log/drift-dive/`. Cheaper substitute: copying the pictures.
-- [ ] Name what each state holds in `tests/test_drift_dive.py`. Done when: a table there gives, for each state, its place, homes and visitor from the page's `sceneOf(legAt(t))`, every kind of place and every animal of `CAST` but the remora and the chromis is in at least one, those two are in `drift-dive-1970` and `drift-dive-112`, and the test fails when the deal changes. Cheaper substitute: a comment.
+- [ ] Name what each state holds in `tests/test_drift_dive.py`. Done when: a table there gives, for each state, its place, homes and visitor from the page's `sceneOf(legAt(t))`, every kind of place and every animal of `CAST` but the remora and the chromis is in at least one, those two are in `drift-dive-2906` and `drift-dive-168`, and the test fails when the deal changes. Cheaper substitute: a comment.
 - [ ] Prove in `tests/test_drift_dive.py` that strength 0 is the approved sea. Done when: the five approved Drift frames pass with `driftLive=0` after a dive state was drawn in the same page. Cheaper substitute: a fresh page.
 - [ ] Prove that a failed source is loud in `tests/test_drift_dive.py`. Done when: with `CAST_FS`, `LAND_FS` and `DIVE_WATER_FS` each made invalid in turn, the page reports the error with the source's tag and the check fails. Cheaper substitute: reading `castProgram`.
 - [ ] Prove the fallback in `tests/test_drift_dive.py`. Done when: with `HDR` made false the page at `driftLive` 1 draws the approved sea with no WebGL error. Cheaper substitute: reading the line.
-- [ ] Lose and restore the context at `driftLive` 1 in `tests/test_drift_dive.py`. Done when: after `WEBGL_lose_context` and its restore the state at 112 seconds equals the one before inside `LIMITS["drift"]`. Cheaper substitute: a reload.
-- [ ] Draw the dive in Firefox in `tests/test_drift_dive.py`. Done when: the states at 112, 674, 890 and 2942 seconds draw with zero WebGL errors. Cheaper substitute: Chromium alone.
+- [ ] Lose and restore the context at `driftLive` 1 in `tests/test_drift_dive.py`. Done when: after `WEBGL_lose_context` and its restore the state at 168 seconds equals the one before inside `LIMITS["drift"]`. Cheaper substitute: a reload.
+- [ ] Draw the dive in Firefox in `tests/test_drift_dive.py`. Done when: the states at 168, 986, 1306 and 2906 seconds draw with zero WebGL errors. Cheaper substitute: Chromium alone.
 - [ ] Keep the page's 24 program names in `tests/test_shaders.py`. Done when: the test names `variant` and `castProgram` as the only ways a second source is compiled. Cheaper substitute: a count by hand.
 - [ ] Commit: `design: the dive proved in the page`
 
@@ -127,14 +131,14 @@ The operator's rule of 2026-12-22: no "transitions" between scenes, "have the ca
 1. Hold the way by numbers. Done when: the route tool runs in the tests.
 2. Hold it by pictures. Done when: no frame of a swim is a cut, a fade or a pop.
 
-- [ ] Run `node tools/check_dive_route.mjs` in `tests/test_drift_dive.py` for four seeds over 5,400 seconds. Done when: it exits 0, and exits 1 when `TRAVEL` is set to 20, when the lift over an outcrop is taken out of `diveAt`, and when `chance` ignores the place's number. Cheaper substitute: one seed.
+- [ ] Run `node tools/check_dive_route.mjs` in `tests/test_drift_dive.py` for four seeds over 9,000 seconds. Done when: it exits 0, and exits 1 when `TRAVEL` is set to 20, when the lift over an outcrop is taken out of `diveAt`, and when `chance` ignores the place's number. Cheaper substitute: one seed.
 - [ ] Compare the tool's `wall` with the page's in `tests/test_drift_dive.py`: draw `wall(X, v)` of the page's `REEF` into a float target at 1,000 seeded points. Done when: the two agree within 0.01 m, on both sides of a canyon. Cheaper substitute: trusting the copy.
-- [ ] Prove that there is no cut in `tests/test_drift_dive.py`. Done when: over 240 seconds from 100 seconds, two frames 1/30 s apart sampled every 2 seconds at 320 x 180 differ by a mean of at most 5 steps (the film of 2026-12-22 measured 1.96 on average and 3.55 at most), and a planted jump of 2 m fails. Cheaper substitute: watching.
-- [ ] Prove that there is no fade: no source or draw in `drawCast`, `drawReef` or `drawGarden` takes a weight of the swim. Done when: the test finds the swim's progress used in `diveAt` alone, and a planted mix of two places' pictures fails the frame at 188 seconds. Cheaper substitute: reading.
+- [ ] Prove that there is no cut in `tests/test_drift_dive.py`. Done when: over 240 seconds from 100 seconds, two frames 1/30 s apart sampled every 2 seconds at 320 x 180 differ by a mean of at most 5 steps (the film of 2026-12-22 measured 1.85 on average and 2.86 at most), and a planted jump of 2 m fails. Cheaper substitute: watching.
+- [ ] Prove that there is no fade: no source or draw in `drawCast`, `drawReef` or `drawGarden` takes a weight of the swim. Done when: the test finds the swim's progress used in `diveAt` alone, and a planted mix of two places' pictures fails the frame at 266 seconds. Cheaper substitute: reading.
 - [ ] Prove that nothing pops in `tests/test_drift_dive.py`: draw with `SIGHT` as it is and at 90. Done when: at twelve times spread over a leg the two pictures differ by over 2 steps in under 0.1 percent of the pixels. Cheaper substitute: watching.
-- [ ] Prove the chapter's seam in `tests/test_drift_dive.py`. Done when: at the second `base` changes (found by search, near 2,450 seconds for seed 12345) two frames 1/60 s apart differ by no more than two such frames a second earlier. Cheaper substitute: the arithmetic of 1,800.
-- [ ] Prove the flash rule over the swim and the change of light in `tests/test_drift_dive.py`: 40 seconds from 92 and 40 from 2,620, at 30 frames a second and 320 x 180. Done when: no quarter of the screen changes its mean by over 2 steps between two frames (the film of 2026-12-22 measured 1.25), and none grows brighter and darker again by over 24 steps three times in a second. Cheaper substitute: one still.
-- [ ] Prove "always something new" in `tests/test_drift_dive.py` for 20 seeds. Done when: no two places next to one another share a home or a visitor in over 1 of 10 cases, no place holds over three kinds of the deal, and each kind of `HOMES` and `GUESTS` comes at least once in three hours. Cheaper substitute: the default seed.
+- [ ] Prove the chapter's seam in `tests/test_drift_dive.py`. Done when: at the second `base` changes (found by search, near 3,626 seconds for seed 12345) two frames 1/60 s apart differ by no more than two such frames a second earlier. Cheaper substitute: the arithmetic of 1,800.
+- [ ] Prove the flash rule over the swim and the change of light in `tests/test_drift_dive.py`: 40 seconds from 92 and 40 from 2,620, at 30 frames a second and 320 x 180. Done when: no quarter of the screen changes its mean by over 2 steps between two frames (the film of 2026-12-22 measured 1.18), and none grows brighter and darker again by over 24 steps three times in a second. Cheaper substitute: one still.
+- [ ] Prove "always something new" in `tests/test_drift_dive.py` for 20 seeds. Done when: no two places next to one another share a home or a visitor, chapters' seams included, no place holds over three kinds of the deal, each kind of `HOMES` and `GUESTS` comes at least once in five hours, and the test fails when `chapterCast` stops passing over what was seen. Cheaper substitute: the default seed.
 - [ ] Commit: `design: one swim that never repeats`
 
 **Test checkpoint:** `python3 -m unittest tests.test_drift_dive` passes, and each of the planted faults named above makes it fail.
@@ -165,7 +169,7 @@ The operator's rule of 2026-12-22: no "transitions" between scenes, "have the ca
 
 ## 4. Rock without a drawn-out head or a seam
 
-The operator approved the dive on condition that the smeared rock is fixed "first". It was fixed on 2026-12-22 by reading the relief from three axes (`relief`, `facing`, `skinAll`), and compared in `docs/design-log/drift-dive/`. Two faults are left, seen in a close-up at 1920 x 1080 of 100 and 540 seconds: a few coral heads are drawn out where a mound is steep, and rows of small dark cups mark the line where two mounds meet. This section is design work and changes the page without asking again (`design/SPEC.md` "Changing the design").
+The operator approved the dive on condition that the smeared rock is fixed "first". It was fixed on 2026-12-22 by reading the relief from three axes (`relief`, `facing`, `skinAll`), and compared in `docs/design-log/drift-dive/`. On the first film of the swim he then saw "a slight" black "seam where it meets". It had three causes, all taken out the same day and shown in `docs/design-log/drift-dive/rock/`: tiles read with slopes that jump where the axis changes (dotted black lines), patches cut hard where one axis took over from another, and a steep step where the reef met sand. He then said of any seams still left: "Let the runner do it while building." So this section, and every later one that draws the reef, takes out each seam it sees. One other fault is left, seen close up at 1920 x 1080: a few coral heads are drawn out where a mound is steep. This section is design work and changes the page without asking again (`design/SPEC.md` "Changing the design").
 
 **Phase:** 0
 **Needs:** none
@@ -178,15 +182,16 @@ The operator approved the dive on condition that the smeared rock is fixed "firs
 
 **Build order:**
 
-1. Take out the two faults. Done when: neither is seen in the four close-ups.
+1. Take out the fault, and prove that the seams stay out. Done when: neither is seen in the four close-ups.
 2. Record it. Done when: before and after are in the design log.
 
-- [ ] Save the four close-ups before, 960 x 540 pixels cut from 1920 x 1080 at 100, 540, 674 and 1214 seconds, to `docs/design-log/drift-dive/rock/`. Done when: each holds rock over at least half its area. Cheaper substitute: the whole frames.
+- [ ] Save the four close-ups before, 960 x 540 pixels cut from 1920 x 1080 at 100, 540, 986 and 1786 seconds, to `docs/design-log/drift-dive/rock/`. Done when: each holds rock over at least half its area. Cheaper substitute: the whole frames.
 - [ ] Keep each head round in `SKIN` of `design/screensavers.html`: fade a head's colour and cups where the raised face turns over 50 degrees from the face it was raised on, and let the crust show there. Done when: of the heads over 40 pixels wide in the close-ups none is over 2.2 times as long as wide. Cheaper substitute: smaller heads.
-- [ ] Fade `mark` to nothing over the outer eighth of a head in `skin`. Done when: no row of dark cups runs along a border between two heads in the close-ups. Cheaper substitute: a darker border.
-- [ ] Show cracks and holes on bare faces in `skin`: dark clefts from the baked tile's large noise, two sizes, only where neither head nor sand lies. Done when: the darkest twentieth of a bare face is at most a third as bright as its middle, in the close-up of 674 seconds. Cheaper substitute: more noise.
-- [ ] Measure the cost with `gl.readPixels` as the clock. Done when: a frame at 1920 x 1080 at 674 and 1214 seconds costs at most 1.1 times what it did, both pairs recorded. Cheaper substitute: one time without the other.
-- [ ] Write the frames of §1 again, look at all sixteen, and put the four pairs in `docs/design-log.md`. Done when: the entry names what changed and `design/SPEC.md` "The dive", "Known limits" no longer lists the two faults. Cheaper substitute: a sentence.
+- [ ] Prove in `tests/test_drift_dive.py` that `SKIN` reads its tiles with `textureGrad` alone. Done when: the test fails when one is made a `texture`. Cheaper substitute: a comment in the page.
+- [ ] Look along every line where two parts of the reef meet in the sixteen states at 1920 x 1080: head to head, head to rock, rock to sand, outcrop to wall, and take out what is found, in the page first. Done when: the pinned reviewer, shown a close-up of each kind of meeting, finds no line, dots or step in any. Cheaper substitute: one state.
+- [ ] Show cracks and holes on bare faces in `skin`: dark clefts from the baked tile's large noise, two sizes, only where neither head nor sand lies. Done when: the darkest twentieth of a bare face is at most a third as bright as its middle, in the close-up of 986 seconds. Cheaper substitute: more noise.
+- [ ] Measure the cost with `gl.readPixels` as the clock. Done when: a frame at 1920 x 1080 at 986 and 1786 seconds costs at most 1.1 times what it did, both pairs recorded. Cheaper substitute: one time without the other.
+- [ ] Write the frames of §1 again, look at all sixteen, and put the four pairs in `docs/design-log.md`. Done when: the entry names what changed and `design/SPEC.md` "The dive", "Known limits" no longer lists the fault. Cheaper substitute: a sentence.
 - [ ] Commit: `design: rock that holds up close`
 
 **Test checkpoint:** `python3 design/check_preview.py --living --savers drift` exits 0 on the new frames, and the pinned reviewer, shown the four pairs without captions, calls each after better.
@@ -278,7 +283,7 @@ The operator wants each kind "as close to the original as possible, including te
 
 ## 8. The deal of places in the engine
 
-Which place comes next, who is home and who visits, in whole numbers in a new `engine/dive_plan.c` with `engine/dive.h`. It is the page's `chance`, `dealt`, `chapterOrder` and `sceneOf`, exactly. Both painters read it.
+Which place comes next, who is home and who visits, in whole numbers in a new `engine/dive_plan.c` with `engine/dive.h`. It is the page's `chance`, `dealt`, `chapterOrder`, `chapterCast` and `sceneOf`, exactly. Both painters read it.
 
 **Phase:** 4
 **Needs:** none
@@ -293,6 +298,7 @@ Which place comes next, who is home and who visits, in whole numbers in a new `e
 - [ ] Write `dive_chance(seed, a, b)` in `engine/dive_plan.c`. Done when: 10,000 seeded triples, negative `a` and the default seed among them, equal the page's times 2^32. Cheaper substitute: another hash.
 - [ ] Write `dive_dealt` for decks of up to 24 cards, sorting on the pair (chance, place in the deck). Done when: it equals the page's `dealt` for every deck of `HOMES`, `GUESTS`, `DAYDECK` and the way's five, over 1,000 rounds and 20 seeds. Cheaper substitute: an unstable sort.
 - [ ] Write `dive_chapter`: the order of 24 places, with the page's three repairs (no kind twice running, late ones put back, never a blue before the closing blue). Done when: 1,000 chapters of 20 seeds equal the page's, and no loop can run over 24 times 24 steps. Cheaper substitute: a plain shuffle.
+- [ ] Write `dive_cast`: who is home and who visits in the 24 places of a chapter, a card seen in the place before passed over, the last place leaving out what the next chapter opens with. Done when: it equals the page's `chapterCast` for 200 chapters of 20 seeds, and no two places running share a kind. Cheaper substitute: the plain deal.
 - [ ] Write `dive_place(seed, k, out)`: habitat, x, side, homes, visitor, way, the rock's numbers and the outcrop, as the page's `sceneOf` has them, lengths in Q16. Done when: for 100,000 places every choice is equal and every length within 1/65536 of the page's. Cheaper substitute: a table of places.
 - [ ] Write the vectors with a new `tools/dive_vectors.mjs`, which runs the page's functions as `tools/check_dive_route.mjs` does. Done when: `tests/scene_vectors.h` is untouched, the new `tests/dive_vectors.h` is built by the tool alone and a second run gives the same bytes. Cheaper substitute: numbers typed by hand.
 - [ ] Test the extremes in `tests/drift_tests.c`. Done when: seeds 0, 1 and 4294967295 and place 2^40 give valid places in under a microsecond each, natively. Cheaper substitute: the default seed.
@@ -437,9 +443,9 @@ Programs `water~dive`, `shafts~dive`, `snow~dive` and `snow~bubble`, as `dive_wa
 2. Prove against the page. Done when: the probe agrees.
 
 - [ ] Write `src/gpu/dive_common.hlsl`: `ambient`, `wave`, `focus`, `sunlight` with `sunTone`, `view` and one constant buffer of the frame (`eye`, `camF`, `camR`, `camU`, `lens`, `res`, `t`, `sun`, `sunAir`, `day`, `sunTone`, `rayTone`, `night`). Done when: every later file of the dive includes it and none repeats a name of it. Cheaper substitute: a copy a file.
-- [ ] Port `shafts-dive.frag` with its 38 steps under `[loop]`. Done when: it compiles, and `tools/shader_probe.py` finds 256 seeded pixels of the state at 112 seconds within 0.002 of the page's half floats. Cheaper substitute: 30 steps.
-- [ ] Port `water-dive.frag` with the clouds in the bright window. Done when: the same probe holds at 112, 890 and 2402 seconds. Cheaper substitute: the approved sky.
-- [ ] Port `snow-dive`: quads for points, the box round the viewer, the twelve reaches. Done when: 1,000 specks at 2942 seconds land within a tenth of a pixel of the page's and their colours within 1/255. Cheaper substitute: the approved specks.
+- [ ] Port `shafts-dive.frag` with its 38 steps under `[loop]`. Done when: it compiles, and `tools/shader_probe.py` finds 256 seeded pixels of the state at 168 seconds within 0.002 of the page's half floats. Cheaper substitute: 30 steps.
+- [ ] Port `water-dive.frag` with the clouds in the bright window. Done when: the same probe holds at 168, 1306 and 2586 seconds. Cheaper substitute: the approved sky.
+- [ ] Port `snow-dive`: quads for points, the box round the viewer, the twelve reaches. Done when: 1,000 specks at 2906 seconds land within a tenth of a pixel of the page's and their colours within 1/255. Cheaper substitute: the approved specks.
 - [ ] Port `snow-bubble`. Done when: 200 bubbles do. Cheaper substitute: none.
 - [ ] Name the four in `tools/build_shaders.py` and in the table of `docs/shaders.md`, with their wave reads. Done when: the inventory test counts them. Cheaper substitute: the files alone.
 - [ ] Commit: `gpu: the dive's water as shaders`
@@ -462,7 +468,7 @@ Programs `waves~ground`, `water~land`, `water~spot`, `water~coral` and `water~ti
 
 - [ ] Port `REEF` to `src/gpu/reef_common.hlsl`: `formAt`, `knoll`, `pres`, `wall`, `wallN`, `relief`, `reefAt`. Done when: the probe finds 1,000 seeded points of both sides within 0.002 m of the page's. Cheaper substitute: a height map.
 - [ ] Port `GROUND_FS` to a 1024 x 1024 tile with mip levels. Done when: level 0 is within 1/2048 of the page's and each lower level is the mean of four. Cheaper substitute: the baked tile of §3.
-- [ ] Port `SKIN` and `REEFLIGHT`. Done when: 256 pixels of rock at 26, 674 and 1214 seconds are within 1/255 in every channel. Cheaper substitute: one colour.
+- [ ] Port `SKIN` and `REEFLIGHT`, each `textureGrad` as `SampleGrad` with the slopes of the unbroken position. `Sample` brings the black seams back. Done when: 256 pixels of rock at 26, 986 and 1786 seconds are within 1/255 in every channel, 64 of them on lines where the axis changes. Cheaper substitute: one colour.
 - [ ] Port `land.vert` and `land.frag`, the sheet slid in whole cells of 128/280 m. Done when: clip places of 1,000 points are within a tenth of a pixel. Cheaper substitute: a sheet fixed to the reef.
 - [ ] Turn `SPOT_VS` into a compute shader or a vertex stage that writes a buffer of 512 x 24 `float4`. Done when: each colony's height, depth, size and slope equal the page's within 0.002, on both sides. Cheaper substitute: working it out in every point of a colony, which costs over a thousand times as much.
 - [ ] Port `coral.vert` and `coral.frag` with the six kinds and the fan's holes. Done when: a crop of each kind at 1,000 pixels agrees within `LIMITS["drift"]`. Cheaper substitute: fewer kinds.
@@ -487,7 +493,7 @@ Programs `water~gland`, `water~placed` and `water~placedcoral`, as `outcrop_land
 2. Prove against the page. Done when: the probe agrees.
 
 - [ ] Port `gland.vert`: `lie`, `lay`, `put`. Done when: 1,000 points on each of the three kinds are within 0.002 m of the page's. Cheaper substitute: the height of §12 without relief.
-- [ ] Port `gland.frag` with sand and ripples on a meadow. Done when: 256 pixels at 112, 242 and 782 seconds are within 1/255. Cheaper substitute: the reef's rock.
+- [ ] Port `gland.frag` with sand and ripples on a meadow. Done when: 256 pixels at 168, 346 and 1146 seconds are within 1/255. Cheaper substitute: the reef's rock.
 - [ ] Port `placed.vert` with the swell in tentacles, grass and soft corals. Done when: 1,000 points of the anemone and the grass at two moments are within a tenth of a pixel. Cheaper substitute: still plants.
 - [ ] Port `placed.frag`: anemone, weed, tube sponge and clam. Done when: a crop of each agrees within `LIMITS["drift"]`. Cheaper substitute: one skin.
 - [ ] Name both in `tools/build_shaders.py` and `docs/shaders.md`. Done when: the inventory test counts them. Cheaper substitute: the files alone.
@@ -562,8 +568,8 @@ The rock, its colonies and its small fish, drawn by a new `src/gpu/dive_reef.c` 
 
 - [ ] Make the tile, the sheet's vertex and index buffers and the table of spots in `src/gpu/dive_reef.c`. Done when: their counts equal `draws.md` of `tools/dive_shaders.py`. Cheaper substitute: a coarser sheet.
 - [ ] Upload the six colonies and their light shapes from `engine/dive_mesh.c`, and the instances from the generator started at 4242 (`makeCorals`) and 777 (`makeTiny`). Done when: each buffer equals the page's within the asset's rounding. Cheaper substitute: other instances.
-- [ ] Fill the rock's constants from §8: five `float4` pairs, the far sides, `form0`, `phase`, `wallSide`. Done when: a dump at 674 seconds equals the page's `formsAt`. Cheaper substitute: none.
-- [ ] Draw with alpha to coverage for colonies and depth for all. Done when: with `gardenLife`, animals and outcrops off in both, the states at 26, 674, 1214 and 1970 seconds are inside `LIMITS["drift"]` at 960 x 540, 1920 x 1080 and 3840 x 2160. Cheaper substitute: one size.
+- [ ] Fill the rock's constants from §8: five `float4` pairs, the far sides, `form0`, `phase`, `wallSide`. Done when: a dump at 986 seconds equals the page's `formsAt`. Cheaper substitute: none.
+- [ ] Draw with alpha to coverage for colonies and depth for all. Done when: with `gardenLife`, animals and outcrops off in both, the states at 26, 986, 1786 and 2586 seconds are inside `LIMITS["drift"]` at 960 x 540, 1920 x 1080 and 3840 x 2160. Cheaper substitute: one size.
 - [ ] Build it all again after a lost device in `src/gpu/dive_reef.c`. Done when: the frame after a planted loss equals the one before. Cheaper substitute: the CPU painter for the rest of the run.
 - [ ] Commit: `gpu: the reef`
 
@@ -584,12 +590,12 @@ The rock, its colonies and its small fish, drawn by a new `src/gpu/dive_reef.c` 
 
 **Build order:**
 
-1. Draw one outcrop. Done when: the garden at 112 seconds is matched.
+1. Draw one outcrop. Done when: the garden at 168 seconds is matched.
 2. Reuse the slots. Done when: an hour allocates nothing.
 
 - [ ] Upload the shapes of `engine/dive_mesh.c` once and make three slots of instance buffers. Done when: a colony with a size under 0.42 is drawn from the far shape, as in the page. Cheaper substitute: near shapes alone.
 - [ ] Fill a slot from `dive_outcrop` when its place comes into sight, over several frames. Done when: no frame of a swim takes over 2 ms more than the one before for it. Cheaper substitute: all at once.
-- [ ] Draw ground, coral kinds, then grown kinds, with their constants. Done when: the states at 112, 242, 440, 782, 1322 and 3266 seconds, animals off in both, are inside `LIMITS["drift"]` at three sizes. Cheaper substitute: one kind of outcrop.
+- [ ] Draw ground, coral kinds, then grown kinds, with their constants. Done when: the states at 168, 346, 660, 1146, 1946 and 3386 seconds, animals off in both, are inside `LIMITS["drift"]` at three sizes. Cheaper substitute: one kind of outcrop.
 - [ ] Prove the slots in `tests/test_windows.py`. Done when: over an hour of saver time run fast the count of buffers and the memory of the device do not grow. Cheaper substitute: reading the code.
 - [ ] Commit: `gpu: outcrops`
 
@@ -615,9 +621,9 @@ The rock, its colonies and its small fish, drawn by a new `src/gpu/dive_reef.c` 
 
 - [ ] Upload the 22 full meshes and the schools' seeds (`kindSeeds` with the page's starts). Done when: seeds and counts equal the page's. Cheaper substitute: reduced meshes.
 - [ ] Draw one animal in open water with a test entry that mirrors `tools/dive_closeup.py`. Done when: 22 close-ups at 1920 x 1080 are inside `LIMITS["drift"]`. Cheaper substitute: six of them.
-- [ ] Draw schools and the ball in one instanced call each. Done when: the ball at 2402 seconds is 1,700 fish in one call. Cheaper substitute: a call a fish.
+- [ ] Draw schools and the ball in one instanced call each. Done when: the ball at 3546 seconds is 1,700 fish in one call. Cheaper substitute: a call a fish.
 - [ ] Leave out what is past sight as `drawCast` does. Done when: the list drawn at 1,000 moments equals the page's. Cheaper substitute: drawing all.
-- [ ] Draw the jellyfish and the bubbles after all that is solid. Done when: no solid thing behind a jellyfish is lost, at 890 seconds. Cheaper substitute: any order.
+- [ ] Draw the jellyfish and the bubbles after all that is solid. Done when: no solid thing behind a jellyfish is lost, at 1306 seconds. Cheaper substitute: any order.
 - [ ] Join water, shafts, reef, outcrops, animals and specks in the painter of Drift, by strength. Done when: strength 0 is the approved painter untouched and strength 1 the dive. Cheaper substitute: a second program.
 - [ ] Commit: `gpu: the animals of the dive`
 
@@ -643,9 +649,9 @@ The whole picture, held to the page. The limits are `LIMITS["drift"]`, measured 
 
 - [ ] Add the sixteen states to `tools/check_frames.py` as Drift's living set. Done when: `python3 tools/check_frames.py drift --living` or the form Silk's section settled draws and compares all of them. Cheaper substitute: four.
 - [ ] Pass them at 960 x 540, 1920 x 1080 and 3840 x 2160, the larger references drawn with `--size` and `--out`. Done when: 48 comparisons are inside the limits. Cheaper substitute: the small size.
-- [ ] Pass 40 more moments drawn by the page for the run: every 11 seconds from 88 to 517. Done when: all are inside the limits, so that a swim is right and not only its stops. Cheaper substitute: the sixteen.
-- [ ] Pass three other seeds at 134, 890 and 2402 seconds. Done when: nine more are inside. Cheaper substitute: the default seed.
-- [ ] Pass the other shapes: 540 x 960, 720 x 720, 3440 x 1440. Done when: the states at 112 and 674 seconds are inside the limits in each. Cheaper substitute: 16 to 9 alone.
+- [ ] Pass 40 more moments drawn by the page for the run: every 16 seconds from 90 to 714. Done when: all are inside the limits, so that a swim is right and not only its stops. Cheaper substitute: the sixteen.
+- [ ] Pass three other seeds at 190, 1306 and 2586 seconds. Done when: nine more are inside. Cheaper substitute: the default seed.
+- [ ] Pass the other shapes: 540 x 960, 720 x 720, 3440 x 1440. Done when: the states at 168 and 986 seconds are inside the limits in each. Cheaper substitute: 16 to 9 alone.
 - [ ] Explain every pixel over 24 steps in one difference picture a state, before any code is changed for it. Done when: `docs/design-log.md` says where they lie (edges, holes of a fan, specks) and none is a missing thing. Cheaper substitute: a passing number.
 - [ ] Measure the limits again between the operator's card and the software renderer if a state fails on edges alone, and record both in `design/SPEC.md` "Pixel acceptance". Done when: the measurement is there or was not needed. Cheaper substitute: a raised limit.
 - [ ] Commit: `drift: the dive equal to its frames`
@@ -672,8 +678,8 @@ The dive draws about 2 to 4 million points a frame and rock over half the screen
 
 - [ ] Time each pass with the device's timestamps in `src/gpu/dive_reef.c`, `dive_outcrop.c` and `dive_cast.c`. Done when: a table for the sixteen states at 1920 x 1080 and 3840 x 2160 is in `docs/design-log.md`. Cheaper substitute: one number.
 - [ ] Hold the budget on the RTX 2060: 8 ms at 1920 x 1080 for the slowest state. Done when: the table shows it. Cheaper substitute: an average.
-- [ ] Draw far colonies from the far shape and leave out those smaller than two pixels, melting by size and never by a switch. Done when: points a frame fall by at least a third at 1970 seconds and all states still pass. Cheaper substitute: fewer colonies.
-- [ ] Draw the solid from near to far, the rock first where it covers most. Done when: pixels shaded twice fall under 1.6 a pixel at 674 seconds. Cheaper substitute: any order.
+- [ ] Draw far colonies from the far shape and leave out those smaller than two pixels, melting by size and never by a switch. Done when: points a frame fall by at least a third at 2586 seconds and all states still pass. Cheaper substitute: fewer colonies.
+- [ ] Draw the solid from near to far, the rock first where it covers most. Done when: pixels shaded twice fall under 1.6 a pixel at 986 seconds. Cheaper substitute: any order.
 - [ ] Let the render size fall in the steps of the contract when a frame is late. Done when: with a planted load the motion keeps time and the size comes back within 5 seconds after it. Cheaper substitute: dropped frames.
 - [ ] Measure on the software renderer of Direct3D. Done when: the program falls back to the CPU painter there if a frame takes over 100 ms, as T02 §15 does. Cheaper substitute: none.
 - [ ] Commit: `gpu: the dive at full rate`
@@ -699,9 +705,9 @@ For a machine without a usable GPU and for Impossible OS. `engine/sea.c` draws t
 2. Add the light. Done when: evening and night are told apart.
 
 - [ ] Let `look` and `march_ray` of `engine/sea.c` take the camera's three directions, the approved ones built from its yaw as today. Done when: the approved frames are byte for byte as before. Cheaper substitute: a copy of the file.
-- [ ] Multiply water, sun and shafts by the mood in `engine/dive_paint.c`. Done when: the mean light of the 16 x 9 tiles of the water of 890, 2402 and 2942 seconds is within 12 steps of the page's with all else off. Cheaper substitute: one light.
-- [ ] Draw clouds in the window overhead from `engine/noise.c`. Done when: they move as the page's do at 890 seconds. Cheaper substitute: none.
-- [ ] Draw specks and, at night, the glow round the twelve reaches. Done when: at 2942 seconds the count of bright blue specks is within a quarter of the page's. Cheaper substitute: the approved specks.
+- [ ] Multiply water, sun and shafts by the mood in `engine/dive_paint.c`. Done when: the mean light of the 16 x 9 tiles of the water of 1306, 2586 and 2906 seconds is within 12 steps of the page's with all else off. Cheaper substitute: one light.
+- [ ] Draw clouds in the window overhead from `engine/noise.c`. Done when: they move as the page's do at 1306 seconds. Cheaper substitute: none.
+- [ ] Draw specks and, at night, the glow round the twelve reaches. Done when: at 2906 seconds the count of bright blue specks is within a quarter of the page's. Cheaper substitute: the approved specks.
 - [ ] Add `drift_dive_ops`, chosen by the player in `src/saver.c` where there is no usable GPU. Done when: the player draws the dive and `drift_ops` the approved bytes. Cheaper substitute: replacing the approved painter.
 - [ ] Commit: `drift: the dive's water on the CPU`
 
@@ -728,7 +734,7 @@ The rock as a coarse sheet of triangles shaded by the tile of §3, and the colon
 - [ ] Write `reef_wall` in `engine/dive_paint.c`: the page's `formAt`, `knoll`, `wall` and `relief` in Q16. Done when: 10,000 points of both sides are within 0.01 m of the page's. Cheaper substitute: a silhouette.
 - [ ] Draw a sheet of 70 x 38 cells with one light a corner and the tile's colour a pixel. Done when: the crest's line is within 6 pixels of the page's at 960 x 540 in every state with a reef. Cheaper substitute: flat triangles.
 - [ ] Draw the colonies within 40 m from their reduced meshes, at most 400 a frame by size on the screen. Done when: each colony over 30 pixels high in the page is there within 8 pixels of its spot. Cheaper substitute: painted dots.
-- [ ] Draw the outcrops from the plans of §12 in the same way, anemones first. Done when: the anemones at 112 and 3266 seconds are where the page has them. Cheaper substitute: the reef alone.
+- [ ] Draw the outcrops from the plans of §12 in the same way, anemones first. Done when: the anemones at 168 and 3386 seconds are where the page has them. Cheaper substitute: the reef alone.
 - [ ] Fade by the haze and the end of sight as the page does. Done when: nothing pops over a leg at 320 x 180. Cheaper substitute: a hard edge.
 - [ ] Measure the cost in `tools/measure_drift.c`. Done when: the reef takes under 25 ms at 960 x 540 on one core of the reference machine, and `docs/design-log.md` has the numbers. Cheaper substitute: an unmeasured claim.
 - [ ] Commit: `drift: the reef on the CPU`
@@ -757,7 +763,7 @@ The company of §11 from the reduced meshes, bent by a fixed-point copy of `flex
 - [ ] Place a school's fish: `course`, `place`, `dodge` and the ball. Done when: 1,000 fish are within 0.01 m of the page's. Cheaper substitute: other places.
 - [ ] Colour each kind from a row of its own: back, flank, belly, fins and up to three marks (stripe, bars, spots). Done when: the pinned reviewer names at least 18 of 22 from the CPU's close-ups at 1920 x 1080, not told what they are. Cheaper substitute: a tone a kind.
 - [ ] Light by place, sun and mood, and glow at night. Done when: in every school of the states the brightest tenth is at least four times as bright as the darkest by day. Cheaper substitute: one light.
-- [ ] Limit a frame to 60,000 faces by leaving out the smallest first. Done when: the ball at 2402 seconds keeps its outline and no fish flickers in and out over 10 seconds. Cheaper substitute: every second fish.
+- [ ] Limit a frame to 60,000 faces by leaving out the smallest first. Done when: the ball at 3546 seconds keeps its outline and no fish flickers in and out over 10 seconds. Cheaper substitute: every second fish.
 - [ ] Measure in `tools/measure_drift.c`. Done when: the slowest state at 960 x 540 takes under 60 ms on one core of the reference machine, recorded. Cheaper substitute: an unmeasured claim.
 - [ ] Commit: `drift: the animals on the CPU`
 
@@ -782,7 +788,7 @@ The CPU painters of Aurora, Drift and Starfield are held to the same state, the 
 2. Compare movement. Done when: a swim passes.
 
 - [ ] Add the sixteen states to the tile mode of `tools/check_frames.py --tiles drift`. Done when: each tile's mean is within 12 steps of the page's in every state. Cheaper substitute: the mean of the frame.
-- [ ] Compare 20 moments of the swim from 88 to 312 seconds the same way. Done when: all pass. Cheaper substitute: the stops alone.
+- [ ] Compare 20 moments of the swim, every 17 seconds from 90 to 413, the same way. Done when: all pass. Cheaper substitute: the stops alone.
 - [ ] Refuse a wrong scene. Done when: each state's frame fails against each other state's reference. Cheaper substitute: one pair.
 - [ ] Run it in the build of Impossible OS's profile, no floating point and no system call. Done when: the engine's own check of both passes. Cheaper substitute: the native host.
 - [ ] Keep a frame in time: let the render size fall as the player does for a late frame. Done when: on one core of the reference machine the player keeps at least 20 frames a second at 1920 x 1080 with the motion on time. Cheaper substitute: a slower dive.
@@ -810,7 +816,7 @@ The operator asked on 2026-12-17 that Drift's schools "behave like real schools 
 
 - [ ] Start a school for each home and each way when its place comes within 150 m, from the place's number, and step it at 60 a second. Done when: a dive entered at second 0 and one stepped from 90 seconds before show the same school at a place 300 seconds on. Cheaper substitute: starting it in sight.
 - [ ] Bound it by the place: in front of a wall, between a canyon's walls, over a crest, never inside 0.6 m of rock by the heights of §12 and §25. Done when: over ten hours and eight seeds no fish enters rock. Cheaper substitute: the box of the old lanes.
-- [ ] Give way to every reach of §11 and draw together when a hunter comes. Done when: the fountain of T03 §15 is seen round the reef sharks at 242 seconds. Cheaper substitute: the page's `dodge`.
+- [ ] Give way to every reach of §11 and draw together when a hunter comes. Done when: the fountain of T03 §15 is seen round the reef sharks at 346 seconds. Cheaper substitute: the page's `dodge`.
 - [ ] Turn three sardine schools in ten in the blue into a bait ball by the same rules when sailfish hunt. Done when: a ball forms within 20 seconds and no two fish overlap. Cheaper substitute: the page's ball.
 - [ ] Read places, headings and bends of the simulated fish from a buffer in `src/gpu/cast.hlsl` and in the CPU painter. Done when: both draw each fish within a pixel of the other. Cheaper substitute: the GPU alone.
 - [ ] Keep the lanes as the fixture in `tools/check_frames.py`. Done when: the sixteen states still pass with it. Cheaper substitute: new frames.
@@ -977,7 +983,7 @@ What a night on a desk asks of it.
 **Job:** rest the eyes, and go away at a touch.
 **Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
 **Chrome:** none while running.
-**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; memory that grows by a kilobyte a place is a fault after a week; a chapter ends every 43 minutes; the clock can be changed, the machine can sleep.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; memory that grows by a kilobyte a place is a fault after a week; a chapter ends every 64 minutes; the clock can be changed, the machine can sleep.
 
 **Build order:**
 
@@ -986,10 +992,11 @@ What a night on a desk asks of it.
 
 - [ ] Run ten hours of saver time on the GPU painter with `tools/soak.py`, at the screen's rate for one hour and fast for the rest. Done when: no error, no late frame but where the machine was busy, and memory at the end within 1 MB of that after ten minutes. Cheaper substitute: an hour.
 - [ ] Run the same on the CPU painter natively. Done when: the same holds. Cheaper substitute: none.
-- [ ] Save a small frame at the middle of each place and compare all pairs. Done when: of 333 places no two frames are within a mean of 4 steps, the blue ones included. Cheaper substitute: comparing names.
-- [ ] Pass 14 chapters' seams. Done when: at each, two frames 1/60 s apart differ no more than their neighbours. Cheaper substitute: the first.
+- [ ] Save a small frame at the middle of each place and compare all pairs. Done when: of 225 places no two frames are within a mean of 4 steps, the blue ones included. Cheaper substitute: comparing names.
+- [ ] Pass 9 chapters' seams. Done when: at each, two frames 1/60 s apart differ no more than their neighbours. Cheaper substitute: the first.
 - [ ] Sleep and wake, change the size, lose the device, pull a screen, each at a place and in a swim. Done when: the dive goes on where it was. Cheaper substitute: a restart.
 - [ ] Watch one spot: no edge brighter than 200 of 255 stays on one pixel for over 60 seconds. Done when: the soak's own map shows it. Cheaper substitute: the way's slowness.
+- [ ] List every small improvement made on the way in `docs/design-log.md`, from `git log --grep '^improve: drift'`. Done when: each has its pair and the reviewer's word, those not called better are reverted, and the sixteen states still pass. Cheaper substitute: a sentence.
 - [ ] Commit: `drift: ten hours of the dive`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.

@@ -321,20 +321,7 @@ Operator words (2026-12-22): "Add a few more fish types/species, som sharks, and
 
 In `design/screensavers.html` behind `driftLive`, in place of the living sea life of 2026-12-21, whose fish, turtle and sources are gone from the page. `design/SPEC.md` "The dive" is the contract, `todo/01-savers/TODO-05-drift-dive.md` the work.
 
-One swim, 134 to 242 seconds in steps of 12, from a garden to a pinnacle:
-
-![The swim](design-log/drift-dive/swim-134-242.jpg)
-
-| Place | Picture |
-| --- | --- |
-| Garden with anemones and clownfish, 112 s | ![Garden](design-log/drift-dive/drift-dive-112-large.jpg) |
-| Pinnacle with manta rays and reef sharks, 242 s | ![Pinnacle](design-log/drift-dive/drift-dive-242-large.jpg) |
-| Canyon, 674 s | ![Canyon](design-log/drift-dive/drift-dive-674-large.jpg) |
-| Meadow with a turtle and sharks, 782 s | ![Meadow](design-log/drift-dive/drift-dive-782-large.jpg) |
-| Blue water, a humpback and her calf, 890 s | ![Blue](design-log/drift-dive/drift-dive-890-large.jpg) |
-| Slope with a whale shark, 1970 s | ![Slope](design-log/drift-dive/drift-dive-1970-large.jpg) |
-| Evening, sailfish at a ball of sardines, 2402 s | ![Evening](design-log/drift-dive/drift-dive-2402-large.jpg) |
-| Night, dolphins in glowing plankton, 2942 s | ![Night](design-log/drift-dive/drift-dive-2942-large.jpg) |
+Its sixteen pictures, eight large ones and the strip of the swim were drawn at the pace of that day and are in commit `9815a77`. Those of the slower swim, in the next entry, took their place.
 
 The sixteen 960 x 540 pictures `drift-dive-<seconds>.png` were drawn by `draw` of `design/check_preview.py` in Chromium with its software renderer, so §1 can take them for reference frames. `animals/` holds each of the 22 animals alone and eight strips of one stroke, from `python3 tools/dive_closeup.py`.
 
@@ -356,3 +343,37 @@ What was tried and dropped on the way, so that it is not tried again: a camera t
 Assets: the dive uses no picture and no texture file. Its geometry is `engine/dive_mesh.c`, made by `node tools/dive_mesh.mjs` from the page's own builders: 39 models, each whole and reduced with neighbours, 4.5 MB in the program. Made again it gives the same bytes, it compiles with `clang -std=c11 -Wall -Wextra`, and no index or neighbour is out of range. No painter reads it yet. It takes the place of `engine/living_mesh.c`, which no painter read either. The ground tile is drawn by the page at start; §3 bakes a small one for the CPU painter.
 
 Sources studied, for movement: green turtle strokes (PMC9622894), whale shark swimming (doi 10.3389/fmars.2015.00064), ocean sunfish (PMC2562982), sailfish hunting (PMC4043100, PMC5124094), humpback swimming (NSF PAR 10163006), dolphin flukes (Fish 1993; Rohr and Fish 2004), hammerheads on their side (doi 10.1038/ncomms12289); for light and water: Snell's window and the flicker of sunlight with depth; for shape and colour: field photographs of most species on iNaturalist, looked at and never copied. Of adult mahi-mahi, sailfish, dolphins and humpbacks under water no photograph was to hand.
+
+## 2026-12-22: Drift's dive, slower and without seams (`D01 T05 §2`, `§4`)
+
+Operator words, on the first film of the swim (2026-12-22): "Looks good, but do you think maybe the camera should be slower. And then the reef parts seem to have a slight blac kseem where it meets". Then: "The runner itself should also be able to make small improvements. Will the screensaver be higher quality than the video?" The first two are changed in the page here, the third is a rule in `design/SPEC.md` "Small improvements by the runner", and the last was answered: yes, the film was 960 x 540 at 30 frames a second and compressed, the saver draws at the screen's own size.
+
+One swim, 186 to 346 seconds in ten steps, from a garden to a pinnacle:
+
+![The swim](design-log/drift-dive/swim-186-346.jpg)
+
+| Place | Picture |
+| --- | --- |
+| Garden with anemones and clownfish, 168 s | ![Garden](design-log/drift-dive/drift-dive-168-large.jpg) |
+| Pinnacle with manta rays and reef sharks, 346 s | ![Pinnacle](design-log/drift-dive/drift-dive-346-large.jpg) |
+| Canyon, 986 s | ![Canyon](design-log/drift-dive/drift-dive-986-large.jpg) |
+| Meadow with a turtle and sardines, 1146 s | ![Meadow](design-log/drift-dive/drift-dive-1146-large.jpg) |
+| Blue water, a humpback and her calf, 1306 s | ![Blue](design-log/drift-dive/drift-dive-1306-large.jpg) |
+| Slope at evening, 2586 s | ![Evening](design-log/drift-dive/drift-dive-2586-large.jpg) |
+| Slope at night, a whale shark, 2906 s | ![Night](design-log/drift-dive/drift-dive-2906-large.jpg) |
+| Sailfish at a ball of sardines, 3546 s | ![Ball](design-log/drift-dive/drift-dive-3546-large.jpg) |
+
+The seams, the same two places from the same camera, before on the left:
+
+![Canyon, 986 s](design-log/drift-dive/rock/seam-986-before-after.jpg)
+
+![Wall, 1786 s](design-log/drift-dive/rock/seam-1786-before-after.jpg)
+
+- **Slower.** A place every 160 seconds in place of 108, and the 75 m between two of them swum in 112 seconds in place of 62. The slow moves in a place settle, so they do not add up. Over 150 minutes of four seeds: at most 1.14 m/s (was 2.11), 0.20 m/s² (was 0.52) and 4.86 degrees a second (was 9.21).
+- **Animals, because of it.** At the slower pace an animal that swam the viewer's way was carried into the next place, so what passes through now swims against it. Two places running had shared a kind in 23 of 100 cases; now none do, the seam between two chapters included.
+- **The seams** had three causes. The dotted black lines: a card works out how small a copy of a tile to read from how fast the place in it changes, and that jumps where the painting takes another axis; the slopes are now given (`textureGrad`). The hard patches: one axis took over from another at once; the shares now melt. The dark step behind the seagrass: the reef stood up straight out of the sand; it is a slope there now. Two heads of coral that meet have a soft groove between them. Of any that are left he said: "You are going to go crazy attempting to fix all the seams. Let the runner do it while building." That is `D01 T05 §4`.
+- **Not changed:** strength 0 equals the page before the dive in every pixel at 3, 38, 140, 345 and 490 seconds, and Silk, Aurora, Starfield and Glyphfall at 38 seconds too. `engine/dive_mesh.c` made again gives the same bytes.
+- **As close as possible.** "Also, about the 1:1 pixel perfect; I meant as closely as possible." `design/SPEC.md` "Pixel acceptance" now says when the dive is close enough, and the plan follows it.
+- **Film** of 148 to 158 seconds at 30 frames a second, read at 320 x 180: two frames that follow one another differ by a mean of 1.85 steps and 2.86 at most, no quarter of the screen changes its mean by over 1.18 of a step, and nothing flashes. Drawn by the software renderer; the dive was still never timed on a graphics card.
+
+What was tried and does not work as a measure, so that it is not tried again: counting thin dark pixels over the whole picture. Branches of coral outnumber the seams, and the count hardly moves (4.03 to 4.00 percent at 986 seconds) though the seams are gone. Comparing the old and the new painter from the same camera, and looking where they differ most, shows them at once.

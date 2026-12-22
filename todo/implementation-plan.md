@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 24 | Checklist items: 246
+Sections: 24 | Checklist items: 247
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -32,7 +32,7 @@ Sections: 24 | Checklist items: 246
 | [ ]    | D01 T05 §1  | The dive proved in the design page                            | none  | 11    |
 | [ ]    | D01 T05 §2  | One swim, no transition, never the same place                 | none  | 9     |
 | [ ]    | D01 T05 §3  | The dive's models as an asset                                 | none  | 7     |
-| [ ]    | D01 T05 §4  | Rock without a drawn-out head or a seam                       | none  | 7     |
+| [ ]    | D01 T05 §4  | Rock without a drawn-out head or a seam                       | none  | 8     |
 | [ ]    | D01 T05 §5  | What the operator asked of the older fish, checked on the new | none  | 6     |
 | [ ]    | D01 T05 §6  | A manta with a body and a turtle with limbs                   | none  | 9     |
 | [ ]    | D01 T05 §7  | Every animal named by a reader who is not told                | none  | 7     |
@@ -91,7 +91,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 52 | Checklist items: 424
+Sections: 52 | Checklist items: 425
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -121,7 +121,7 @@ Sections: 52 | Checklist items: 424
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 16    |
-| [ ]    | D01 T05 §8  | The deal of places in the engine           | none                                   | 7     |
+| [ ]    | D01 T05 §8  | The deal of places in the engine           | none                                   | 8     |
 | [ ]    | D01 T05 §10 | The light of the hour in the engine        | none                                   | 5     |
 | [ ]    | D01 T05 §12 | The outcrops' plans in the engine          | none                                   | 7     |
 | [ ]    | D01 T05 §9  | The viewer's way in the engine             | none                                   | 7     |
@@ -150,7 +150,7 @@ Sections: 52 | Checklist items: 424
 
 ### Phase 5: Release and Impossible OS
 
-Sections: 5 | Checklist items: 30
+Sections: 5 | Checklist items: 31
 
 | Status | Reference   | Deliverable                              | Needs                                  | Items |
 | ------ | ----------- | ---------------------------------------- | -------------------------------------- | ----- |
@@ -158,7 +158,7 @@ Sections: 5 | Checklist items: 30
 | [ ]    | D01 T04 §2  | Ten hours without a fault                | windows-host, display-session          | 6     |
 | [ ]    | D01 T04 §3  | Safe for every pair of eyes              | windows-host, display-session          | 5     |
 | [ ]    | D01 T04 §4  | Package, notices and the page            | windows-host, display-session          | 6     |
-| [ ]    | D01 T05 §34 | Ten hours of the dive without a repeat   | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T05 §34 | Ten hours of the dive without a repeat   | windows-host, display-session, sdk-gpu | 8     |
 
 ### Phase 99: Manual, operator only
 
@@ -170,4 +170,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 17/113 verified sections, 7 withdrawn, 6 ready to run now.
 
-Checklist: 140/884 items completed (includes Commit items).
+Checklist: 140/887 items completed (includes Commit items).
