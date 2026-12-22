@@ -19,6 +19,7 @@ title: "TODO-04 -- Impossible OS, endurance and release"
 - -> XREF: D01 T01 §9 -- the six programs that are packed
 - -> XREF: D01 T02 §15 -- the fall back that the long run tests
 - -> XREF: D01 T03 §4 -- the events that the flash rule covers
+- -> XREF: D01 T05 §34 -- ten hours of the dive, run with the soak tool of §2 under the flash rule of §3
 
 ## Outcome
 

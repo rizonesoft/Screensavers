@@ -8,27 +8,34 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 17 | Checklist items: 190
+Sections: 24 | Checklist items: 246
 
-| Status | Reference   | Deliverable                                  | Needs | Items |
-| ------ | ----------- | -------------------------------------------- | ----- | ----- |
-| [x]    | D01 T01 §8  | Reference frames and their comparison        | none  | 7     |
-| [x]    | D01 T03 §12 | Star clouds that look like clouds            | none  | 8     |
-| [x]    | D01 T03 §13 | Real mountains for Aurora                    | none  | 10    |
-| [x]    | D01 T03 §14 | More kinds of life in Drift                  | none  | 10    |
-| [x]    | D01 T02 §1  | Every shader through the pinned compiler     | none  | 8     |
-| [ ]    | D01 T03 §17 | Living Silk proved in the design page        | none  | 13    |
-| [ ]    | D01 T03 §21 | Winter mountains proved in the design page   | none  | 14    |
-| [ ]    | D01 T03 §24 | Snow that holds up close                     | none  | 7     |
-| [ ]    | D01 T03 §25 | Living sea life proved in the design page    | none  | 15    |
-| [ ]    | D01 T03 §28 | Fins that are right on every fish            | none  | 9     |
-| [ ]    | D01 T03 §29 | Fish skin as rich as the approved fish's     | none  | 9     |
-| [ ]    | D01 T03 §30 | Every animal true to its species             | none  | 10    |
-| [ ]    | D01 T03 §31 | A manta and a turtle much improved           | none  | 13    |
-| [ ]    | D01 T03 §33 | Living star clouds proved in the design page | none  | 16    |
-| [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
-| [ ]    | D01 T03 §37 | Living rain proved in the design page        | none  | 16    |
-| [ ]    | D01 T03 §40 | Living clock proved in the design page       | none  | 16    |
+| Status | Reference   | Deliverable                                                   | Needs | Items |
+| ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
+| [x]    | D01 T01 §8  | Reference frames and their comparison                         | none  | 7     |
+| [x]    | D01 T03 §12 | Star clouds that look like clouds                             | none  | 8     |
+| [x]    | D01 T03 §13 | Real mountains for Aurora                                     | none  | 10    |
+| [x]    | D01 T03 §14 | More kinds of life in Drift                                   | none  | 10    |
+| [x]    | D01 T02 §1  | Every shader through the pinned compiler                      | none  | 8     |
+| [ ]    | D01 T03 §17 | Living Silk proved in the design page                         | none  | 13    |
+| [ ]    | D01 T03 §21 | Winter mountains proved in the design page                    | none  | 14    |
+| [ ]    | D01 T03 §24 | Snow that holds up close                                      | none  | 7     |
+| [-]    | D01 T03 §25 | Living sea life proved in the design page                     | none  | 15    |
+| [-]    | D01 T03 §28 | Fins that are right on every fish                             | none  | 9     |
+| [-]    | D01 T03 §29 | Fish skin as rich as the approved fish's                      | none  | 9     |
+| [-]    | D01 T03 §30 | Every animal true to its species                              | none  | 10    |
+| [-]    | D01 T03 §31 | A manta and a turtle much improved                            | none  | 13    |
+| [ ]    | D01 T03 §33 | Living star clouds proved in the design page                  | none  | 16    |
+| [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near                  | none  | 9     |
+| [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 16    |
+| [ ]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 16    |
+| [ ]    | D01 T05 §1  | The dive proved in the design page                            | none  | 11    |
+| [ ]    | D01 T05 §2  | One swim, no transition, never the same place                 | none  | 9     |
+| [ ]    | D01 T05 §3  | The dive's models as an asset                                 | none  | 7     |
+| [ ]    | D01 T05 §4  | Rock without a drawn-out head or a seam                       | none  | 7     |
+| [ ]    | D01 T05 §5  | What the operator asked of the older fish, checked on the new | none  | 6     |
+| [ ]    | D01 T05 §6  | A manta with a body and a turtle with limbs                   | none  | 9     |
+| [ ]    | D01 T05 §7  | Every animal named by a reader who is not told                | none  | 7     |
 
 ### Phase 1: Engine and CPU painters
 
@@ -84,7 +91,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 26 | Checklist items: 240
+Sections: 52 | Checklist items: 424
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -105,8 +112,8 @@ Sections: 26 | Checklist items: 240
 | [ ]    | D01 T03 §7  | Living Silk on the GPU                     | windows-host, display-session, sdk-gpu | 10    |
 | [ ]    | D01 T03 §22 | Winter mountains baked for the CPU painter | none                                   | 12    |
 | [ ]    | D01 T03 §23 | Winter mountains on the GPU                | windows-host, display-session, sdk-gpu | 7     |
-| [ ]    | D01 T03 §26 | Living sea life in the CPU painter         | none                                   | 16    |
-| [ ]    | D01 T03 §27 | Living sea life on the GPU                 | windows-host, display-session, sdk-gpu | 10    |
+| [-]    | D01 T03 §26 | Living sea life in the CPU painter         | none                                   | 16    |
+| [-]    | D01 T03 §27 | Living sea life on the GPU                 | windows-host, display-session, sdk-gpu | 10    |
 | [ ]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
 | [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 13    |
 | [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
@@ -114,17 +121,44 @@ Sections: 26 | Checklist items: 240
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 16    |
+| [ ]    | D01 T05 §8  | The deal of places in the engine           | none                                   | 7     |
+| [ ]    | D01 T05 §10 | The light of the hour in the engine        | none                                   | 5     |
+| [ ]    | D01 T05 §12 | The outcrops' plans in the engine          | none                                   | 7     |
+| [ ]    | D01 T05 §9  | The viewer's way in the engine             | none                                   | 7     |
+| [ ]    | D01 T05 §11 | What every animal does, in the engine      | none                                   | 8     |
+| [ ]    | D01 T05 §13 | A new dive at every start                  | windows-host, display-session          | 6     |
+| [ ]    | D01 T05 §14 | The dive's water and specks as shaders     | none                                   | 7     |
+| [ ]    | D01 T05 §15 | The reef's rock and colonies as shaders    | none                                   | 9     |
+| [ ]    | D01 T05 §16 | Gardens, pinnacles and meadows as shaders  | none                                   | 6     |
+| [ ]    | D01 T05 §17 | Fish, sharks and whales as shaders         | none                                   | 7     |
+| [ ]    | D01 T05 §18 | Turtle, manta and jellyfish as shaders     | none                                   | 6     |
+| [ ]    | D01 T05 §19 | The reef on the GPU                        | windows-host, display-session, sdk-gpu | 6     |
+| [ ]    | D01 T05 §20 | Gardens, pinnacles, meadows on the GPU     | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T05 §21 | The animals on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T05 §22 | The dive equal to its frames on the GPU    | windows-host, display-session, sdk-gpu | 8     |
+| [ ]    | D01 T05 §23 | The dive at the screen's own rate          | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T05 §24 | The dive's water in the CPU painter        | none                                   | 6     |
+| [ ]    | D01 T05 §25 | The reef in the CPU painter                | none                                   | 7     |
+| [ ]    | D01 T05 §26 | The animals in the CPU painter             | none                                   | 7     |
+| [ ]    | D01 T05 §27 | The dive accepted in the CPU painter       | none                                   | 6     |
+| [ ]    | D01 T05 §28 | Real schools in the dive                   | none                                   | 7     |
+| [ ]    | D01 T05 §29 | First pass: the scenery                    | windows-host, display-session, sdk-gpu | 9     |
+| [ ]    | D01 T05 §30 | Second pass: every animal                  | windows-host, display-session, sdk-gpu | 10    |
+| [ ]    | D01 T05 §31 | Third pass: movement                       | windows-host, display-session, sdk-gpu | 11    |
+| [ ]    | D01 T05 §32 | Up to five more passes, then filed         | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T05 §33 | The passes on the CPU painter              | none                                   | 6     |
 
 ### Phase 5: Release and Impossible OS
 
-Sections: 4 | Checklist items: 23
+Sections: 5 | Checklist items: 30
 
-| Status | Reference  | Deliverable                              | Needs                         | Items |
-| ------ | ---------- | ---------------------------------------- | ----------------------------- | ----- |
-| [ ]    | D01 T04 §1 | What Impossible OS needs from the savers | none                          | 6     |
-| [ ]    | D01 T04 §2 | Ten hours without a fault                | windows-host, display-session | 6     |
-| [ ]    | D01 T04 §3 | Safe for every pair of eyes              | windows-host, display-session | 5     |
-| [ ]    | D01 T04 §4 | Package, notices and the page            | windows-host, display-session | 6     |
+| Status | Reference   | Deliverable                              | Needs                                  | Items |
+| ------ | ----------- | ---------------------------------------- | -------------------------------------- | ----- |
+| [ ]    | D01 T04 §1  | What Impossible OS needs from the savers | none                                   | 6     |
+| [ ]    | D01 T04 §2  | Ten hours without a fault                | windows-host, display-session          | 6     |
+| [ ]    | D01 T04 §3  | Safe for every pair of eyes              | windows-host, display-session          | 5     |
+| [ ]    | D01 T04 §4  | Package, notices and the page            | windows-host, display-session          | 6     |
+| [ ]    | D01 T05 §34 | Ten hours of the dive without a repeat   | windows-host, display-session, sdk-gpu | 7     |
 
 ### Phase 99: Manual, operator only
 
@@ -134,6 +168,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/79 verified sections, 5 ready to run now.
+Progress: 17/113 verified sections, 7 withdrawn, 6 ready to run now.
 
-Checklist: 140/637 items completed (includes Commit items).
+Checklist: 140/884 items completed (includes Commit items).

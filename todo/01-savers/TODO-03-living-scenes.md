@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth. The same day he accepted Glyphfall's living rain, which is the planner's own work on a saver he had approved: it is in the page behind `glyphLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §37 to §39 prove and build it, and §10 still holds the shared run of signs, which is not designed. He accepted the living clock the same day, the last of the six and also the planner's own work on a saver he had approved: it is in the page behind `clockLive` and in `design/SPEC.md`, drawn so far only by the planner's stand-in for a browser's 2D drawing, §40 proves it in a browser, starting with the cause of the rough rim in the approved frames, and §41 makes the living painter that §11 landed draw it.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth. The same day he accepted Glyphfall's living rain, which is the planner's own work on a saver he had approved: it is in the page behind `glyphLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §37 to §39 prove and build it, and §10 still holds the shared run of signs, which is not designed. He accepted the living clock the same day, the last of the six and also the planner's own work on a saver he had approved: it is in the page behind `clockLive` and in `design/SPEC.md`, drawn so far only by the planner's stand-in for a browser's 2D drawing, §40 proves it in a browser, starting with the cause of the rough rim in the approved frames, and §41 makes the living painter that §11 landed draw it. On 2026-12-22 he approved a new Drift, the dive, which takes the place of the living sea life: §25 to §31 are withdrawn and the work is in `TODO-05-drift-dive.md`. §1 to §6 and §15 still hold for its schools, which join it in T05 §28.
 
 ## Inputs
 
@@ -19,6 +19,7 @@ title: "TODO-03 -- Living scenes"
 - -> XREF: D01 T01 §13 -- the state that the simulation replaces
 - -> XREF: D01 T02 §13 -- the painter that draws the simulated fish
 - -> XREF: D01 T04 §3 -- the flash rule that every event here must keep
+- -> XREF: D01 T05 §28 -- the dive takes the place of §25 to §31, and the schools of §3 to §6 and §15 join it there
 
 ## Outcome
 
@@ -57,13 +58,13 @@ title: "TODO-03 -- Living scenes"
 | 22 | §22 | Winter mountains baked for the CPU painter | §21, T01 §15 | [ ] |
 | 23 | §23 | Winter mountains on the GPU | §21, T02 §9, T02 §11 | [ ] |
 | 24 | §24 | Snow that holds up close | §21 | [ ] |
-| 25 | §25 | Living sea life proved in the design page | §17 | [ ] |
-| 26 | §26 | Living sea life in the CPU painter | §25, T01 §16 | [ ] |
-| 27 | §27 | Living sea life on the GPU | §25, T02 §13, T02 §14 | [ ] |
-| 28 | §28 | Fins that are right on every fish | §25 | [ ] |
-| 29 | §29 | Fish skin as rich as the approved fish's | §25 | [ ] |
-| 30 | §30 | Every animal true to its species | §25 | [ ] |
-| 31 | §31 | A manta and a turtle much improved | §25 | [ ] |
+| 25 | §25 | Living sea life proved in the design page | §17 | [-] |
+| 26 | §26 | Living sea life in the CPU painter | §25, T01 §16 | [-] |
+| 27 | §27 | Living sea life on the GPU | §25, T02 §13, T02 §14 | [-] |
+| 28 | §28 | Fins that are right on every fish | §25 | [-] |
+| 29 | §29 | Fish skin as rich as the approved fish's | §25 | [-] |
+| 30 | §30 | Every animal true to its species | §25 | [-] |
+| 31 | §31 | A manta and a turtle much improved | §25 | [-] |
 | 32 | §32 | Detail and movement passes on every saver | -- | [ ] |
 | 33 | §33 | Living star clouds proved in the design page | §17 | [ ] |
 | 34 | §34 | Living star clouds in the CPU painter | §33, T01 §14 | [ ] |
@@ -913,6 +914,8 @@ When Drift's painters first match this section's frames, Drift goes through the 
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four, Aurora's three and Drift's four, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes, and `python3 -m unittest tests.test_drift_living` passes and fails when `driftLive` is forced to 0 in `design/screensavers.html`.
 
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
+
 ## 26. Living sea life in the CPU painter
 
 The CPU painter draws Drift's fish from the reduced meshes of `engine/fish_mesh.c` in `engine/fish.c`, and the manta, the turtle and the jellyfish in `engine/drift.c`. This section draws the living kinds of `design/SPEC.md` "The living sea life" from `engine/living_mesh.c`, the asset `node tools/living_mesh.mjs` builds from the page's own builders: for each of the nine kinds a full mesh and a reduced one with the face across each edge (65535 for an open edge), in Q8.24, and a row of `living_kinds` with the kind's colours, eye, `swim`, depth and room in Q16. The asset is in the repository and no painter reads it yet. The approved picture stays: `im_engine_render`, `drift_render` and `drift_ops` keep drawing it byte for byte, and a new `drift_living_ops`, chosen by the player, draws the living one, as §19 does for Silk and §22 for Aurora.
@@ -955,6 +958,8 @@ When Drift's CPU picture first matches the frames of §25, Drift goes through th
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, and the new tests in `tests/drift_tests.c` fail when `living_place`, `living_pose` or a painter falls back to the approved function.
 
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
+
 ## 27. Living sea life on the GPU
 
 The living sea life of `design/SPEC.md` "The living sea life" in the GPU painter: the page's `LIVEFISH_VS` and `LIVEFISH_FS`, `MANTA_VS` and `MANTA_FS`, `TURTLE_VS` and `TURTLE_FS`, `JELLY_VS` and `JELLY_FS`, ported to `src/gpu/fish.hlsl`, `src/gpu/manta.hlsl`, `src/gpu/turtle.hlsl` and `src/gpu/jelly.hlsl` as a branch on the strength. Strength 0 is the approved picture. The page adds no program for it, so `tools/build_shaders.py` keeps its entry points. The vertex buffers are the full meshes of `engine/living_mesh.c`.
@@ -987,6 +992,8 @@ When Drift's GPU picture first matches the frames of §25, Drift goes through th
 - [ ] Commit: `drift: living sea life on the GPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and the new tests fail when their production change is reverted.
+
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
 
 ## 28. Fins that are right on every fish
 
@@ -1039,6 +1046,8 @@ When Drift's painters first match the frames of §25, Drift goes through the det
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, the pinned reviewer, shown each fish's fins before and after without captions, calls the after better for all six (§32), and the six pairs are in `docs/design-log.md`.
 
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
+
 ## 29. Fish skin as rich as the approved fish's
 
 The second of the operator's four points of 2026-12-21: "it looks like some fish got a texture downgrade". He was right: the first living pass dropped the approved fish's light that faces the eye and its scales' glint. The second pass put both back and added each species' marks. Measured on the close-ups of `docs/design-log/drift-living/` at 3840 x 2160, the fine detail at mid flank (the mean step between neighbouring pixels in an 80 by 48 box at the middle of the fish, a little below its centre line) is, for the approved fish, the first pass and the second: amberjack 3.09, 1.33, 2.41; trevally 1.78, 1.09, 2.58; pilchard 3.19, 1.22, 3.03; barracuda 2.01, 1.07, 2.38; bannerfish 6.05, 1.34, 1.42; yellowfin 1.85, 0.67, 1.42. So the trevally and the barracuda now pass the approved fish, the pilchard is level, and the amberjack, the bannerfish and the yellowfin are still under it. The bannerfish's approved number is raised by a band's edge inside its box, so its box is moved onto one band before it is used as a floor. This section is design work in `design/screensavers.html` behind `driftLive`, and because it carries his words it changes the page without asking again; if §26 or §27 is stamped by then, it is reopened.
@@ -1088,6 +1097,8 @@ When Drift's painters first match the frames of §25, Drift goes through the det
 - [ ] Commit: `design: fish skin as rich as the approved fish's`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, `tests/test_drift_living.py` holds every living fish's `flank_detail` at or over the approved fish's and fails when the scales' weight is halved, and the pinned reviewer, shown each fish's skin before and after without captions, calls the after better for all six (§32).
+
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
 
 ## 30. Every animal true to its species
 
@@ -1145,6 +1156,8 @@ When Drift's painters first match the frames of §25, Drift goes through the det
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, `tests/test_drift_living.py` holds each kind's depth inside its animal's range, and the species test names all nine animals rightly.
 
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
+
 ## 31. A manta and a turtle much improved
 
 The fourth of the operator's four points of 2026-12-21: "The Mantar and Turtle still can be much improved." This is the point the second pass answered least, and he was told so before he said "Bring it in": the manta looks almost the same as the first pass, and the turtle only a little better. Their mockups in `docs/design-log/drift-living/` (`drift-living-manta.png`, `drift-living-turtle.png`) are a starting point and plainly not the target. This section is design work in `design/screensavers.html` behind `driftLive`, and because it carries his words it changes the page without asking again; if §26 or §27 is stamped by then, it is reopened.
@@ -1199,9 +1212,11 @@ When Drift's painters first match the frames of §25, Drift goes through the det
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 -m unittest tests.test_drift_life tests.test_shaders` passes untouched, the pinned reviewer, shown the manta and the turtle before and after without captions, calls each after "much better" and not only "better" (§32), and the species test of §30 still names both.
 
+> **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
+
 ## 32. Detail and movement passes on every saver
 
-The operator's rule of 2026-12-21 for building all six savers, in his words: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." "I'm thinking 3 passes." For clear gaps after the third he approved "until resolved, capped at 5 more" with "Yes, write it that way", and then said: "Not bring me; it is an unattended runner, so it should be filed. And please note that this is separate from the normal review passes, but still runs on the pinned reviewer." `design/SPEC.md` "Enhancement passes" is the rule. This section builds what runs the passes and keeps their record, and then every saver's sections use it: Silk (§7, §18 to §20), Aurora (§22, §23), Drift (§26 to §31), Starfield (§34 to §36, and its approved painters in `TODO-01-screensavers.md` and `TODO-02-gpu-scenes.md`), and Glyphfall and Clock in the painter sections of those two files.
+The operator's rule of 2026-12-21 for building all six savers, in his words: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." "I'm thinking 3 passes." For clear gaps after the third he approved "until resolved, capped at 5 more" with "Yes, write it that way", and then said: "Not bring me; it is an unattended runner, so it should be filed. And please note that this is separate from the normal review passes, but still runs on the pinned reviewer." `design/SPEC.md` "Enhancement passes" is the rule. This section builds what runs the passes and keeps their record, and then every saver's sections use it: Silk (§7, §18 to §20), Aurora (§22, §23), Drift (`TODO-05-drift-dive.md` §29 to §33), Starfield (§34 to §36, and its approved painters in `TODO-01-screensavers.md` and `TODO-02-gpu-scenes.md`), and Glyphfall and Clock in the painter sections of those two files.
 
 What exists and what does not, read in this repository on 2026-12-21. The pinned reviewer is defined: `.conclave/reviewers.toml` routes each writer to one reviewer (`[routes]`), `scripts/review_pin.py --check` checks the pin, and `scripts/review-dispatch.py` runs it. Filing is defined: the `add-todo` skill adds a section, and `review-todo-section` records it with a `- Filed:` line. What does not exist is a way to run the pinned reviewer on a pass that is not a review pass: `scripts/review-dispatch.py --kind` takes only `round`, `completion`, `plan` and `reconciliation`, and each of those is counted in a section's findings file. So this section adds a small runner of its own beside the dispatcher, and changes neither the dispatcher nor the pin.
 
@@ -1597,8 +1612,7 @@ When Clock's CPU picture first matches the frames of §40, Clock goes through th
 - Every state of `design/frames/` still passes.
 - Every living state of `design/frames/living/` passes on both Silk painters.
 - Aurora's three winter states of `design/frames/living/` pass on both Aurora painters, and its three approved states still pass at strength 0.
-- Drift's four living states of `design/frames/living/` pass on both Drift painters, and its approved states still pass at strength 0.
-- `node tools/living_mesh.mjs` gives `engine/living_mesh.c` byte for byte.
+- Drift's living picture is the dive, verified by `TODO-05-drift-dive.md`; its approved states still pass here at strength 0.
 - Starfield's four living states of `design/frames/living/` pass on both Starfield painters, in tile mode on the CPU, and its approved states still pass at strength 0.
 - `python3 tools/nebula_volume.py` prints the SHA-256 it records and exits 0.
 - The living Starfield's frame on the operator's RTX 2060 is timed and recorded in `docs/design-log.md` (§35).

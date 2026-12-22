@@ -20,6 +20,7 @@ title: "TODO-02 -- GPU scenes, equal to the design"
 - -> XREF: D01 T01 §13 -- the state these painters draw
 - -> XREF: D01 T03 §5 -- the light that builds on them
 - -> XREF: D01 T04 §2 -- the long run that tests them
+- -> XREF: D01 T05 §19 -- the dive in the GPU painter of §14
 
 ## Outcome
 
