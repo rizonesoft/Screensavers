@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 18 | Checklist items: 201
+Sections: 18 | Checklist items: 202
 
 | Status | Reference   | Deliverable                                  | Needs | Items |
 | ------ | ----------- | -------------------------------------------- | ----- | ----- |
@@ -29,7 +29,7 @@ Sections: 18 | Checklist items: 201
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page        | none  | 16    |
 | [ ]    | D01 T03 §40 | Living clock proved in the design page       | none  | 16    |
-| [ ]    | D01 T03 §42 | The second look proved in the design page    | none  | 11    |
+| [ ]    | D01 T03 §42 | The second look proved in the design page    | none  | 12    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -146,4 +146,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 17/89 verified sections, 5 ready to run now.
 
-Checklist: 140/704 items completed (includes Commit items).
+Checklist: 140/705 items completed (includes Commit items).

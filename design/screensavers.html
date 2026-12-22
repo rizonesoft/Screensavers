@@ -324,7 +324,7 @@ function silk(t){present((w,h)=>{
    v1*=sh*(1.-live*.22*clamp(sl[m]*1.6,-1.,1.))*(1.+live*(.10*ge[m].x+.20*ge[m].y));}
   if(secondLook>0.){
    // The cloth has a fixed breadth: where the ribbon narrows it must fold, and the folds crowd together.
-   float w0=rb[m].y*rb[m].w,tight=smoothstep(.17,.05,w0),wa=.55*sin(bx*3.3+fm*2.1+t*.060)+.30*sin(bx*7.1-t*.085+fm*1.3)+.10*sin(bx*15.7+t*.11);
+   float w0=rb[m].y*rb[m].w,tight=1.-smoothstep(.05,.17,w0),wa=.55*sin(bx*3.3+fm*2.1+t*.060)+.30*sin(bx*7.1-t*.085+fm*1.3)+.10*sin(bx*15.7+t*.11);
    float s0=u+wa*(.34+.10*fm)+.07*sin(u*5.3+fm*2.+bx*1.9)+.03*sin(u*11.7-bx*3.1+fm),nf=2.1+.55*fm,q1=s0*nf*6.2831853,q2=q1*2.37+wa*5.+1.7,q3=q1*5.3-wa*9.;
    float f1=1.-smoothstep(.5,2.2,fwidth(q1)),f2=1.-smoothstep(.5,2.2,fwidth(q2)),f3=1.-smoothstep(.5,2.2,fwidth(q3));
    float deep=mix(.34,1.,tight)*smoothstep(0.,.10,v)*(1.-smoothstep(1.5,2.25,v));
@@ -337,7 +337,7 @@ function silk(t){present((w,h)=>{
    v1*=pool*(1.+.50*lean*(1.-.4*wide2));
    v1+=aa*sheen*wide2*(front?.24:.15)*min(1.,(2.3-u)*.94)*exp(-u*.45)*(.5+.5*deep);
    // The valley between two folds keeps the light out.
-   v1*=1.-.30*deep*smoothstep(-.2,-1.25,lean);
+   v1*=1.-.30*deep*(1.-smoothstep(-1.25,-.2,lean));
    // The ribbons behind are out of focus: their upper edge is soft.
    v1*=mix(1.,smoothstep(0.,.16,v),front?0.:(3.-fm)*.30);}
   if(v>=0.&&v<=2.3)c=c*(1.-aa*(front?.72:.58)*exp(-u*1.9)*(secondLook>0.?mix(1.,smoothstep(0.,.16,v),front?0.:(3.-fm)*.30):1.))+v1*vec3(24.+78.*shine,front?184.:82.+61.*shine,286);c=min(c,255.);}
@@ -877,6 +877,9 @@ const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layou
   return vec3(A*sin(g),lane.y+span.y*.8*sin(s*span.x*1.1+span.w*2.1),lane.z+B*cos(g));}
  // A school comes out of the blue and goes back into it; it does not rise from below.
  float away(float tt){float a=age+tt-t;return 46.*(pow(clamp(1.-a/30.,0.,1.),2.)+pow(clamp((a-150.)/30.,0.,1.),2.));}
+ // The way swum on top of the course while it comes and goes: the length of a path whose speed away from us falls or grows evenly.
+ float extra(float x,float v){float h=sqrt(x*x+v*v);return (.5*(x*h+v*v*asinh(x/v))-v*x)*30./3.0667;}
+ float travel(float v,float s){return v*s-extra(3.0667*clamp(1.-age/30.,0.,1.),v)+extra(3.0667*clamp((age-150.)/30.,0.,1.),v);}
  // Places spread evenly through the school, so that no two fish start in the same water.
  vec3 seat(){float i=float(gl_InstanceID);return fract(.5+(i+1.)*vec3(.8191725,.6710436,.5497005)+.10*(e.xyz-.5));}
  float pace(){return 6.2831853/(2.6+2.4*e.y+1.6*hunter);}
@@ -910,7 +913,7 @@ const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layou
   float amp=(.011-.030*u+.112*pow(u,1.+st))*form.w*gait,dampdu=(-.030+.112*(1.+st)*pow(u,st))*form.w*gait,ph=beat-u*5.4/st;
   if(secondLook>0.){// The wave is geared to the water passed: distance over two thirds of a length. It is strong in the push and nearly still in the glide.
    vec3 z=seat();float v,sw=along(t,z);loop_(sw,v);float w=pace(),push=smoothstep(-.55,.75,cos(w*t+e.z*40.+.9)),far=max(speed,.05)/max(v,.05);
-   gait=mix(.30,1.05,push)*clamp(.75+.25*far,.75,1.5);gait=max(gait,.75*abs(turn));beat=6.2831853*(v*sw-away(t))/(.67*size)+e.z*60.;
+   gait=mix(.30,1.05,push)*clamp(.75+.25*far,.75,1.5);gait=max(gait,.75*abs(turn));beat=6.2831853*travel(v,sw)/(.67*size)+e.z*60.;
    amp=(.010-.030*u+.115*pow(u,1.+st))*form.w*gait;dampdu=(-.030+.115*(1.+st)*pow(u,st))*form.w*gait;ph=beat-u*5.4/st;}
   float bend=amp*sin(ph)+.16*turn*u*u,slope=dampdu*sin(ph)-5.4/st*amp*cos(ph)+.32*turn*u;
   fin=n.xy;vec3 nn=part>.5?vec3(0,0,1):n;
@@ -1331,7 +1334,7 @@ function drift(t){
    if(k.mode==='manta'){const m=mantaPose(age-1.2,t);if(m)see(m.at,ease01(17.3,31,age)*(1-ease01(41,54,age)))}
    else if(k.mode==='turtle'){const m=turtlePose(age-1.2,t);if(m)see(m.at,ease01(41.3,68,age)*(1-ease01(112,140,age)))}
    else if(k.mode==='jelly')see([-.1,-8.6,-11.2],.55*ease01(10,40,age)*(1-ease01(140,170,age)))}
-  const n=max(1,sum);yaw+=.72*ty/n;pitch+=.65*tp/n;for(let i=0;i<3;i++)eye[i]+=[.34,.30,.34][i]*mv[i]/n
+  const n=max(1,sum);yaw+=.70*ty/n;pitch+=.63*tp/n;for(let i=0;i<3;i++)eye[i]+=[.34,.30,.34][i]*mv[i]/n
   eye[0]+=1.1*sin(t*.029);eye[2]+=-1.2+1.1*sin(t*.023+2)
  }
  const az=-.30,sunW=(()=>{const e=.80;return [sin(az)*cos(e),sin(e),-cos(az)*cos(e)]})()
@@ -1880,7 +1883,7 @@ function aurora(t){present((w,h)=>{
  vec4 mist(vec2 u,vec4 g){vec3 d=look(u);if(d.y<-.002)return g;float x=u.x*lens.x/lens.y*2.,depth=g.a>.01?g.b*0.+texture(land,u).b/max(texture(land,u).a,.001):1.;
   float n=fbm(vec2(x*1.7+t*.006,d.y*15.-t*.004)),m2=fbm(vec2(x*4.1-t*.010,d.y*34.+5.));
   float bank=exp(-max(d.y-.030*n,0.)/(.014+.040*n))*smoothstep(.22,.58,n+.35*(m2-.5))*mix(.34,1.,smoothstep(.05,.6,depth));
-  float veil=exp(-pow((d.y-.075-.03*n)/.022,2.))*smoothstep(.46,.74,m2+.35*(n-.5))*smoothstep(.25,.7,depth)*.75;
+  float up=(d.y-.075-.03*n)/.022,veil=exp(-up*up)*smoothstep(.46,.74,m2+.35*(n-.5))*smoothstep(.25,.7,depth)*.75;
   float m=clamp(bank*.92+veil,0.,.90);vec3 s=.50*broad(vec2(u.x,.50))+.26*broad(vec2(.5,.62))+vec3(.0040,.0120,.0190);
   return vec4(g.rgb*(1.-m)+s*m,g.a*(1.-m)+m);}
  // A rowing boat with a lantern crosses the fjord in seven minutes: the one warm light, and the measure of the mountains.
@@ -2030,8 +2033,8 @@ function hourLight(day){let i=0;while(day>=HOURS[i+1][0])i++;const a=HOURS[i],b=
 // 0 new, .5 full: from the new moon of 6 January 2000, 18:14 UTC, and the mean month. Right to within about half a day.
 const moonAge=d=>{const p=(d.getTime()/864e5-10962.7597)/29.530588853;return p-floor(p)}
 // South of the equator the moon is seen the other way up.
-const south=/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane)|Australia\/|Pacific\/Auckland|America\/(Sao_Paulo|Argentina|Santiago|Montevideo|Lima|La_Paz|Asuncion))/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
-function moonWindow(r,lam,dark){
+const south=/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane|Lubumbashi|Luanda|Blantyre|Bujumbura|Kigali|Dar_es_Salaam|Nairobi|Kinshasa|Brazzaville)$|America\/(Argentina\/|(Buenos_Aires|Cordoba|Rosario|Catamarca|Jujuy|Mendoza|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Guayaquil|Sao_Paulo|Bahia|Recife|Fortaleza|Maceio|Belem|Santarem|Araguaina|Cuiaba|Campo_Grande|Manaus|Porto_Velho|Porto_Acre|Rio_Branco|Eirunepe|Noronha)$)|Asia\/(Jakarta|Makassar|Ujung_Pandang|Jayapura|Dili)$|Atlantic\/(South_Georgia|Stanley|St_Helena)$|Indian\/(Antananarivo|Mauritius|Reunion|Mayotte|Comoro|Mahe|Chagos|Christmas|Cocos|Kerguelen)$|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Pago_Pago|Samoa|Rarotonga|Tahiti|Marquesas|Gambier|Pitcairn|Easter|Noumea|Efate|Guadalcanal|Port_Moresby|Bougainville|Norfolk|Nauru|Funafuti|Wallis|Fakaofo|Enderbury|Kanton|Galapagos)$|Australia\/|Antarctica\/|Brazil\/|Chile\/|NZ)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
+function moonWindow(r,lam){
  const R=.150*r,y=.43*r,lx=cos(lam),ly=sin(lam),p=moonAge(now)
  g.save();g.translate(0,y)
  dot(0,0,R*1.16,'#0004');const rim=g.createConicGradient(lam,0,0);[[0,'#ffe8c4'],[.25,'#8d5232'],[.5,'#4a2416'],[.75,'#8d5232'],[1,'#ffe8c4']].forEach(([a,c])=>rim.addColorStop(a,c))
@@ -2124,7 +2127,7 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  if(night>0){g.globalAlpha=.5*night;g.fillStyle='#000';g.fillRect(-W,-H,2*W,2*H);g.globalAlpha=1}
  if(secondLook){
   // Lume: as the day goes the marks and hands give back the light they took in. Brightest at dusk, still readable before dawn.
-  const dark=ease01(18.2,20.4,sunHour)+1-ease01(5.2,7,sunHour),since=(sunHour+24-19)%24,k=min(1,dark)*(.62+.38*exp(-since/3.5))
+  const dark=ease01(18.2,20.4,sunHour)+1-ease01(5.2,7,sunHour),since=(sunHour+24-18.2)%24,k=min(1,dark)*(.62+.38*exp(-max(0,since-2.2)/3.5))
   if(k>0){
    // The glow is blurred once for each size and then only turned and laid down: the marks in one picture, each hand and the second hand's dot in its own.
    if(lume.size!==r){lume.size=r;const pic=(w,h,draw)=>{const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);const keep=g;g=c.getContext('2d');g.translate(c.width/2,c.height/2);draw();g=keep;return c}
@@ -2134,7 +2137,7 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
     lume.dot=pic(.16*r,.16*r,()=>{g.globalAlpha=.8;g.shadowColor='#3fe0be';g.shadowBlur=.04*r;dot(0,0,.013*r,'#8ff5dc')})}
    const lay=(c,a,d)=>{g.save();g.rotate(a);g.drawImage(c,-c.width/2,-d*r-c.height/2);g.restore()}
    g.save();g.globalCompositeOperation='lighter';g.globalAlpha=k;lay(lume.marks,0,0)
-   lay(lume.hands[0],(hours+mins/60)*TAU/12,.17+.17);lay(lume.hands[1],mins*TAU/60,.20+.28);lay(lume.dot,sec*TAU/60,.70);g.restore()}
+   lay(lume.hands[0],(hours+mins/60)*TAU/12,.17+.17);lay(lume.hands[1],mins*TAU/60,.20+.28);lay(lume.dot,sec*TAU/60,-.205);g.restore()}
  }
 }
 function clock(t){
