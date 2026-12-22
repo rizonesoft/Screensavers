@@ -338,13 +338,13 @@ Added to `design/screensavers.html` behind the strength `secondLook` (0 in the p
 | Clock, 38 s at 10:08, living | ![Before](design-log/second-look/clock-38-before.png) |
 | Clock, 38 s at 10:08, second look | ![Second look](design-log/second-look/clock-38-second.png) |
 | Clock at 22:30 on 24 December | ![Second look](design-log/second-look/clock-night-second.png) |
-| The turtle at six stages of its stroke, from the side and from behind | ![Second look](design-log/second-look/drift-turtle-stroke-second.png) |
+| The turtle's stroke, side and back | ![Stroke](design-log/second-look/drift-turtle-stroke-second.png) |
 
 These pictures are mockups drawn in headless Chromium over Mesa's Vulkan software renderer, not reference frames: §42 writes those.
 
 What was wrong in Drift, and its cause. The flippers were flat paddles hung under the shell, turned as one piece about a point outside the body, so they stood off it and cut into it on the upstroke. The hind tips glowed because the skin's direction was read at the tip, where the two skins meet and there is none, and such a point caught the sun: the brightest pixel of a hind flipper's outer third was 160 of 255 and is 104. The fish were placed in a frame that turned with their course, so 2 to 4 percent of the time a fish inside a turn moved backwards (now 0), up to 15 percent of the time one was carried up or down more steeply than its body pointed (now at most 0.2 percent, while it comes or goes), and the tail beat by the clock: hunters swam 0.43 to 0.54 of a length a beat and schools 0.94 to 1.07, where all now swim 0.64 to 0.69. Measured on 60 fish of each kind at most: the living fish over 60 seconds, the new ones over a whole visit of 180. The eye was followed for 24 hours at a tenth of a second: at most 3.93 degrees and 0.63 of a unit a second.
 
-The pinned reviewer read the page's code (`docs/reviews/second-look-2026-12-22.md`) and found six faults that the pictures had not shown, all mended before this entry closed: tails beat backwards while a school left, the clock's glow jumped at 19:00, the second hand's glow lay off its dot, the moon stood the wrong way up in some southern time zones, and two shaders used arithmetic that GLSL leaves undefined.
+The pinned reviewer read the page's code (`docs/reviews/second-look-2026-12-22.md`) and found faults that the pictures had not shown, all mended before this entry closed: a school appeared and vanished in view at the start and end of its visit, tails beat backwards while it left, the eye did not follow the jellyfish's own movement, the clock's glow jumped at 19:00, the second hand's glow lay off its dot, the moon stood the wrong way up in some southern time zones, and two shaders used arithmetic that GLSL leaves undefined.
 
 What was tried and dropped, so that it is not tried again: a coral reef under Drift, and pictures or shapes in Glyphfall's rain. The operator refused both.
 

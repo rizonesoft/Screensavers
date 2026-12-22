@@ -172,3 +172,72 @@ LENS optimization: clean
 LENS design: findings
 HIGHEST: P2
 OVERALL: needs-attention
+
+## Round 3: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-22T02:31:59Z
+- Candidate: 9958758be7ffd7c76c148e4702b846cc0a42e993
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization, design
+- Lines: 57
+- Digest: 74104192551dbcbc
+
+## adversarial: approve
+
+## integration: needs-attention
+
+1. **P2.** Clock still displays the moon upside down in southern time zones. `design/screensavers.html:2036`
+
+   Path: A user opens the second-look Clock with the system time zone set to `Pacific/Niue`.
+
+   Evidence: ran `git show 9958758:design/screensavers.html | sed -n '2036p' | cat - <(echo 'console.log(Intl.DateTimeFormat().resolvedOptions().timeZone,south)') | TZ=Pacific/Niue node`. Output was `Pacific/Niue false`. The renderer consequently skips the rotation at line 2045, contrary to `design/SPEC.md:296`. Comparing the expression against `/usr/share/zoneinfo/zone.tab` also identifies `Asia/Pontianak` as missing.
+
+## source-defect: needs-attention
+
+2. **P2.** Drift tracks a fixed point instead of the moving jellyfish. `design/screensavers.html:1336`
+
+   Path: A user watches second-look Drift during the jellyfish visit.
+
+   Evidence: traced. `design/SPEC.md:288` requires the eye to follow the animal 1.2 seconds late. The jellyfish branch always supplies `[-.1,-8.6,-11.2]` to `see()`, although `jellyPose()` at lines 1045-1047 computes changing positions for all three animals. Reproduce by comparing the camera target with the three computed poses at 150 and 160 seconds. The target remains identical regardless of their movement.
+
+## consistency: needs-attention
+
+3. **P3.** Seven changed Markdown table rows exceed the repository's 120-character limit. `design/SPEC.md:11,14-16`, `docs/design-log.md:341`, `todo/01-savers/TODO-04-release.md:37-38`
+
+   Reproduction: Run `git diff ea2d477d 9958758b -- '*.md' | awk '/^\+\|/ && length > 121 {print length-1, $0}'`. The changed rows measure between 122 and 220 characters, including both release dependency rows flagged in the preceding review.
+
+## quality: needs-attention
+
+4. **P3.** Starfield supplies an unused time uniform to the cloud compositor. `design/screensavers.html:463,508`
+
+   Reproduction: Inspect `NEBMIX_FS` from lines 463-483. It declares `t` but never reads it. The caller nevertheless passes it on every draw.
+
+5. **P3.** Aurora's mist depth calculation contains a dead expression. `design/screensavers.html:1883`
+
+   Reproduction: Inspect `mist()`. The term `g.b*0.` contributes nothing to the depth calculation, which reads the land texture directly. It misleadingly suggests the incoming ground colour participates in determining depth.
+
+## optimization: approve
+
+## design: needs-attention
+
+6. **P2.** Drift's schools can appear and disappear inside the viewport at minute boundaries. `design/screensavers.html:879,1023`
+
+   Path: Normal second-look playback enters or finishes a fish species' 180-second visit.
+
+   Evidence: traced. `chooseCompany()` at lines 691-700 adds and removes entire species at minute boundaries. The second look disables the previous vertical displacement at line 1023 and substitutes a maximum retreat of 46 units. The projection at line 1370 retains geometry to approximately 100 units, while the fish shader at lines 931 and 1012 retains opaque bodies with nonzero colour contrast. Reproduce by comparing Drift immediately before and after 60 seconds, when the 140 sardines enter their visit. Their starting depth is approximately 60 units, inside the viewing volume. The school therefore materialises at finite visibility instead of entering continuously from the distance.
+
+7. **P3.** The browser's Save shortcut changes the preview. `design/screensavers.html:2239`
+
+   Reproduction: Open the design page and press Ctrl+S or Command+S. The handler accepts modified `s` keystrokes and toggles `secondLook` while enabling every living strength. Cancelling the browser's Save dialog leaves the preview changed.
+
+LENS adversarial: clean
+LENS integration: findings
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+LENS design: findings
+HIGHEST: P2
+OVERALL: needs-attention

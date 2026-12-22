@@ -460,7 +460,7 @@ void main(){vec2 s=(uv*2.-1.)*vec2(aspect,1)-heading;vec3 rd=normalize(vec3(s*.6
   x+=ds;if(x>24.)break;}
  sum+=T*dot(open*step(tl,vec4(24.)),gw)*vec3(.80,.90,1.);
  o=vec4(sum,T);}`
-const NEBMIX_FS=`in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 px,heading;uniform float aspect,roll,secondLook,rowsH,t;
+const NEBMIX_FS=`in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 px,heading;uniform float aspect,roll,secondLook,rowsH;
  // Stars too far to move: a grid of places, each with a star of its own brightness, thicker where the band is.
  vec3 dust(vec2 p,float n,float dens,float gain){vec2 q=p*n,i=floor(q);vec3 s=vec3(0);for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){vec2 c=i+vec2(x,y)-step(fract(q),vec2(.5));float a=h1(c+211.),b=h1(c+vec2(57.,911.)),m=h1(c+vec2(431.,77.)),k=h1(c+vec2(7.,1303.));if(m>dens)continue;
   vec2 at=c+.5+(vec2(a,b)-.5)*.8;float r=max(1.45/rowsH,.0007)*n*1.0,d=length(q-at);float mag=pow(m/max(dens,.001),7.);
@@ -505,7 +505,7 @@ function starfieldLive(q,w,h,t,aspect,speed,dist,roll,cx,cy){
  const cl=variant('clouds',FULL,HEAD+NOISE+NEBULA_FS)
  use(cl,{aspect,dist,roll,rows:neb.h,heading:[cx*aspect,cy]});gl.uniform1i(cl.u('vol'),6);full();gl.activeTexture(gl.TEXTURE0)
  into(q.hdr)
- use(variant('cloudmix',FULL,HEAD+NOISE+NEBMIX_FS),{src:neb.tex,px:[1/neb.w,1/neb.h],aspect,roll,secondLook,rowsH:h,t,heading:[cx*aspect,cy]});full()
+ use(variant('cloudmix',FULL,HEAD+NOISE+NEBMIX_FS),{src:neb.tex,px:[1/neb.w,1/neb.h],aspect,roll,secondLook,rowsH:h,heading:[cx*aspect,cy]});full()
  starMesh??=mesh([[[0,-1,1,-1,0,1,0,1,1,-1,1,1],2]],starSeeds)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
  const s=variant('star',HEAD+LIVESTAR_VS,HEAD+LIVESTAR_FS)
@@ -924,7 +924,7 @@ const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layou
   if(part>3.5&&part<4.5){float open=swim.z*(.20+.80*abs(turn)+.35*(1.-gait))+.05*sin(beat*.5+e.x*9.);q.z+=sign(a.z)*n.x*.11*open;q.y-=n.x*.03*open;}
   vec3 m=normalize(vec3(-nn.x,nn.y/depthVar,nn.z));m=normalize(vec3(m.x+slope*m.z,m.y,m.z-slope*m.x));
   W=c+size*(fw*q.x+up*q.y+sd*q.z);M=fw*m.x+up*m.y+sd*m.z;L=a;K=part;id=e.w;hue=e.z;scar=e.y;Fw=fw;Up=up;gl_Position=view(W);}`
-const LIVEFISH_FS=`in vec3 W,M,L,Fw,Up;in float K,id,hue,scar,lit;in vec2 fin;out vec4 o;uniform vec3 back,accent,shape,eyeAt;uniform vec4 look;uniform float mark;
+const LIVEFISH_FS=`in vec3 W,M,L,Fw,Up;in float K,id,hue,scar,lit;in vec2 fin;out vec4 o;uniform vec3 back,accent,shape,eyeAt;uniform vec4 look;uniform float mark,secondLook,age;
  vec2 scale(vec2 p){float row=floor(p.y);p.x+=.5*mod(row,2.);vec2 f=fract(p)-.5;float r=length(vec2(f.x+.28,f.y*1.05));return vec2((1.-smoothstep(.62,.80,r))*smoothstep(.30,.74,r),h1(floor(p)+40.));}
  float blot(vec2 p,float r){return 1.-smoothstep(r*.55,r,length(p));}
  void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye);if(K<.5)n=normalize(n-V*max(0.,dot(n,V)+.02));else if(dot(n,V)>0.)n=-n;
@@ -1009,7 +1009,8 @@ const LIVEFISH_FS=`in vec3 W,M,L,Fw,Up;in float K,id,hue,scar,lit;in vec2 fin;ou
    float clear=(1.-ray)*(1.-lead)*(.28+.30*smoothstep(.15,.95,out_))*(banner&&med>.5&&no<.5?.3:1.);c=mix(c*1.22,haze,clear)/1.22;
    // The skin's edge dips between the rays, deeply between the spines of a first back fin.
    float edge=(tail>.5?max(out_,abs(fin.y*2.-1.)):out_)+(1.-smoothstep(.2,.9,wave))*(.035+.16*spiny)*(1.-smoothstep(.5,1.2,w));alpha=1.-smoothstep(.95,1.,edge);}
-  o=vec4(mix(haze,c*1.22,exp(-x*vec3(.080,.046,.038))),alpha);}`
+  float seen=secondLook>0.?smoothstep(0.,12.,age)*(1.-smoothstep(168.,180.,age)):1.;
+  o=vec4(mix(haze,c*1.22,exp(-x*vec3(.080,.046,.038))*seen),alpha*min(1.,seen*4.));}`
 function drawLiveFish(cam,q,company,PATH,VIEW,LIT,shy){
  if(!liveFish){liveFish={};for(const k of KINDS)if(k.mode==='fish')liveFish[k.id]=makeFishLive(k)}
  const f=variant('fish',HEAD+WATER+PATH+VIEW+LIVEFISH_VS,HEAD+NOISE+WATER+LIT+LIVEFISH_FS)
@@ -1333,7 +1334,7 @@ function drift(t){
   for(const {kind:k,age} of chooseCompany(t)){
    if(k.mode==='manta'){const m=mantaPose(age-1.2,t);if(m)see(m.at,ease01(17.3,31,age)*(1-ease01(41,54,age)))}
    else if(k.mode==='turtle'){const m=turtlePose(age-1.2,t);if(m)see(m.at,ease01(41.3,68,age)*(1-ease01(112,140,age)))}
-   else if(k.mode==='jelly')see([-.1,-8.6,-11.2],.55*ease01(10,40,age)*(1-ease01(140,170,age)))}
+   else if(k.mode==='jelly'){const m=k.pods.map(p=>jellyPose(p,age-1.2,t-1.2,k.size).at);see([0,1,2].map(i=>m.reduce((a,p)=>a+p[i],0)/m.length),.55*ease01(10,40,age)*(1-ease01(140,170,age)))}}
   const n=max(1,sum);yaw+=.70*ty/n;pitch+=.63*tp/n;for(let i=0;i<3;i++)eye[i]+=[.34,.30,.34][i]*mv[i]/n
   eye[0]+=1.1*sin(t*.029);eye[2]+=-1.2+1.1*sin(t*.023+2)
  }
@@ -1880,7 +1881,7 @@ function aurora(t){present((w,h)=>{
   c=mix(c,haze*g.a,clamp(depth*.84+.24*exp(-max(y,0.)*38.),0.,1.));return vec4(c,g.a);}
  uniform float fine,secondLook;
  // Cold air lies on the water at the foot of the land and in the gaps between the ranges. It takes the colour of the sky above it.
- vec4 mist(vec2 u,vec4 g){vec3 d=look(u);if(d.y<-.002)return g;float x=u.x*lens.x/lens.y*2.,depth=g.a>.01?g.b*0.+texture(land,u).b/max(texture(land,u).a,.001):1.;
+ vec4 mist(vec2 u,vec4 g){vec3 d=look(u);if(d.y<-.002)return g;float x=u.x*lens.x/lens.y*2.,depth=g.a>.01?texture(land,u).b/max(texture(land,u).a,.001):1.;
   float n=fbm(vec2(x*1.7+t*.006,d.y*15.-t*.004)),m2=fbm(vec2(x*4.1-t*.010,d.y*34.+5.));
   float bank=exp(-max(d.y-.030*n,0.)/(.014+.040*n))*smoothstep(.22,.58,n+.35*(m2-.5))*mix(.34,1.,smoothstep(.05,.6,depth));
   float up=(d.y-.075-.03*n)/.022,veil=exp(-up*up)*smoothstep(.46,.74,m2+.35*(n-.5))*smoothstep(.25,.7,depth)*.75;
@@ -2033,7 +2034,7 @@ function hourLight(day){let i=0;while(day>=HOURS[i+1][0])i++;const a=HOURS[i],b=
 // 0 new, .5 full: from the new moon of 6 January 2000, 18:14 UTC, and the mean month. Right to within about half a day.
 const moonAge=d=>{const p=(d.getTime()/864e5-10962.7597)/29.530588853;return p-floor(p)}
 // South of the equator the moon is seen the other way up.
-const south=/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane|Lubumbashi|Luanda|Blantyre|Bujumbura|Kigali|Dar_es_Salaam|Nairobi|Kinshasa|Brazzaville)$|America\/(Argentina\/|(Buenos_Aires|Cordoba|Rosario|Catamarca|Jujuy|Mendoza|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Guayaquil|Sao_Paulo|Bahia|Recife|Fortaleza|Maceio|Belem|Santarem|Araguaina|Cuiaba|Campo_Grande|Manaus|Porto_Velho|Porto_Acre|Rio_Branco|Eirunepe|Noronha)$)|Asia\/(Jakarta|Makassar|Ujung_Pandang|Jayapura|Dili)$|Atlantic\/(South_Georgia|Stanley|St_Helena)$|Indian\/(Antananarivo|Mauritius|Reunion|Mayotte|Comoro|Mahe|Chagos|Christmas|Cocos|Kerguelen)$|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Pago_Pago|Samoa|Rarotonga|Tahiti|Marquesas|Gambier|Pitcairn|Easter|Noumea|Efate|Guadalcanal|Port_Moresby|Bougainville|Norfolk|Nauru|Funafuti|Wallis|Fakaofo|Enderbury|Kanton|Galapagos)$|Australia\/|Antarctica\/|Brazil\/|Chile\/|NZ)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
+const south=/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane|Lubumbashi|Luanda|Blantyre|Bujumbura|Kigali|Dar_es_Salaam|Nairobi|Kinshasa|Brazzaville)$|America\/(Argentina\/|(Buenos_Aires|Cordoba|Rosario|Catamarca|Jujuy|Mendoza|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Guayaquil|Sao_Paulo|Bahia|Recife|Fortaleza|Maceio|Belem|Santarem|Araguaina|Cuiaba|Campo_Grande|Manaus|Porto_Velho|Porto_Acre|Rio_Branco|Eirunepe|Noronha)$)|Asia\/(Jakarta|Pontianak|Makassar|Ujung_Pandang|Jayapura|Dili)$|Atlantic\/(South_Georgia|Stanley|St_Helena)$|Indian\/(Antananarivo|Mauritius|Reunion|Mayotte|Comoro|Mahe|Chagos|Christmas|Cocos|Kerguelen)$|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Pago_Pago|Samoa|Rarotonga|Tahiti|Marquesas|Gambier|Pitcairn|Easter|Noumea|Efate|Guadalcanal|Port_Moresby|Bougainville|Norfolk|Nauru|Funafuti|Wallis|Fakaofo|Enderbury|Kanton|Niue|Galapagos)$|Australia\/|Antarctica\/|Brazil\/|Chile\/|NZ)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
 function moonWindow(r,lam){
  const R=.150*r,y=.43*r,lx=cos(lam),ly=sin(lam),p=moonAge(now)
  g.save();g.translate(0,y)
@@ -2236,7 +2237,7 @@ document.onkeydown=e=>{
  if(e.target.matches('select,textarea'))return
  if(e.key==='Escape')closeScene()
  if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=silkLive?0:1;secondLook=0;force=true}
- if(e.key==='s'||e.key==='S'){secondLook=1-secondLook;silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=1;force=true}
+ if((e.key==='s'||e.key==='S')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){secondLook=1-secondLook;silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=1;force=true}
  if(active<0)return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){active=(active+(e.key==='ArrowLeft'?5:1))%6;force=true}
  if(e.code==='Space'){e.preventDefault();pause()}

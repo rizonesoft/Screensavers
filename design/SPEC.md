@@ -8,12 +8,12 @@ This is the contract between the design and the programs. `screensavers.html` dr
 
 | Saver | Standing on 2026-12-17 | Binding |
 | --- | --- | --- |
-| Silk | Approved by the operator; living Silk accepted 2026-12-20; second look accepted 2026-12-22 | Picture and motion |
+| Silk | Approved; living Silk accepted 2026-12-20, second look 2026-12-22 | Picture and motion |
 | Glyphfall | Approved, colour `#248CFF`; living rain accepted 2026-12-21 | Picture and motion |
-| Clock | Approved; living clock accepted 2026-12-21; second look accepted 2026-12-22 | Picture and motion |
-| Aurora | Accepted as the import baseline; winter land accepted 2026-12-20; second look accepted 2026-12-22 | Picture and motion |
-| Starfield | Fewer clouds, the import baseline; living star clouds accepted 2026-12-21; second look accepted 2026-12-22 | Picture and motion |
-| Drift | Import baseline; living sea life accepted 2026-12-21; second look accepted 2026-12-22 | Picture; motion until the school is simulated |
+| Clock | Approved; living clock accepted 2026-12-21, second look 2026-12-22 | Picture and motion |
+| Aurora | Import baseline; winter land accepted 2026-12-20, second look 2026-12-22 | Picture and motion |
+| Starfield | Import baseline; living clouds accepted 2026-12-21, second look 2026-12-22 | Picture and motion |
+| Drift | Import baseline; living sea accepted 2026-12-21, second look 2026-12-22 | Picture; motion until simulated |
 
 The operator's own words are requirements, and a change that brings back what they refused is a defect:
 
@@ -285,11 +285,11 @@ Accepted 2026-12-22 for Silk, Aurora, Drift, Starfield and Clock, after the oper
 
 **Aurora** (`curtains` and `shore`). Rays come in bundles with quiet sheet between them. Red stands above the green only over strong rays, and violet lies at the foot. The land takes 1.75 and 1.65 times the sky's light and stays dark. Mist lies on the water at the foot of the far ranges. A rowing boat with one lantern crosses the fjord in 420 seconds; it is 0.027 of the picture's height long, and its light has a broken reflection in the water.
 
-**Drift, the eye** (`drift`). The eye turns to the manta, the turtle or the jellyfish that is there, 1.2 seconds late, and drifts up to 0.34 of the way to it. It never turns faster than 4 degrees a second and never jumps. Soft specks float within 4.2 of the glass.
+**Drift, the eye** (`drift`). The eye turns to the manta, the turtle or the middle of the jellyfish that are there, 1.2 seconds late, and drifts up to 0.34 of the way to it. It never turns faster than 4 degrees a second and never jumps. Soft specks float within 4.2 of the glass.
 
 **Drift, the turtle** (`limb` in `TURTLE_VS`). Each flipper grows out of the body from a shoulder inside the shell's edge and is followed outwards in 12 steps, each with its own lift and sweep. The root lifts by 0.03 and the tip by 0.63 radians, so the arm bends and never passes through the shell. The scales are dark with dull seams. No flipper has sun gloss, and its skin's direction is read on the blade and never at the edge or the tip: that point has none, caught the sun and glowed.
 
-**Drift, the fish** (`place2`, `along`, `loop_`, `seat` in `LIVEFISH_VS`). A school swims one long loop at an even speed, and hunters go 1.5 times as fast. Each fish keeps a place of its own, spread evenly through the school and measured in the sea's directions, so the inner fish of a turn never swims backwards. It pushes and glides in turns of 2.6 to 6.6 seconds. The tail beats once for every 0.67 of a body length swum, measured as 0.52 to 0.86 with the drift between neighbours. A school comes out of the distance and goes back into it over 30 seconds, and never rises from below; that way is part of the distance its tail beats for, so no tail ever beats backwards. Lengths and depths are as in "Drift". This course is the page's stand-in for the simulation: where a painter draws the simulated school of `todo/01-savers/TODO-03-living-scenes.md` §1 to §4, the simulation gives the places, and the gear between beat and distance and the arrival out of the distance hold there too. Some fish still brush past each other in the page; §2 is what ends that.
+**Drift, the fish** (`place2`, `along`, `loop_`, `seat` in `LIVEFISH_VS`). A school swims one long loop at an even speed, and hunters go 1.5 times as fast. Each fish keeps a place of its own, spread evenly through the school and measured in the sea's directions, so the inner fish of a turn never swims backwards. It pushes and glides in turns of 2.6 to 6.6 seconds. The tail beats once for every 0.67 of a body length swum, measured as 0.52 to 0.86 with the drift between neighbours. A school comes out of the distance and goes back into it over 30 seconds, taking on the water's colour in the farthest 12 so that none appears or vanishes, and never rises from below; that way is part of the distance its tail beats for, so no tail ever beats backwards. Lengths and depths are as in "Drift". This course is the page's stand-in for the simulation: where a painter draws the simulated school of `todo/01-savers/TODO-03-living-scenes.md` §1 to §4, the simulation gives the places, and the gear between beat and distance and the arrival out of the distance hold there too. Some fish still brush past each other in the page; §2 is what ends that.
 
 **Starfield** (`cloudmix` and `star`). A star is a point at cruise and a streak only in warp: the streak's length is times 0.10 below a speed of 3.6 and 1.35 above 7.4. The far band is a Milky Way made of small stars in three sizes with dark lanes. Clouds run from deep colour where thin to a pale heart. They are no larger, nearer or more numerous than in "The living star clouds".
 
