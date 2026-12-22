@@ -13,7 +13,7 @@ This is the contract between the design and the programs. `screensavers.html` dr
 | Clock | Approved; living clock accepted 2026-12-21 | Picture and motion |
 | Aurora | Accepted as the import baseline; winter land accepted 2026-12-20 | Picture and motion |
 | Starfield | Fewer clouds, the import baseline; living star clouds accepted 2026-12-21 | Picture and motion |
-| Drift | Import baseline; living sea life accepted 2026-12-21 | Picture; motion until the school is simulated |
+| Drift | Import baseline; the dive accepted 2026-12-22 | Picture and motion |
 
 The operator's own words are requirements, and a change that brings back what they refused is a defect:
 
@@ -26,8 +26,8 @@ The operator's own words are requirements, and a change that brings back what th
 - Drift: "The size of the fish is not the problem." Keep the lengths and distances below.
 - Drift: "The fish has no depth now. All the same brightness; should some not be darker?" Light belongs to a place.
 - Drift: "needs collision detection and proper physics with realistic lighting and fish movement".
-- Drift: "pay special attention to drift (every fish, movement, and realism)" (2026-12-20). Answered in the design by "The living sea life" below, which he accepted on 2026-12-21; the painters are still to be done: the same file, §25 to §27.
-- Drift: "the fin rendering is still incorrect, and it looks like some fish got a texture downgrade. Also, it should look like the real fish it is imitating. The Mantar and Turtle still can be much improved." (2026-12-21, of the first living pass). The second pass answered the fins and the skin of the six fish; what is still short of each of the four is required work: the same file, §28 to §31.
+- Drift: "pay special attention to drift (every fish, movement, and realism)" (2026-12-20), and "the fin rendering is still incorrect, and it looks like some fish got a texture downgrade. Also, it should look like the real fish it is imitating. The Mantar and Turtle still can be much improved." (2026-12-21). Answered by "The dive" below; what may still be short of these words is checked and built in `todo/01-savers/TODO-05-drift-dive.md` §4 to §7.
+- Drift: not all kinds at once, "always something new when you look at the screen", no "transitions" between scenes but "the camera move into a scene", "scenes should never be the same" (2026-12-22). Answered in the design by "The dive" below, which he approved before the last three were in it; the painters are still to be done: `todo/01-savers/TODO-05-drift-dive.md`.
 - All six: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." (2026-12-21). "Enhancement passes" below is the rule.
 - Drift: "let's remove the logo completely". No saver carries a logo, a name or any other text but Clock's time and Glyphfall's signs.
 
@@ -125,7 +125,7 @@ Imported 2026-12-20. The operator said "the mountains are pixelated and look unr
 
 ## Drift
 
-A live sea from twelve metres down: the sun through moving water, shafts, and a rotating cast of nine kinds of sea life chosen by the minute (3 kinds scheduled per minute, 3 to 5 visible kinds over any rolling two-minute window, never all 9 in one frame), all defined in one unified `KINDS` table. Drift has no logo (operator, 2026-12-17).
+The approved sea, which the page draws at `driftLive` 0 and which goes on proving the painters; the saver itself becomes "The dive" below. A live sea from twelve metres down: the sun through moving water, shafts, and a rotating cast of nine kinds of sea life chosen by the minute (3 kinds scheduled per minute, 3 to 5 visible kinds over any rolling two-minute window, never all 9 in one frame), all defined in one unified `KINDS` table. Drift has no logo (operator, 2026-12-17).
 
 | Kind | Group | Count | Length | Path / motion |
 | --- | --- | --- | --- | --- |
@@ -146,37 +146,98 @@ A live sea from twelve metres down: the sun through moving water, shafts, and a 
 - **Light belongs to a place.** Each fish's `lit` is the product of three things: in a shaft or not, under its neighbours or not, and its own tone. Its underside is dark. Distance takes it into the water's colour. Fish against the sun are darker. At any moment a school must hold both bright silver and near-dark fish.
 - `turtle`, `jelly`, `manta`: slow swimmers with distinct rowing, pulsing-rise, and wing-beat motion. (Updated 2026-12-17 by `D01 T03 §14`; downstream sections `D01 T02 §1`, `D01 T02 §12`, `D01 T02 §13`, `D01 T02 §14`, `D01 T01 §12` were not yet stamped so none were reopened.)
 
-### The living sea life
+### The dive
 
-Imported 2026-12-21. The operator asked for "every fish, movement, and realism" (2026-12-20). He saw a first pass as a before and after video and said: "the fin rendering is still incorrect, and it looks like some fish got a texture downgrade. Also, it should look like the real fish it is imitating. The Mantar and Turtle still can be much improved." He chose "Another Drift pass now", saw the second pass beside the first and the approved one (`docs/design-log.md`, 2026-12-21) and said "Bring it in". The page draws it when `driftLive` is 1 (open the page with `#living`, or press L, which also turns the living Silk and the winter land on) and draws the approved sea life alone when it is 0, which it is until the painters draw the living one (`todo/01-savers/TODO-03-living-scenes.md` §25 to §27). The water, the shafts, the specks, the nine kinds, their counts, lengths, paths and the minute's company are as approved. The living kinds add no program: `variant(id, vs, fs)` compiles a second source under the names `fish`, `manta`, `turtle` and `jelly`, so the page keeps its 24 program names. The page's `LIVE`, `STATIONS`, `makeFishLive`, `LIVEFISH_VS`, `LIVEFISH_FS`, `makeRayLive`, `MANTA_VS`, `MANTA_FS`, `makeTurtleLive`, `TURTLE_VS`, `TURTLE_FS`, `makeJellyLive`, `JELLY_VS`, `JELLY_FS`, `mantaPose`, `turtlePose`, `jellyPose`, `liveReaches`, `drawLiveFish` and `drawLiveSlow` are the exact text; what follows is what a painter must keep.
+Imported 2026-12-22. It takes the place of the living sea life of 2026-12-21, whose fish, manta, turtle and jellyfish are gone from the page but for the manta's and the jellyfish's shapes. The operator asked on 2026-12-22 for "a few more fish types/species, som sharks, and a few surprises", for new and old kinds "as close to the original as possible, including textures, proportions", with movement and environment studied; said "Not all species should be shown at once. This is a Screensaver, so there should always be something new when you look at the screen", "The turtle I think needs the most work", "Try and make the reef as realistic as possible", "And sea plants and life on the reef. Coral and sea anneonomies, clown fish, and fish in-between the rocks. But make it high quality and as realistic as possible"; saw two before and after videos and said "I approve. So fix the glow and the rock first." With the same words he set the rule of this section: "is it possible for the Screensaver not to have "transitions" between scenes. But to have the camera move into a scene. Also, scenes should never be the same".
 
-Each kind imitates one real animal, and must be recognisable as it:
+The page draws the dive when `driftLive` is 1 (open the page with `#living`, or press L) and the approved sea alone when it is 0, which it is until the painters draw the dive (`todo/01-savers/TODO-05-drift-dive.md`). It needs a half-float colour target (`HDR` in the page); without one the page draws the approved sea. `driftSeed` is the run's seed (12345, or `#seed=N`), and `driftMood` holds one mood for a picture to be compared ('' lets the day go by). The page's text is the exact source; what follows is what a painter must keep, and where to read it.
 
-| Kind | Animal | Recognised by |
+**The rules that are his.**
+
+- One swim, never a cut and never a fade: no picture is ever a mix of two scenes, and the viewer's place, heading and height are continuous to their second derivative but for the bounds below.
+- The viewer moves into each place: it comes out of the haze, is entered, and is left behind in the haze.
+- No two places are the same: a place is dealt from the run's seed and its own number, and each start of the saver takes a new seed.
+- Never all kinds at once: at a place at most two kinds at home and one visitor, and at most one school on the way between two places.
+- Realistic: each kind can be named as its animal, in shape, skin, proportion and movement.
+
+**Where things are.** Metres and seconds; x runs along the reef, y up with the surface at 0, z towards the viewer, the reef at negative z.
+
+| Page source | What it makes |
+| --- | --- |
+| `chance`, `dealt`, `chapterOrder`, `sceneOf` | the deal: which place, who is home, who visits, the rock's numbers |
+| `glideTo`, `viewIn`, `diveAt`, `diveCam` | the viewer's way |
+| `formsAt`, `inSight` | the rock's numbers near the viewer, and the places drawn |
+| `MOODS`, `moodAt`, `toneAt`, `dayAt` | the light of the hour |
+| `CAST`, `makeCast` | nineteen animals from outlines |
+| `CAST_FLEX`, `SCHOOL_VS`, `SINGLE_VS`, `CAST_FS` | their swimming and their skins |
+| `SCHOOLS`, `VISITS`, `poseOn`, `rolled` | what each does |
+| `REEF`, `GROUND_FS`, `LAND_VS`, `LAND_FS`, `SKIN`, `REEFLIGHT` | the reef's rock |
+| `makeCorals`, `SPOT_VS`, `CORAL_VS`, `CORAL_FS` | the colonies on it |
+| `makeTiny`, `TINY_VS`, `TINY_FS` | small fish over the coral |
+| `GROWS`, `outcropPlan`, `GLAND_VS`, `GLAND_FS` | gardens, pinnacles and meadows |
+| `makeGardenShapes`, `PLACED_VS`, `PLACED_FS`, `gardenLife` | what grows and lives there |
+| `makeTurtleCast`, `TURTLE_VS`, `TURTLE_FS`, `turtleCast` | the green turtle |
+| `makeRayLive`, `MANTA_VS`, `MANTA_FS`, `mantaCast` | the reef manta |
+| `makeJellyLive`, `JELLY_VS`, `JELLY_FS`, `jellyPose` | the sea nettles |
+| `BUBBLE_VS`, `BUBBLE_FS`, `dolphinBreath` | the dolphins' breath |
+| `DIVE_WATER_FS`, `DIVE_SHAFTS_FS`, `DIVE_SPECKS_VS`, `DIVE_LIT` | the water, its light and its specks |
+| `drawCast`, `drawReef`, `drawGarden`, `castProgram` | the order of drawing |
+
+- **The deal.** `chance(a, b)` is whole-number: `n = (a * 1597334677) ^ (b * 3812015801) ^ ((seed - 12345) * 668265263)`, then `n = (n ^ n >> 15) * 2246822519`, `n ^= n >> 13`, `n *= 3266489917`, and `(n ^ n >> 16) / 2^32`, all in unsigned 32 bits. `dealt(deck, n, salt)` shuffles a deck once a round by sorting on `chance(round * 64 + i, salt)`, round 0 included, and gives card `n`; a card that would come twice running across two rounds goes to the back of its round.
+- **Places.** `LEG` 108 s, `SPACE` 75 m, `PLACES` 24 to a chapter of 1,800 m. A chapter begins and ends with `blue`; the 22 between are dealt from `HABITATS` (garden 5, slope 4, wall 3, canyon 3, pinnacle 3, meadow 2, blue 2) so that no kind of place comes twice running but the two blues where chapters meet. The run's first place is the second of its chapter, and its middle is at `FIRST` 26 s; place `k` has its middle at `26 + 108 k`. Its homes and its visitor are dealt from `HOMES` and `GUESTS` by how many places of that kind came before; a second home comes in 42 of 100; `quiet` means no visitor. `way` is the school on the swim to the next place, 78 in 100.
+- **Why a chapter is 1,800 m.** At its end x starts again at 0 (`base`), so that numbers stay small enough for 32-bit floats. The wave map repeats every 18 m, its turned copies every 900 m (this is why `DIVE_WATER_FS` reads one at 0.30 where the approved water has 0.31), and the specks' box every 22.5 m, so nothing moves on the screen when it happens; the reef is out of sight there, because both sides are blue.
+- **The viewer.** `viewIn(place, s)` gives place and target for a slow move of its own in each kind of place, `s` seconds from its middle: close round an anemone with its clownfish, looking down on it by at most about 26 degrees, round a pinnacle, along a canyon's floor, up the foot of a wall, low over the grass, along a slope, up towards the surface in the blue. `diveAt` melts the moves of two neighbours into one swim: `glideTo` (a speed that rises over the first 30 percent, holds, and falls over the last 30) over `TRAVEL` 62 s for the place, and a longer, softer one that starts 13 s earlier for the target, so that the viewer looks ahead before it goes and has turned to a place when it gets there. On the way it swings out by up to 1.6 m and rises or dips. Over an outcrop it is lifted, softly, to stay clear. `diveCam` adds a lean into turns of at most 0.07 rad.
+- **Bounds of the way**, held by `node tools/check_dive_route.mjs`: at most 2.3 m/s, 1 m/s² and 10 degrees a second; at least 0.9 m from any outcrop and 2.2 m from the bare wall; 2,000 places in a row all different. Measured on seeds 12345, 7, 99 and 2026 over 90 minutes each: 2.11 m/s, 0.52 m/s², 9.21 degrees a second, 1.24 m and 2.38 m at worst.
+- **End of sight.** Everything fades into the water between 46 and 62 m (`SIGHT` 62) and below 19 m of depth to nothing at 40 m, with the shafts' glow rising to full in the same span, so that no edge of the world is ever seen and nothing pops in or out. Places within `SIGHT + 44` m are drawn, an animal within `SIGHT` plus 0.6 of its length.
+- **Rock.** A sheet of 280 x 150 cells, 128 m long, that slides with the viewer in whole cells: up the wall from 19 m below the crest, over it and 34 m back. Its large shape is `wall`, sines times the numbers of `FORMS` melted between places (`formAt`): how much reef, how high the crest, how near, how deep the grooves, a knoll, and sand. A canyon has a second sheet facing the first (`wallSide` -1). Relief comes from one baked tile of 1024 x 1024 (`GROUND_FS`: height, colony, how far inside it, large noise), read from the three axes and melted by the slope (`relief`, `facing`, `planeAt`), so that it is never drawn out on a cliff: this is the cure for the smeared rock he was told of. The painter reads the mounds as they were raised and the fine marks as the raised face lies (`skinAll`, two readings at most).
+- **What grows.** Six colonies in `reef.corals`: 170 tables, 330 staghorns, 126 fans, 32 barrel sponges, 190 whips, 300 lettuce corals, on a belt of 124 m that repeats round the viewer. Where each stands is worked out once a frame per colony into a table of 512 x 24 half floats (`SPOT_VS`), never per point. Soft kinds lean in a swell of about seven seconds. 870 small orange, blue and dark fish hang over the coral and draw in to it when something large passes (`alarm`).
+- **Outcrops.** `outcropPlan` lays out the groups of `GROWS` (33 for a garden, 24 for a pinnacle, 7 for a meadow) by a whole-number generator from the place's number: a garden (three large anemones, five species' worth of coral, clams, sponges, weed), a pinnacle, a meadow of 320 tufts of grass on rippled sand. The garden's and the meadow's back runs into the reef; a pinnacle stands alone. An outcrop's rock has the same relief at 9 and 30 m tiles.
+- **Its own animals.** Five clownfish at the first anemone and three at the others, close over the tentacles; eight chromis over each of up to four staghorns; one moray in its hole, breathing, that draws back when something large passes.
+- **The light of the hour.** Eight moods; a day is nine stretches of 400 s, the last 150 s of each melting into the next: six by day in a new order each time (reef, ocean, noon, cloud, bloom, ocean), then evening, night and dawn. A mood is a colour for the water (`day`), one for sunlight (`sunTone`), the sun's height (`high`), one for the shafts (`rayTone`) and `night`. The hour goes by while the viewer swims; it is never a scene change.
+- **Night.** Plankton burns blue where something swims: 26 sets of 700 specks, lit inside up to twelve reaches (`stir`, the nearest first), a tenth of the rest faintly, and a film of light along an animal's back and fins (`night` in `CAST_FS`, `TURTLE_FS`, `MANTA_FS`). This is the cure for the glow that was too faint.
+- **Strength 0** is the approved picture, pixel for pixel.
+
+**Each kind is one animal,** and must be told as it by someone who is not told its name.
+
+| Kind | Animal | Told by |
 | --- | --- | --- |
-| `yellowline` | Yellowtail amberjack, *Seriola lalandi* | spindle body, gold stripe eye to tail, yellow forked tail |
-| `jack` | Giant trevally, *Caranx ignobilis* | steep head, deep chest, sickle fins, scutes by the tail |
-| `sardine` | Pilchard, *Sardinops sagax* | slim silver body, row of dark spots, gill cover rays |
-| `barracuda` | Great barracuda, *Sphyraena barracuda* | pike body, two small back fins far apart, low dark blotches |
-| `bannerfish` | Schooling bannerfish, *Heniochus diphreutes* | flat body, two black bands, white pennant, yellow fins |
-| `tuna` | Yellowfin tuna, *Thunnus albacares* | torpedo body, yellow sickle fins and finlets, gold band |
-| `manta` | Reef manta ray, *Mobula alfredi* | pointed wings, white spotted belly, five gill slits a side |
-| `turtle` | Green turtle, *Chelonia mydas* | teardrop shell of rayed plates, small scaled head, long flippers |
-| `jellyfish` | Sea nettle, genus *Chrysaora* | scalloped bell, four frilled arms, 24 thin tentacles |
+| amberjack | *Seriola lalandi* | spindle body, gold stripe, yellow forked tail |
+| trevally | *Caranx ignobilis* | steep head, dark specks, sickle fins, scutes by the tail |
+| sardine | *Sardinops sagax* | slim silver body, one row of dark spots |
+| barracuda | *Sphyraena barracuda* | pike body, bars above, blotches below, two small back fins far apart |
+| bannerfish | *Heniochus diphreutes* | two black bands, white pennant, yellow fins |
+| tuna | *Thunnus albacares* | torpedo, long yellow sickles, yellow finlets |
+| fusilier | *Caesio teres* | blue body, yellow from the back to the tail |
+| mahi | *Coryphaena hippurus* | blunt head, blue sail along the whole back, gold flank with blue specks |
+| sailfish | *Istiophorus platypterus* | bill, high blue sail raised in the hunt, dark as it strikes |
+| remora | *Echeneis naucrates* | dark band from snout to tail, disc on its head |
+| clownfish | *Amphiprion ocellaris* | orange, three white bands edged with black |
+| chromis | *Chromis viridis* | small, pale green blue, forked tail |
+| moray | *Gymnothorax*, spotted | long yellow brown body with dark spots, gaping |
+| reefshark | *Carcharhinus amblyrhynchos* | grey, dark rear edge to the tail, five gill slits |
+| hammerhead | *Sphyrna lewini* | wide scalloped head, high back fin, some rolled on their side |
+| whaleshark | *Rhincodon typus* | flat wide head, white spots and lines, ridges along the flank |
+| dolphin | *Tursiops truncatus* | beak, grey cape, tail beating up and down |
+| mola | *Mola mola* | a head with two tall fins, no tail, scalloped rear edge |
+| humpback | *Megaptera novaeangliae* | knobbed head, white fins a third of its length, throat pleats |
+| turtle | *Chelonia mydas* | blotched teardrop shell, one pair of scales between the eyes, long flippers |
+| manta | *Mobula alfredi* | pointed wings, white spotted belly, five gill slits a side |
+| jellyfish | *Chrysaora* | scalloped bell, four frilled arms, thin tentacles |
 
-- **Why.** The approved fish were one tube with flat fins on it, the manta a kite, the turtle a dome with paddles and the jellyfish a cap with strands, and every fish swam as a copy of its neighbour. The first living pass gave them real outlines but lost the approved skin: it dropped the light that faces the eye and the scales' glint, so the fish went dark blue and smooth, and its fins were flat opaque shapes. The second pass is what the page holds.
-- **Body.** A fish is lofted through the 12 `STATIONS` (0 to 0.86 of its length) from three outlines in `LIVE`: the back `top`, the belly `bot` and the half width `wid`, read as Catmull-Rom curves and never under 0.0015. Its section is a superellipse of power `flat` (2.1 to 2.8): flat sided, not an ellipse. The body is 34 rings of 22 points, ring `i` at `0.86 * (i / 34)^1.25`.
-- **Fins as parts.** Every point carries its part: 0 body, 2 tail, 3.0, 3.1 and 3.2 the fins on the midline in the order of `med`, 4 pectoral, 5 finlet, 6 pelvic. A fin's points carry their place on the fin (along, across) where the body's carry the normal. A midline fin is `[start, length, height, sweep, front, fall, rear, side, curl]`: it rises over `front` of its length, falls over `fall` to `rear` of its height, leans back by `sweep`, and the bannerfish's first one curls back by `curl * H * v^2`, which is its pennant. The tail is a fan from the root, `[root, reach, power, spread]`, forked or crescent by the power. The tuna has 8 finlets a side from 0.635, 0.026 apart.
-- **Fin skin.** A fin is rays with clear skin between them: the rays are lines along the fin that fade before they are finer than a pixel (by `fwidth`), the leading edge is solid, the skin between rays mixes towards the water's colour, and the rear edge is scalloped by the rays in the alpha. Only the trevally, the barracuda and the tuna have a spiny first back fin, drawn as separate spines. The yellowfin's second back fin, anal fin and finlets are gold, the finlets with dark tips; the bannerfish's soft back fin and tail are yellow and its pennant white.
-- **Skin.** The approved fish's light is kept: `fill = (0.30, 0.62, 0.76) * (0.035 + 0.30 * nv^1.5) * (0.10 + 0.90 * lit) * (1 - 0.75 * against)` and `c = alb * (S * (nl * 1.25 + 0.10) + fill + ambient(up) * 0.35 * (0.5 + 0.5 * n.y))`, the mirror of the water around it with the scales' glint `(0.7 + 0.7 * sc.x)`, the sun's glints, and the approved eye. Scales are drawn on every fish, sized by `fine_` (pilchard 0.80, yellowfin 1.5, barracuda 1.5, bannerfish 1.2, the others 1.0) and weighted by `strong`. Each kind has its own marks: the amberjack's gold stripe and yellow rear, the trevally's scutes along the rear lateral line and black specks, the pilchard's row of dark spots and gill cover rays, the barracuda's chevrons and low blotches, the bannerfish's two black bands, eye bar and yellow rear, the yellowfin's golden band and pale belly lines; then a lateral line, scars, gill cover, cheek and jaw.
-- **Light belongs to a place,** as approved: `lit = mix(0.30, 1.15, cover) * mix(0.42, 1.75, beam) * (0.70 + 0.60 * tone)` with `beam = smoothstep(0.55, 1.10, focus(c, 3.2))`, and the underside is dark, `c *= mix(0.30, 1.12, smoothstep(-1.0, 0.30, y))`.
-- **Movement.** A fish's place is its path, plus milling, wander and surge of its own (`swim` = wander, milling, pectoral spread, tail stiffness), then moved out of up to four reaches. Its heading keeps `0.10 * size` of the path's direction and its pitch is held to 0.26 of its level speed, so a hunter never stands on its nose where the school turns. It banks and bends into turns and swims in bursts and glides, `gait = 0.40 + 0.60 * smoothstep(-0.3, 0.5, sin(0.43 t + 40 e.z) + 0.5 * sin(0.19 t + 17 e.x))`. The soft fins ripple, `0.012 * n.y * sin(1.6 * beat - 7 * n.x + 10 * e.x) * gait`; the tail's lobes trail the root, `0.030 * n.x^2 * sin(ph - 1.1) * stiffness * gait`; the pectorals open in turns and while gliding. Hunters keep half as much room again between them as the approved rows gave (`crowd` times 1.5).
-- **Giving way.** `liveReaches` gives the fish up to four spheres, the manta's (radius 1.9), the turtle's (1.5) and each jellyfish's (1.25 times its size), as `shy0` to `shy3`. A fish inside one is moved straight out, from distance `r` to `r + 0.55 * R * k^2` with `k = 1 - r / R`.
-- **Manta.** `makeRayLive`: two wing surfaces of 72 by 24 cells, a tail of 6 by 24 and two head fins of 16 by 12; the mesh carries `(u, v, part)` alone and `MANTA_VS` shapes it. The wings are pointed and swept back with a hollow rear edge and a thick body between them; they beat as a wave that runs out to the tips, `b = beat - 2.0 * s^1.3`, and the tips trail and curl; it glides between beats. `mantaPose`: the pass takes ages 16 to 54, `beat = 1.30 t + 0.5 * sin(0.23 t)`. Belly: white, shading to dark grey along the rear edge and the tips, with dark spots of two sizes behind the gills and round the middle, five curved gill slits a side with pale lips and a dark mouth; it is lit by where the skin faces, darkest where it faces straight down. Head fins: dark outside, white inside. The back, seen only at the wings' edges, is near black with pale shoulder bars.
-- **Turtle.** `makeTurtleLive`: the shell's top (44 by 30), its underside (30 by 20), neck and head as one loft (20 by 18), each flipper as an upper and a lower skin so that it has thickness (front 22 by 8, hind 12 by 6), and a tail (6 by 8). `turtlePose`: it crosses during ages 40 to 140 and comes down past the eye so that its shell shows; a stroke takes the first 78 percent of each 4.4 s and it glides for the rest. The front flippers are long blades with a bend at the wrist that beat down and back with the leading edge turned down and come forward feathered; the hind ones are short rounded paddles that trail and steer; the head looks about and nods with the stroke. Shell: five plates down the middle, four a side and a ring of edge plates, each with soft grooves, rays from its middle and dark flecks. Head and flippers: dark plates, paler at their middles, set in paler skin, larger along a flipper's leading edge, cream underneath; a horn beak and a dark eye in a pale ring. The sun reaches it as moving dapple, `S *= mix(0.55, 2.3, smoothstep(0.50, 1.15, focus(W, 3.2)))`.
-- **Jellyfish.** `makeJellyLive`: an outer and an inner bell skin (26 by 48 each) so that the jelly between them shows as thickness, a scalloped edge of 16 lobes, four frilled mouth arms (44 by 6) and 24 thin tentacles (36 cells) of lengths 1.5 to 2.6. The bell squeezes and opens every 3.9 s and the animal rises on the squeeze, `jellyLift`.
-- Measured 2026-12-21 on the page's own script and shaders, replayed call for call on Mesa llvmpipe and not yet in a browser (§25 does that): at strength 0 the page equals the page before this change in every pixel at 38, 215, 290 and 390 seconds, and Silk, Aurora and Starfield at 38 seconds likewise; at strength 1, 7.6, 3.4, 4.3 and 5.8 percent of the pixels differ by more than 2 steps at those four times; a frame at 1920 x 1080 takes 651 ms against 521 ms at 38 s (manta, amberjack, trevally), 413 against 381 at 215 s and 360 against 358 at 390 s; the page still has 24 program names.
-- Known limits, told to the operator before he accepted it: the animals still look drawn, not photographed; the manta is little changed from the first pass and the turtle only a little better, so neither yet meets "much improved" (§31); the turtle's scale lines are plain and its hind flippers flat (§31); the pilchard's tail shows no rays at its size (§28); the bannerfish's and the yellowfin's scales are finer and fainter than the approved fish's (§29); two hunters can still overlap now and then (§2); nothing was seen in a browser or on a graphics card (§25).
+**Movement, from measurements of the animals.** The numbers in the page follow these, and a pass that changes one changes it towards the source.
+
+| Animal | What was measured | Source |
+| --- | --- | --- |
+| Green turtle | a stroke of 4.2 s in five stages, 20, 19, 19, 28 and 14 percent | PMC9622894 |
+| Whale shark | 0.58 to 0.81 m/s, 0.35 to 0.65 beats a second | doi 10.3389/fmars.2015.00064 |
+| Ocean sunfish | both fins together, 0.31 to 0.56 a second, 0.4 to 0.7 m/s | PMC2562982 |
+| Sailfish | sail up and body dark before a strike; they take turns | PMC4043100, PMC5124094 |
+| Humpback | about one beat in 4 s and 2 m/s at 11 m long | NSF PAR 10163006 |
+| Dolphin | the flukes swing a fifth of the body's length | Fish 1993; Rohr and Fish 2004 |
+| Hammerhead | great hammerheads swim rolled on their side | doi 10.1038/ncomms12289 |
+
+- **Measured** 2026-12-22 in Chromium's software renderer. At strength 0 the page equals the page before this change in every pixel at 3, 38, 140, 345 and 490 seconds, and Silk, Aurora, Starfield and Glyphfall at 38 seconds too. No flash was found in the scenes filmed.
+- **Known limits, told to him or found since.** Never timed on a graphics card. Up close a few coral heads are drawn out where a mound is steep, and small rows of dark cups mark where two mounds meet. The manta's belly is lit nearly flat and its mouth has no depth. The schools keep to set paths and are not yet the simulated school of `engine/school.c`. No photographs of adult mahi-mahi, sailfish, dolphins or humpbacks under water were to hand, so these four rest more on descriptions. The passes of `todo/01-savers/TODO-05-drift-dive.md` start from this list.
 
 ## Starfield
 

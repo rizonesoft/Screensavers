@@ -314,3 +314,44 @@ What was tried and dropped on the way, so that it is not tried again: the sunray
 Not done: nothing was drawn in a browser, by the CPU painter or on a graphics card. The cause of the rough rim is not found. The cost is not timed. The date is English only in the page, and §11's work on the system's language is parked on the SDK.
 
 Assets: the living clock uses no picture and no file that is not already here. Everything is drawn: the page draws with its two embedded faces of Selenium, which are in the page, and the CPU painter with `engine/clock_type.h` (regenerated as the first lines of `tools/make_clock_type.py` say, from a host build) and `engine/clock_tables.h` (made by `tools/clock_tables.py`). No new letter is used, so `engine/clock_type.h` is unchanged. If the CPU painter wants tables for the conic gradients, the blurs or the rays, they are better made by the tool that implements §41, in `tools/clock_tables.py`, because their steps and lengths depend on how it computes angles and blurs in fixed point, which is its choice; §41 holds each part to a double-precision copy of the page instead. The stand-in that drew these mockups is not in the repo: it is the planner's scratch, it is not a browser, and §40 replaces it with one.
+
+## 2026-12-22: The dive for Drift (`D01 T05 §1`)
+
+Operator words (2026-12-22): "Add a few more fish types/species, som sharks, and a few surprises. Also, for the new and old species and fish, study current images and get it as close to the original as possible, including textures, proportions, etc. Study/research the movement and the environment and study movies etc." Then: "Not all species should be shown at once. This is a Screensaver, so there should always be something new when you look at the screen", "Also study/research the environment and improve that", "The turtle I think needs the most work", "Try and make the reef as realistic as possible", "And sea plants and life on the reef. Coral and sea anneonomies, clown fish, and fish in-between the rocks. But make it high quality and as realistic as possible." He was shown two before and after videos with the faults named (a night glow too faint, rock smeared up close, four animals drawn without photographs, never timed on a graphics card) and said: "I approve. So fix the glow and the rock first." He then asked that the plan be good enough for Sonnet 5.6 to build from, and set the last rule: "is it possible for the Screensaver not to have "transitions" between scenes. But to have the camera move into a scene. Also, scenes should never be the same". What follows this rule was made after his approval and is shown to him with this entry.
+
+In `design/screensavers.html` behind `driftLive`, in place of the living sea life of 2026-12-21, whose fish, turtle and sources are gone from the page. `design/SPEC.md` "The dive" is the contract, `todo/01-savers/TODO-05-drift-dive.md` the work.
+
+One swim, 134 to 242 seconds in steps of 12, from a garden to a pinnacle:
+
+![The swim](design-log/drift-dive/swim-134-242.jpg)
+
+| Place | Picture |
+| --- | --- |
+| Garden with anemones and clownfish, 112 s | ![Garden](design-log/drift-dive/drift-dive-112-large.jpg) |
+| Pinnacle with manta rays and reef sharks, 242 s | ![Pinnacle](design-log/drift-dive/drift-dive-242-large.jpg) |
+| Canyon, 674 s | ![Canyon](design-log/drift-dive/drift-dive-674-large.jpg) |
+| Meadow with a turtle and sharks, 782 s | ![Meadow](design-log/drift-dive/drift-dive-782-large.jpg) |
+| Blue water, a humpback and her calf, 890 s | ![Blue](design-log/drift-dive/drift-dive-890-large.jpg) |
+| Slope with a whale shark, 1970 s | ![Slope](design-log/drift-dive/drift-dive-1970-large.jpg) |
+| Evening, sailfish at a ball of sardines, 2402 s | ![Evening](design-log/drift-dive/drift-dive-2402-large.jpg) |
+| Night, dolphins in glowing plankton, 2942 s | ![Night](design-log/drift-dive/drift-dive-2942-large.jpg) |
+
+The sixteen 960 x 540 pictures `drift-dive-<seconds>.png` were drawn by `draw` of `design/check_preview.py` in Chromium with its software renderer, so §1 can take them for reference frames. `animals/` holds each of the 22 animals alone and eight strips of one stroke, from `python3 tools/dive_closeup.py`.
+
+- The rock, fixed: its relief and its marks were laid along the sheet, so they were drawn out wherever the rock is steep. They are now read from three axes and melted by the slope.
+- The glow, fixed: 26 sets of specks for 24, larger and seen farther, blue and not white, a film of light on the animals' own skins, and the nearest twelve reaches lit in place of the first twelve.
+- No transitions: the viewer stood still while animals came by and the reef slid past at 0.115 m/s. It now swims 75 m from place to place in 62 seconds and moves slowly while it stays. Every animal belongs to a place in the water and is met there.
+- Never the same: seven kinds of place, dealt with their rock, colonies, animals, light and way in from the seed and the place's number. 2,000 places in a row are all different for four seeds.
+- Added on the way, not asked for: canyons, pinnacles and seagrass meadows; kinds of place that hold the animals that live there; a day that goes evening, night, dawn; a school that keeps the viewer company between two places; clouds overhead.
+
+Measured 2026-12-22 in Chromium's software renderer:
+
+- Strength 0 against the page before, 640 x 360: Drift at 3, 38, 140, 345 and 490 seconds and Silk, Aurora, Starfield and Glyphfall at 38 seconds equal in every pixel.
+- The way over 90 minutes for seeds 12345, 7, 99 and 2026: at most 2.11 m/s, 0.52 m/s², 9.21 degrees a second; at least 1.24 m from an outcrop and 2.38 m from the bare wall.
+- Cost of a frame on two processor cores, no graphics card: 2.4 to 2.8 s at 160 x 90, 5 to 8 s at 960 x 540. Working out each colony's place once a frame took a third off it. On a graphics card it was not timed (§23).
+
+What was tried and dropped on the way, so that it is not tried again: a camera that turns to the next place as it leaves (it turned 14 degrees a second on arrival; the target now starts 13 seconds before the viewer); places held by a frame of their own with a fade between them (that is a transition); garden outcrops as free pillars (from the side they looked like cake stands; they are spurs of the reef now); a meadow as a flat-topped outcrop (a planter; it is now wide and runs into sand); glitter on the animals at night from fine noise (it read as white dust; it is now broad and slow); relief laid by one unrolled map over an outcrop (fur on its sides).
+
+Assets: the dive uses no picture and no texture file. Its geometry is `engine/dive_mesh.c`, made by `node tools/dive_mesh.mjs` from the page's own builders: 39 models, each whole and reduced with neighbours, 4.5 MB in the program. Made again it gives the same bytes, it compiles with `clang -std=c11 -Wall -Wextra`, and no index or neighbour is out of range. No painter reads it yet. It takes the place of `engine/living_mesh.c`, which no painter read either. The ground tile is drawn by the page at start; §3 bakes a small one for the CPU painter.
+
+Sources studied, for movement: green turtle strokes (PMC9622894), whale shark swimming (doi 10.3389/fmars.2015.00064), ocean sunfish (PMC2562982), sailfish hunting (PMC4043100, PMC5124094), humpback swimming (NSF PAR 10163006), dolphin flukes (Fish 1993; Rohr and Fish 2004), hammerheads on their side (doi 10.1038/ncomms12289); for light and water: Snell's window and the flicker of sunlight with depth; for shape and colour: field photographs of most species on iNaturalist, looked at and never copied. Of adult mahi-mahi, sailfish, dolphins and humpbacks under water no photograph was to hand.

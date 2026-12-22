@@ -191,7 +191,7 @@ function full(){gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)}
 const pools=new Map()
 // A driver reset drops every GPU object: forget them and the next frame builds them again.
 glc.addEventListener('webglcontextlost',e=>e.preventDefault())
-glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();cloudNoise=nebulaNoise=sea=fishMesh=fishMeshes=liveFish=liveSlow=turtleMesh=jellyMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
+glc.addEventListener('webglcontextrestored',()=>{programs={};pools.clear();castMesh=reef=castSlow=bubbles=outcropSheet=null;outcrops.length=0;cloudNoise=nebulaNoise=sea=fishMesh=fishMeshes=turtleMesh=jellyMesh=rayMesh=snowMesh=starMesh=peaks=peaksBase=skyMesh=glyphs=null;for(const e of ['EXT_color_buffer_float','EXT_color_buffer_half_float'])gl.getExtension(e);force=true})
 function pool(w,h){
  const key=w+'x'+h;let q=pools.get(key)
  if(q){pools.delete(key);pools.set(key,q);return q}
@@ -761,224 +761,14 @@ const PATH=`
 uniform vec4 lane;uniform vec4 span;
 vec3 path(float s){return vec3(lane.x*sin(s*span.x+span.w),lane.y+span.y*sin(s*span.x*1.37+span.w*2.1),lane.z+lane.w*sin(s*span.x*.73+span.w*1.7));}
 `
-// ---- The living Drift (driftLive): the same nine kinds, drawn and moved as animals. 0 draws the approved sea life.
-let driftLive=/living/.test(location.hash)?1:0,liveFish=null
+// ---- The living Drift (driftLive): the dive. 0 draws the approved sea.
+let driftLive=/living/.test(location.hash)?1:0
 // A second source for a program that exists: no new program, the painters branch on the strength.
 function variant(id,vs,fs){const key=id+'~live';if(!programs[key]){const keep=programs[id];delete programs[id];programs[key]=program(id,vs,fs);delete programs[id];if(keep)programs[id]=keep}return programs[key]}
-// Each living kind: the back's, the belly's and the flank's outline along the body (12 stations, snout to the tail's root, in body lengths),
-// then its fins. med: [start, length, height, sweep, front, fall, rear, side] for each fin on the midline (side 1 back, -1 belly).
-const STATIONS=[0,.03,.08,.15,.25,.35,.45,.55,.65,.75,.82,.86]
-const LIVE={
- yellowline:{top:[.006,.030,.058,.085,.108,.118,.116,.102,.078,.050,.030,.024],bot:[.004,.024,.050,.078,.102,.112,.108,.092,.068,.044,.028,.024],
-  wid:[.004,.022,.040,.054,.062,.062,.056,.046,.034,.022,.013,.010],flat:2.3,
-  med:[[.30,.44,.052,.55,.10,.50,.42,1],[.58,.22,.040,.60,.14,.40,.35,-1]],finlets:0,
-  pec:[.235,.150,.026,.22],pel:[.34,.070,.016],tail:[.030,.120,1.45,.135],eye:[.070,.018,.0125],swim:[.30,.050,.35,1.]},
- jack:{top:[.010,.052,.094,.132,.160,.168,.158,.132,.094,.054,.026,.018],bot:[.006,.030,.062,.096,.126,.138,.132,.110,.078,.046,.024,.018],
-  wid:[.006,.028,.046,.060,.068,.066,.058,.046,.032,.019,.011,.009],flat:2.6,
-  med:[[.33,.12,.045,.50,.30,.40,.10,1],[.46,.36,.125,.90,.10,.17,.16,1],[.50,.32,.105,.90,.10,.17,.16,-1]],finlets:0,
-  pec:[.255,.250,.030,.16],pel:[.36,.075,.018],tail:[.020,.160,1.75,.190],eye:[.085,.030,.0150],swim:[.45,.030,.30,1.]},
- sardine:{top:[.004,.022,.042,.060,.074,.078,.074,.064,.050,.034,.022,.018],bot:[.004,.024,.046,.066,.082,.086,.080,.068,.050,.034,.022,.018],
-  wid:[.003,.016,.028,.038,.044,.044,.040,.033,.024,.016,.010,.008],flat:2.2,
-  med:[[.40,.13,.050,.45,.28,.45,.10,1],[.66,.10,.020,.50,.25,.45,.20,-1]],finlets:0,
-  pec:[.215,.110,.016,.20],pel:[.44,.050,.012],tail:[.028,.105,1.30,.105],eye:[.062,.012,.0120],swim:[.34,.070,.30,1.]},
- barracuda:{top:[.004,.014,.026,.038,.048,.052,.052,.048,.040,.030,.022,.018],bot:[.004,.018,.032,.044,.054,.058,.056,.050,.040,.030,.022,.018],
-  wid:[.003,.012,.022,.030,.036,.038,.036,.032,.026,.018,.012,.010],flat:2.2,
-  med:[[.40,.07,.042,.45,.30,.40,.08,1],[.66,.085,.050,.80,.14,.22,.14,1],[.67,.085,.045,.80,.14,.22,.14,-1]],finlets:0,
-  pec:[.225,.095,.014,.18],pel:[.40,.050,.012],tail:[.030,.100,1.25,.100],eye:[.110,.010,.0105],swim:[.40,.020,.25,1.]},
- bannerfish:{top:[.008,.030,.074,.176,.266,.300,.290,.240,.160,.080,.034,.026],bot:[.007,.026,.066,.140,.208,.240,.236,.196,.130,.066,.032,.026],
-  wid:[.006,.024,.038,.048,.054,.054,.050,.042,.030,.018,.011,.009],flat:2.8,
-  med:[[.270,.075,.520,.35,.50,.70,.00,1,1.25],[.36,.44,.095,.45,.22,.60,.55,1],[.46,.34,.105,.45,.22,.60,.55,-1]],finlets:0,
-  pec:[.250,.130,.030,.30],pel:[.33,.120,.024],tail:[.090,.012,1.00,.095],eye:[.090,.060,.0200],swim:[.30,.040,.75,1.]},
- tuna:{top:[.006,.034,.066,.096,.122,.132,.128,.110,.082,.046,.020,.012],bot:[.006,.036,.070,.102,.128,.138,.132,.112,.082,.046,.020,.012],
-  wid:[.005,.030,.056,.078,.094,.098,.092,.076,.054,.030,.014,.010],flat:2.1,
-  med:[[.30,.16,.070,.45,.16,.50,.08,1],[.50,.10,.135,1.00,.22,.26,.10,1],[.54,.10,.125,1.00,.22,.26,.10,-1]],finlets:8,
-  pec:[.245,.260,.026,.14],pel:[.34,.060,.016],tail:[.012,.150,2.40,.170],eye:[.075,.016,.0135],swim:[.40,.020,.20,1.6]},
-}
-function makeFishLive(kind){
- const D=LIVE[kind.id],P=[],N=[],K=[],SE=.86
- const cr=(Y,s)=>{let i=0;while(i<STATIONS.length-2&&s>STATIONS[i+1])i++;const f=max(0,min(1,(s-STATIONS[i])/(STATIONS[i+1]-STATIONS[i]))),a=Y[max(0,i-1)],b=Y[i],c=Y[i+1],d=Y[min(Y.length-1,i+2)]
-  return max(.0015,b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a))))}
- const top=s=>cr(D.top,s),bot=s=>cr(D.bot,s),wid=s=>cr(D.wid,s),E=D.flat
- // The body's section is flat sided like a real fish's, not an ellipse.
- const pt=(s,a)=>{const ca=cos(a),sa=sin(a),k=pow(pow(abs(ca),E)+pow(abs(sa),E),-1/E);return [s,(ca>0?top(s):bot(s))*ca*k,wid(s)*sa*k]}
- const put=(p,n,k)=>{P.push(...p);N.push(...n);K.push(k)}
- const nrm=(s,a)=>{const e=.004,p=pt(min(SE,s+e),a),q=pt(max(0,s-e),a),u=p.map((v,i)=>v-q[i]),g1=pt(s,a+.05),g2=pt(s,a-.05),v=g1.map((x,i)=>x-g2[i])
-  let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1,sg=n[1]*cos(a)+n[2]*sin(a)<0?-1:1;return n.map(x=>x/l*sg)}
- const R=34,C=22
- for(let i=0;i<R;i++)for(let j=0;j<C;j++){const s=[SE*pow(i/R,1.25),SE*pow((i+1)/R,1.25)],a=[j/C*TAU,(j+1)/C*TAU]
-  for(const [x,y] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]])put(pt(s[x],a[y]),nrm(s[x],a[y]),0)}
- const sheet=(f,nu,nv,k)=>{for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]])put(f((i+x)/nu,(j+y)/nv),[(i+x)/nu,(j+y)/nv,0],k)}
- // Tail: a fan from the root, forked or crescent by the outline's power.
- const [c0,cf,cp,ch]=D.tail,ph=top(SE)
- sheet((u,v)=>{v=2*v-1;const a=abs(v);return [SE-.010+u*(c0+cf*pow(a,cp)),v*(ph+ch*pow(u,.85)),0]},10,24,2)
- // Fins on the midline: a rise at the front, a fall behind it and a low rear, leaning back by the sweep.
- D.med.forEach(([s0,len,h,sweep,front,fall,rear,side,curl=0],no)=>{
-  const prof=u=>pow(min(1,u/front),.75)*(rear+(1-rear)*exp(-pow(max(0,u-front)/fall,1.5)))*(1-pow(u,7))
-  sheet((u,v)=>{const s=s0+len*u,H=h*prof(u);return [s+v*H*sweep+curl*H*v*v,side*((side>0?top(s):bot(s))*.93+v*H),0]},22,no||!curl?5:14,3+.1*no)})
- // Finlets: the row of small fins a tuna carries between its second fins and its tail.
- for(let i=0;i<D.finlets;i++)for(const side of [1,-1]){const s0=.635+i*.026
-  sheet((u,v)=>{const s=s0+.020*u;return [s+v*.014,side*((side>0?top(s):bot(s))*.95+v*.016*(1-u)*min(1,u/.25)),0]},3,2,5)}
- // Paired fins: the pectorals lie back along the flank, the pelvics under the chest.
- const [ps,pl,pc,po]=D.pec,[vs,vl,vc]=D.pel
- for(const d of [-1,1]){
-  sheet((u,v)=>{const c=pc*sin(PI*pow(u,.58))*(1-.45*u)+.003*(1-u);return [ps+pl*u*.93,-.18*bot(ps)-pl*u*(.20+.25*u)+(v-.5)*2*c,d*(wid(ps)*.92+pl*u*po)]},10,4,4)
-  sheet((u,v)=>{const c=vc*sin(PI*pow(u,.6))+.002;return [vs+vl*u*.9,-bot(vs)*.92-vl*u*.45+(v-.5)*2*c,d*(wid(vs)*.25+vl*u*.20)]},6,3,6)}
- const totalN=kind.schools.reduce((acc,sc)=>acc+sc.n,0)
- const poolSeeds=kind.id==='yellowline'?yellowlineSeeds:kindSeeds(totalN,kind.seed)
- let off=0
- return kind.schools.map(sc=>{const sl=poolSeeds.slice(off*8,(off+sc.n)*8);off+=sc.n;return mesh([[P,3],[N,3],[K,1]],sl)})
-}
-const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec4 r;layout(location=4)in vec4 e;
- uniform vec4 form,crowd,swim,shy0,shy1,shy2,shy3;out vec3 W,M,L,Fw,Up;out float K,id,hue,scar,lit;out vec2 fin;
- // Where this fish is at a time. It keeps its place in the school only loosely: it circles the school's middle slowly, one way or the other,
- // wanders about its place and surges along the way, so its neighbours keep changing.
- // A fish gives way to a big slow animal: inside the animal's reach it is moved out towards the reach's edge.
- vec3 dodge(vec3 p,vec4 o){vec3 d=p-o.xyz;float r=length(d),R=o.w;if(R<=0.||r>=R)return p;float k=1.-r/R;return o.xyz+d/max(r,.001)*(r+.55*R*k*k);}
- vec3 place(float tt){float s=tt-crowd.x*r.x;vec3 c=path(s),fw=normalize(path(s+.25)-path(s-.25)),sd=normalize(cross(fw,vec3(0,1,0)));
-  vec2 q=vec2(r.y+e.z,r.z+e.w)-1.;float w=(e.x-.5)*2.*swim.y*tt+e.w*6.2831853;q=mat2(cos(w),sin(w),-sin(w),cos(w))*q;
-  vec2 off=q*crowd.yz*(.8+.3*sin(s*.21));
-  off+=swim.x*form.x*vec2(sin(tt*.31+e.x*40.)+.6*sin(tt*.17+e.z*30.),.5*sin(tt*.27+e.y*40.)+.3*sin(tt*.13+e.w*20.));
-  vec3 p=c+sd*off.x+vec3(0,1,0)*off.y+fw*((r.w-.5)*crowd.w+swim.x*form.x*1.2*sin(tt*.15+e.y*50.));
-  return dodge(dodge(dodge(dodge(p,shy0),shy1),shy2),shy3);}
- void main(){float size=form.x*(.86+.28*e.x),depthVar=form.z*(.93+.14*e.y),h=.16;
-  vec3 c=place(t),p1=place(t+h),p0=place(t-h),vel=(p1-p0)/(2.*h),acc=(p1-2.*c+p0)/(h*h);float speed=length(vel);
-  // The fish faces the way it is going, rolls into its turns and bends its body into them.
-  // It never points far up or down, and where the school turns round it keeps a little of the school's way so that it never spins on the spot.
-  float s0=t-crowd.x*r.x;vec3 hv=vel+normalize(path(s0+.25)-path(s0-.25))*.10*size;float hl=length(hv.xz);hv.y=clamp(hv.y,-.26*hl,.26*hl);
-  vec3 fw=normalize(hv),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
-  float side=dot(acc,sd),turn=clamp(side*size/(speed*speed+.05)*1.4,-1.,1.),bank=clamp(side*.11,-.55,.55);
-  up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
-  vec2 q2=(vec2(r.y+e.z,r.z+e.w)-1.);float cover=smoothstep(-.75,.80,q2.y)*.70+.30*smoothstep(.1,.8,abs(q2.x));
-  float beam=smoothstep(.55,1.10,focus(c,3.2));lit=mix(.30,1.15,cover)*mix(.42,1.75,beam)*(.70+.60*e.x);
-  // Swimming: a wave runs down the body and grows towards the tail, the head answers a little, and the fish rests between bursts.
-  float gait=.40+.60*smoothstep(-.3,.5,sin(t*.43+e.z*40.)+.5*sin(t*.19+e.x*17.));
-  float beat=t*form.y*(.85+.3*e.y)+e.z*60.+.9*sin(t*.31+e.y*20.),u=a.x,st=swim.w;
-  float amp=(.011-.030*u+.112*pow(u,1.+st))*form.w*gait,dampdu=(-.030+.112*(1.+st)*pow(u,st))*form.w*gait,ph=beat-u*5.4/st;
-  float bend=amp*sin(ph)+.16*turn*u*u,slope=dampdu*sin(ph)-5.4/st*amp*cos(ph)+.32*turn*u;
-  fin=n.xy;vec3 nn=part>.5?vec3(0,0,1):n;
-  vec3 q=vec3(.42-u,a.y*depthVar,a.z+bend);
-  // Pectorals open when the fish turns or slows and scull a little; the fins on the midline follow the body.
-  if(part>2.5&&part<3.5)q.z+=.012*n.y*sin(beat*1.6-n.x*7.+e.x*10.)*gait;
-  if(part>1.5&&part<2.5)q.z+=.030*n.x*n.x*sin(ph-1.1)*form.w*gait;
-  if(part>3.5&&part<4.5){float open=swim.z*(.20+.80*abs(turn)+.35*(1.-gait))+.05*sin(beat*.5+e.x*9.);q.z+=sign(a.z)*n.x*.11*open;q.y-=n.x*.03*open;}
-  vec3 m=normalize(vec3(-nn.x,nn.y/depthVar,nn.z));m=normalize(vec3(m.x+slope*m.z,m.y,m.z-slope*m.x));
-  W=c+size*(fw*q.x+up*q.y+sd*q.z);M=fw*m.x+up*m.y+sd*m.z;L=a;K=part;id=e.w;hue=e.z;scar=e.y;Fw=fw;Up=up;gl_Position=view(W);}`
-const LIVEFISH_FS=`in vec3 W,M,L,Fw,Up;in float K,id,hue,scar,lit;in vec2 fin;out vec4 o;uniform vec3 back,accent,shape,eyeAt;uniform vec4 look;uniform float mark;
- vec2 scale(vec2 p){float row=floor(p.y);p.x+=.5*mod(row,2.);vec2 f=fract(p)-.5;float r=length(vec2(f.x+.28,f.y*1.05));return vec2((1.-smoothstep(.62,.80,r))*smoothstep(.30,.74,r),h1(floor(p)+40.));}
- float blot(vec2 p,float r){return 1.-smoothstep(r*.55,r,length(p));}
- void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye);if(K<.5)n=normalize(n-V*max(0.,dot(n,V)+.02));else if(dot(n,V)>0.)n=-n;
-  float against=pow(max(dot(V,sun),0.),3.);vec3 S=sunlight(W)*lit;float s=L.x,y=L.y/shape.x,near=1.-smoothstep(7.,19.,x);vec3 c;float alpha=1.;
-  // The approved fill: light the water throws back at the side a fish turns to the eye. Without it a flank is a dark shape.
-  vec3 fill=vec3(.30,.62,.76)*(.035+.30*pow(max(0.,-dot(n,V)),1.5))*(.10+.90*lit)*(1.-.75*against);
-  vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;
-  // Which animal this is: 0 yellowtail amberjack, 1 giant trevally, 3 pilchard, 5 great barracuda, 6 schooling bannerfish, 8 yellowfin tuna.
-  bool amber=mark<.5,trev=mark>.5&&mark<1.5,pilch=mark>2.5&&mark<3.5,cuda=mark>4.5&&mark<5.5,banner=mark>5.5&&mark<6.5,tuna=mark>7.5;
-  vec3 gold=vec3(.90,.66,.10);
-  if(K<.5){
-   // Scales as approved, in each kind's own size and strength: a pilchard's are large and loose, a tuna's too small to see but for its breast.
-   float fine_=pilch?.80:tuna?1.5:cuda?1.5:banner?1.2:1.0,strong=pilch?1.25:tuna?1.0+.3*(1.-smoothstep(.22,.42,s)):cuda?.75:1.0;
-   float head=1.-smoothstep(.19,.225,s);vec2 sc=scale(vec2(s*92.,L.y*104.)*fine_)*(1.-head)*near;
-   n=normalize(n+Fw*(sc.y-.5)*.34*strong*near*(1.-head)+Up*(sc.x-.3)*.16*strong*near);
-   // Skin: a dark back, a bright flank that shifts between cool and warm, a pale belly.
-   float top=smoothstep(-.04,.56,y+.05*sin(s*27.+id*9.)+.04*sin(s*61.+id*4.)),belly=1.-smoothstep(-.85,-.20,y);
-   vec3 tint=mix(vec3(.90,.96,1.06),vec3(1.08,.99,.90),hue),backC=back*tint;
-   vec3 silver=mix(vec3(.66,.74,.78),vec3(.82,.74,.68),.5+.5*sin(y*5.+s*9.+id*6.))*tint;
-   vec3 alb=mix(silver,backC,top);alb=mix(alb,vec3(.93,.95,.94),belly);
-   float body=smoothstep(.20,.26,s)*(1.-smoothstep(.80,.86,s));
-   if(amber){
-    // Yellowtail amberjack: a bronze yellow stripe from the eye to the tail, where the dark back meets the flank.
-    float ly=(y-.16-.10*sin(s*3.0))/.10;alb=mix(alb,gold,exp(-ly*ly)*smoothstep(.07,.20,s)*.90);alb=mix(alb,gold*.9,smoothstep(.80,.86,s)*.6);}
-   else if(trev){
-    // Giant trevally: plain silver grey under a dark back, a row of hard dark scutes along the rear of the lateral line, fine black specks above.
-    float sx=fract(s*46.)-.5,scute=(1.-smoothstep(.10,.34,abs(sx)))*(1.-smoothstep(.030,.075,abs(y-.02)))*smoothstep(.58,.64,s)*(1.-smoothstep(.83,.86,s));alb=mix(alb,vec3(.07,.08,.09),scute*.75);
-    vec2 g=vec2(s*60.,y*14.+30.);alb=mix(alb,vec3(.05,.06,.07),blot(fract(g)-.5-.5*(vec2(h1(floor(g)+3.),h1(floor(g)+9.))-.5),.20)*step(.80,h1(floor(g)+id*50.+17.))*smoothstep(.05,.30,y)*body*near*.7);
-    alb*=mix(1.,.82,head*smoothstep(-.2,.5,y));}
-   else if(pilch){
-    // Pilchard: a blue green back and a row of dark spots along the upper flank.
-    float k=s*26.,sp=blot(vec2(fract(k)-.5,(y-.30)*2.6),.30)*step(7.,floor(k))*step(floor(k),19.)*(.55+.45*h1(vec2(floor(k)+id*90.,3.)));alb=mix(alb,vec3(.05,.08,.10),sp*.80);
-    alb=mix(alb,vec3(.10,.30,.30)*tint,top*.35);
-    float gr=atan(y+.1,(s-.17)*9.),rad=smoothstep(.5,1.,sin(gr*14.))*(1.-smoothstep(.12,.21,s))*smoothstep(.09,.13,s);alb*=1.-.18*rad;}
-   else if(cuda){
-    // Great barracuda: dark chevrons across the upper side, a few black blotches low on the rear flank.
-    float ch=smoothstep(.35,.85,sin((s+.28*abs(y-.25))*118.))*smoothstep(.02,.30,y)*(1.-smoothstep(.80,1.,y))*body;alb*=1.-.42*ch;
-    vec2 g=vec2(s*9.+id*7.,0.);float bx=fract(g.x)-.5,by=y+.30+.25*(h1(vec2(floor(g.x),5.))-.5);alb=mix(alb,vec3(.03,.04,.05),blot(vec2(bx*.9,by*1.6),.34)*step(.45,h1(vec2(floor(g.x),11.)))*smoothstep(.45,.55,s)*(1.-smoothstep(.82,.86,s))*.85);}
-   else if(banner){
-    // Schooling bannerfish: white, two broad black bands that lean back, a dark bar through the eye, yellow at the rear.
-    float b1=1.-smoothstep(.0,.03,abs(s-.31-.07*y)-.052),b2=1.-smoothstep(.0,.03,abs(s-.61-.11*y)-.058),eyeb=(1.-smoothstep(.0,.02,abs(s-.075)-.016))*smoothstep(-.15,.25,y),snout=(1.-smoothstep(.02,.06,s))*smoothstep(-.1,.3,y);
-    alb=mix(vec3(.90,.91,.88),vec3(.030,.035,.045),max(max(b1,b2),max(eyeb*.9,snout*.6)));alb=mix(alb,gold,smoothstep(.72,.80,s+.07*y)*(1.-b2));}
-   else{
-    // Yellowfin tuna: a blue black back, a golden band along the flank, and broken pale lines down the silver belly.
-    float ly=(y-.10-.06*sin(s*3.2))/.13;alb=mix(alb,gold*vec3(1.,.95,.7),exp(-ly*ly)*smoothstep(.10,.24,s)*(1.-smoothstep(.70,.84,s))*.55);
-    float vl=smoothstep(.55,.95,sin(s*150.+2.*sin(y*9.)))*smoothstep(.2,.8,sin(y*38.+s*20.))*(1.-smoothstep(-.60,-.05,y))*body;alb=mix(alb,vec3(.98),vl*.35*near);}
-   // The lateral line, old scars, and the head: gill cover, cheek, mouth.
-   float sy=(y-.06-.30*pow(max(0.,.50-s),1.3))/.040,side=exp(-sy*sy)*smoothstep(.20,.24,s)*(1.-smoothstep(.80,.86,s));alb*=1.-.26*side*near*(banner?0.:1.);
-   float scx=(s-(.34+.32*scar))/.028,scy=(y-(.10-.35*id))/.25;alb=mix(alb,vec3(.78,.76,.72),exp(-(scx*scx+scy*scy))*step(.68,scar)*.28);
-   alb*=.92+.16*sc.y*strong;alb=mix(alb,alb*.84+vec3(.02),head*.5);
-   float hy=y,gx=(s-.215+.05*hy*hy)/.0055,gill=exp(-gx*gx)*(1.-smoothstep(.50,.85,abs(hy)));alb*=1.-.40*gill;
-   float px=(s-.150+.04*hy*hy)/.0038,pre=exp(-px*px)*step(abs(hy+.10),.40);alb*=1.-.22*pre;
-   float jx=(L.y+.20*shape.x+.36*s)/.0026,jaw=exp(-jx*jx)*(1.-smoothstep(.055,.075,s));alb*=1.-.75*jaw;
-   // Light as approved: the sun, the fill, the sky, the flank's mirror with each scale's glint, and a dark underside.
-   vec3 rf=reflect(V,n);float nv=max(0.,-dot(n,V)),fr=.30+.6*pow(max(0.,1.-nv),4.),shine=banner?.45:1.;
-   vec3 env=mix(ambient(normalize(vec3(rf.x,abs(rf.y)+.10,rf.z)))*1.9*(.25+.75*lit),S*.42,.35+.35*clamp(rf.y,0.,1.));
-   c=alb*(S*(max(dot(n,sun),0.)*1.25+.10)+fill+ambient(UP)*.35*(.5+.5*n.y));
-   c+=env*fr*(1.-.80*top)*(.7+.7*sc.x)*shine;c+=S*(pow(max(dot(rf,sun),0.),36.)*1.1+sc.x*pow(max(dot(rf,sun),0.),7.)*.55)*(1.-.5*top)*shine;
-   c*=mix(.30,1.12,smoothstep(-1.0,.30,y))*(.80+.28*pow(nv,1.4));
-   vec2 ep=(vec2(s,L.y)-eyeAt.xy)/eyeAt.z;float er=length(ep),flat_=step(.004,abs(L.z));
-   vec3 iris=mix(vec3(.78,.76,.62),vec3(.86,.62,.22),look.x*.6)*(S*.28+fill*.9);
-   c=mix(c,c*.35,(1.-smoothstep(1.05,1.35,er))*flat_*.7);c=mix(c,iris,(1.-smoothstep(.94,1.05,er))*flat_);c=mix(c,vec3(.002,.005,.009),(1.-smoothstep(.56,.66,er))*flat_);
-   c+=vec3(1.2)*(1.-smoothstep(.08,.22,length(ep-vec2(-.20,.26))))*flat_*near;
-  }else{
-   // Fins: a thin skin stretched over rays. The rays are dark lines, the skin between them lets the water show through and stops short of each ray's tip,
-   // and the leading edge is a firm spine. Nothing is stippled.
-   float tail=step(1.5,K)*step(K,2.5),pair=step(3.5,K)*step(K,4.5)+step(5.5,K),pelv=step(5.5,K),let_=step(4.5,K)*step(K,5.5),med=step(2.5,K)*step(K,3.5),no=floor((K-3.)*10.+.5);
-   float out_=tail>.5?fin.x:pair>.5?fin.x:fin.y,across=tail>.5?fin.y:pair>.5?fin.y:fin.x,count=tail>.5?34.:pair>.5?11.:let_>.5?3.:28.;
-   float w=fwidth(across*count),wave=.5+.5*cos(6.2831853*across*count),ray=mix(.35,smoothstep(.55,.95,wave),1.-smoothstep(.35,.90,w));
-   float lead=tail>.5?smoothstep(.80,1.,abs(fin.y*2.-1.)):pair>.5?1.-smoothstep(.0,.14,fin.y):1.-smoothstep(.0,.07,fin.x);
-   float spiny=med*step(no,.5)*((trev||cuda||tuna)?1.:0.);
-   // Each kind's fin colours.
-   vec3 dusk=back*1.5+.04,skin=dusk;
-   if(amber)skin=mix(dusk,gold,tail>.5?.85:.40);
-   else if(trev)skin=mix(dusk,vec3(.22,.24,.20),.5);
-   else if(pilch)skin=mix(dusk,vec3(.30,.36,.38),.6);
-   else if(cuda)skin=mix(vec3(.035,.045,.055),vec3(.70,.74,.74),(tail>.5||(med>.5&&no>.5))?smoothstep(.72,.95,out_):0.);
-   else if(banner)skin=pelv>.5?vec3(.03,.035,.04):(med>.5&&no<.5)?vec3(.88,.89,.86):mix(gold,vec3(.88,.89,.86),pair>.5?.5:0.);
-   else skin=(let_>.5||(med>.5&&no>.5))?mix(gold,vec3(.05,.05,.04),let_*smoothstep(.55,.9,out_)):vec3(.030,.045,.075);
-   float through=pow(max(dot(V,sun),0.),2.);
-   c=skin*mix(.95,.55,ray)*(S*(.30+.75*through)+fill*1.1+ambient(UP)*.35);
-   float clear=(1.-ray)*(1.-lead)*(.28+.30*smoothstep(.15,.95,out_))*(banner&&med>.5&&no<.5?.3:1.);c=mix(c*1.22,haze,clear)/1.22;
-   // The skin's edge dips between the rays, deeply between the spines of a first back fin.
-   float edge=(tail>.5?max(out_,abs(fin.y*2.-1.)):out_)+(1.-smoothstep(.2,.9,wave))*(.035+.16*spiny)*(1.-smoothstep(.5,1.2,w));alpha=1.-smoothstep(.95,1.,edge);}
-  o=vec4(mix(haze,c*1.22,exp(-x*vec3(.080,.046,.038))),alpha);}`
-function drawLiveFish(cam,q,company,PATH,VIEW,LIT,shy){
- if(!liveFish){liveFish={};for(const k of KINDS)if(k.mode==='fish')liveFish[k.id]=makeFishLive(k)}
- const f=variant('fish',HEAD+WATER+PATH+VIEW+LIVEFISH_VS,HEAD+NOISE+WATER+LIT+LIVEFISH_FS)
- const sm01=(e0,e1,v)=>{const x=max(0,min(1,(v-e0)/(e1-e0)));return x*x*(3-2*x)}
- gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
- for(const {kind:k,age} of company){
-  if(k.mode!=='fish')continue
-  const vis=sm01(0,12,age)*(1-sm01(168,180,age)),sinkY=26*(1-vis),D=LIVE[k.id]
-  for(let si=0;si<k.schools.length;si++){
-   const sc=k.schools[si],fm=liveFish[k.id][si];gl.bindVertexArray(fm.vao)
-   const lane=[sc.lane[0],sc.lane[1]-sinkY,sc.lane[2],sc.lane[3]],deep=max(...D.top)
-   // Hunters keep more room between them than the approved rows gave: half as much again along the way, across it and in depth.
-   const room=k.group==='hunter'?[sc.crowd[0]*1.5,sc.crowd[1]*1.5,sc.crowd[2]*1.5,sc.crowd[3]]:sc.crowd
-   use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane,span:sc.span,form:[sc.form[0],sc.form[1],1,sc.form[3]],crowd:room,swim:D.swim,mark:KINDS.indexOf(k),shy0:shy[0],shy1:shy[1],shy2:shy[2],shy3:shy[3],back:k.back,accent:k.accent,look:k.look,shape:[deep,0,0],eyeAt:D.eye})
-   gl.drawArraysInstanced(gl.TRIANGLES,0,fm.count,sc.n)
-  }
- }
- gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
-}
 // ---- The living slow swimmers: manta, turtle and jellyfish, each built and moved as the animal.
-let liveSlow=null
 const unit3=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)}
 const ease01=(e0,e1,v)=>{const x=max(0,min(1,(v-e0)/(e1-e0)));return x*x*(3-2*x)}
 // Where each one is. The page works these out once, so that the fish can give way to them.
-function mantaPose(age,t){const pass=(age-16)/38;if(pass<0||pass>1)return null;const s=pass*2-1,beat=t*1.30+.5*sin(t*.23)
- return {at:[-19*s,-6.6-1.1*cos(s*2.2)-.13*sin(beat),-10.5-2.2*s*s],fwd:unit3([-19,2.42*sin(s*2.2),-4.4*s]),beat,reach:1.9}}
-function turtlePose(age,t){const p=(age-40)/100;if(p<0||p>1)return null;const s=p*2-1
- // It rows a stroke and then glides: the stroke takes the first 78% of each 4.4 s. It comes down past the eye and close, so that its shell shows.
- const n=t/4.4,f=n-floor(n),g=min(1,f/.78),stroke=TAU*(floor(n)+g*g*(3-2*g))
- return {at:[18*s,-8.6-3.4*(1-s*s)+.25*sin(t*.22)+.05*sin(stroke-1.2),-7.6-4.2*s*s],fwd:unit3([.36,.136*s+.055*cos(t*.22),-.168*s]),stroke,reach:1.5}}
 const JELLYBEAT=3.9
 const jellyLift=p=>{p-=floor(p);return .24*(ease01(.02,.40,p)-p)}
 function jellyPose(pod,age,t,size){const [bx,by,bz,ph,sc]=pod,vis=ease01(0,18,age)*(1-ease01(162,180,age)),away=(age<90?-1:1)*(1-vis)*16.5,beat=t/JELLYBEAT+ph*.37
@@ -990,31 +780,6 @@ function makeRayLive(){
  for(let i=0;i<6;i++)for(let j=0;j<24;j++)cell(i,j,6,24,2)
  for(const k of [3,4])for(let i=0;i<16;i++)for(let j=0;j<12;j++)cell(i,j,16,12,k)
  return mesh([[P,3]])
-}
-function makeTurtleLive(){
- const P=[],N=[],K=[],Q=[]
- const put=(p,n,k,q)=>{P.push(...p);N.push(...n);K.push(k);Q.push(...q)}
- const cat=(X,Y,s)=>{let i=0;while(i<X.length-2&&s>X[i+1])i++;const f=max(0,min(1,(s-X[i])/(X[i+1]-X[i]))),a=Y[max(0,i-1)],b=Y[i],c=Y[i+1],d=Y[min(Y.length-1,i+2)]
-  return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))}
- const cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
- const grid=(f,nu,nv,k,out,uv)=>{const e=.004,nrm=(u,v)=>{const a=f(min(1,u+e),v),b=f(max(0,u-e),v),c=f(u,min(1,v+e)),d=f(u,max(0,v-e));let n=unit3(cross(a.map((x,i)=>x-b[i]),c.map((x,i)=>x-d[i])));const o=out(u,v);return n[0]*o[0]+n[1]*o[1]+n[2]*o[2]<0?n.map(x=>-x):n}
-  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){const u=(i+x)/nu,v=(j+y)/nv;put(f(u,v),nrm(u,v),k,uv(u,v))}}
- // Shell: a teardrop, widest ahead of the middle, domed above with a sharp rim, nearly flat below.
- const CS=[0,.04,.12,.25,.40,.55,.70,.82,.92,1],CW=[.085,.19,.28,.345,.365,.345,.29,.21,.11,.012],CT=[.035,.075,.118,.156,.172,.166,.14,.10,.055,.012],CB=[.03,.045,.058,.066,.07,.07,.06,.045,.03,.012]
- const lat=v=>sin((2*v-1)*PI/2)
- const top=(s,v)=>{const z=lat(v),w=max(.004,cat(CS,CW,s));return [.44-.94*s,cat(CS,CT,s)*pow(max(0,1-pow(abs(z),2.3)),.62),w*z]}
- const bot=(s,v)=>{const z=lat(v),w=max(.004,cat(CS,CW,s));return [.44-.94*s,-cat(CS,CB,s)*pow(max(0,1-pow(abs(z),3.2)),.5),w*z]}
- grid(top,44,30,0,()=>[0,1,0],(s,v)=>[s,lat(v)])
- grid(bot,30,20,1,()=>[0,-1,0],(s,v)=>[s,lat(v)])
- // Neck and head: one loft from the shell's front to the beak.
- const HS=[0,.12,.25,.40,.52,.64,.78,.90,1],HV=[.050,.052,.056,.072,.082,.078,.060,.034,.008],HH=[.066,.062,.060,.074,.083,.078,.058,.032,.010],HY=[-.015,-.012,-.008,0,.006,.008,.004,-.004,-.012]
- const head=(u,v)=>{const a=v*TAU,c=cos(a);return [.40+.36*u,cat(HS,HY,u)+max(.004,cat(HS,HV,u))*c*(c>0?1:.86),max(.004,cat(HS,HH,u))*sin(a)]}
- grid(head,20,18,2,(u,v)=>[0,cos(v*TAU),sin(v*TAU)],(u,v)=>[u,v])
- // Flippers: the painter shapes and rows them, the mesh carries only where on the flipper a point is.
- for(const sg of [1,-1])for(const face of [1,-1]){grid(()=>[face,0,0],22,8,3*sg,()=>[1,0,0],(u,v)=>[u,v]);grid(()=>[face,0,0],12,6,4*sg,()=>[1,0,0],(u,v)=>[u,v])}
- // Tail: a short cone under the shell's rear.
- grid((u,v)=>{const a=v*TAU,r=.034*(1-u)+.002;return [-.47-.17*u,-.030-.02*u+r*cos(a),r*sin(a)]},6,8,5,(u,v)=>[0,cos(v*TAU),sin(v*TAU)],(u,v)=>[u,v])
- return mesh([[P,3],[N,3],[K,1],[Q,2]])
 }
 function makeJellyLive(){
  const P=[],N=[],K=[],Q=[]
@@ -1032,147 +797,6 @@ function makeJellyLive(){
  for(let a=0;a<24;a++){const ang=(a+.5*rnd())/24*TAU,len=1.5+1.1*rnd(),sd=rnd(),nu=36;for(let i=0;i<nu;i++)for(const [x,y] of quad)put([ang,len,sd],[0,0,0],3,[(i+x)/nu,2*y-1])}
  return mesh([[P,3],[N,3],[K,1],[Q,2]])
 }
-const MANTA_VS=`layout(location=0)in vec3 a;uniform float size,beat;uniform vec3 at,fwd;out vec3 W,M,L;
- // A reef manta's outline: long pointed wings swept back, a hollow trailing edge, a thick body in the middle, a straight mouth between two head fins.
- // The wings beat as a wave that runs out to the tips, which trail and curl, and the animal glides between beats.
- vec3 body(float u,float v,float k){float s=abs(u),sg=u<0.?-1.:1.;
-  if(k>2.5){float g=k>3.5?1.:-1.,r=.054*(1.-.60*v)*(1.-.5*v*v*v),an=u*PI,roll=.10*sin(beat*.5+g);return vec3(.340+.20*v,-.020-.050*v*v+r*cos(an)+roll*v*.05,g*(.150-.085*v*v)+r*.45*sin(an));}
-  if(k>1.5){float r=.013*(1.-v)+.0015,an=u*PI;return vec3(-.36-.80*v,.02+r*cos(an)+.035*v*sin(beat*.8-v*3.),r*sin(an)+.05*v*v*sin(beat*.5-v*2.));}
-  float su=(s-.17)/.06,le=.40-.60*pow(s,1.55)-.07*pow(s,5.)+.05*exp(-su*su)-.030*(1.-smoothstep(.05,.14,s)),te=-.42+.11*s+.17*sin(PI*pow(s,.8));te=mix(te,le,smoothstep(.70,1.,s)*.95);te=min(te,le-.004);
-  float x=mix(le,te,v),prof=pow(max(0.,4.*v*(1.-v)),.6)*(1.25-.6*v);
-  float th=(.100*pow(max(0.,1.-s),1.5)+.004*(1.-s))*prof+(k>0.?.085:.040)*exp(-s*s/.050)*prof*(1.-.35*v);
-  float b=beat-2.0*pow(s,1.3),glide=.62+.38*sin(beat*.21+1.);
-  float y=.40*glide*pow(s,1.55)*sin(b)+.07*s+.11*glide*s*(v-.35)*cos(b)+.07*glide*pow(s,4.)*sin(b-.9)+.006*sin(beat*2.-s*9.+v*5.)*smoothstep(.6,1.,v)*s;
-  float z=s*(1.-.09*s*s*(1.+sin(b)));return vec3(x,y+k*th,sg*z);}
- void main(){float k=a.z;vec3 p=body(a.x,a.y,k);float e=.008;vec3 du=body(min(1.,a.x+e),a.y,k)-body(max(-1.,a.x-e),a.y,k),dv=body(a.x,min(1.,a.y+e),k)-body(a.x,max(0.,a.y-e),k);
-  vec3 n=normalize(cross(du,dv)+vec3(0,1e-6,0));if(abs(k)<1.5&&n.y*k<0.)n=-n;
-  vec3 f=fwd,up=normalize(vec3(0,1,0)+vec3(0,0,-1)*(.90+.20*sin(t*.3))),sd=normalize(cross(f,up));up=cross(sd,f);
-  W=at+size*(f*p.x+up*p.y+sd*p.z);M=f*n.x+up*n.y+sd*n.z;L=vec3(a.xy,k);gl_Position=view(W);}`
-const MANTA_FS=`in vec3 W,M,L;out vec4 o;
- float gillAt(float s,float v,float i){float c=.115+.014*i,gy=v-.250-.050*i-1.6*(s-c)*(s-c);return (1.-smoothstep(.0025,.0075,abs(gy)))*(1.-smoothstep(.034-.003*i,.048-.003*i,abs(s-c)));}
- void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye),s=abs(L.x),v=L.y,k=L.z;
-  if(abs(k)>1.5&&dot(n,V)>0.)n=-n;
-  vec3 S=sunlight(W),alb;float gloss=.35,nv=max(0.,-dot(n,V));
-  float soft=fbm(vec2(L.x*9.+20.,v*9.+3.)),grain=fbm(vec2(L.x*60.+90.,v*60.+7.));
-  if(k>2.5){
-   // Head fins: dark outside, white inside, as a reef manta's.
-   alb=mix(vec3(.030,.040,.052),vec3(.72,.76,.77),smoothstep(-.2,.4,sin(L.x*PI+(k>3.5?-1.2:1.2))));}
-  else if(k>1.5)alb=vec3(.030,.040,.052);
-  else if(k>0.){
-   // Back: near black, the pale shoulder bars every manta carries, a paler rear edge and tips, fine pale scuffs.
-   float bar=exp(-pow((v-.20-.16*s+.05*soft)/.065,2.))*smoothstep(.05,.13,s)*(1.-smoothstep(.34,.58,s+.08*soft));
-   alb=mix(vec3(.024,.032,.044),vec3(.36,.40,.44),bar*.85);alb=mix(alb,vec3(.085,.10,.12),smoothstep(.78,1.,v)*.6);alb*=.80+.40*soft;alb+=.02*smoothstep(.62,.80,grain);gloss=.6;}
-  else{
-   // Belly: white, shading to grey along the rear edge and out to the tips, with the animal's own spots behind the gills and round the middle,
-   // five curved gill slits a side, and a dark mouth.
-   float edge=smoothstep(.42,.98,s+.34*v+.20*(soft-.5));alb=mix(vec3(.93,.94,.92),vec3(.085,.105,.13),edge*edge);alb=mix(alb,vec3(.04,.05,.065),smoothstep(.84,1.,s)*.8);
-   alb*=.93+.10*grain;
-   float field=smoothstep(.40,.50,v)*(1.-smoothstep(.72,.90,v))*(1.-smoothstep(.16,.34,s))+.8*smoothstep(.24,.30,v)*(1.-smoothstep(.40,.47,v))*(1.-smoothstep(.02,.075,s));
-   float spots=0.;for(int i=0;i<2;i++){float fq=i==0?26.:47.;vec2 g=vec2(L.x*fq+60.,v*fq*1.2+float(i)*13.),c=floor(g);vec2 o2=.6*(vec2(h1(c+19.),h1(c+31.))-.5);float r=.12+.20*h1(c+53.);
-    spots=max(spots,(1.-smoothstep(r*.6,r,length((fract(g)-.5-o2)*vec2(1.,.75+.5*h1(c+71.)))))*step(.62,h1(c+7.)+.35*(fbm(c*.21+5.)-.5)));}
-   alb=mix(alb,vec3(.055,.07,.085),spots*field*.90);
-   float gill=0.;for(int i=0;i<5;i++)gill=max(gill,gillAt(s,v,float(i)));alb=mix(alb,vec3(.07,.09,.11),gill*.85);
-   float lip=0.;for(int i=0;i<5;i++)lip=max(lip,gillAt(s,v-.010,float(i)));alb=mix(alb,vec3(.95),lip*(1.-gill)*.25);
-   alb=mix(alb,vec3(.020,.028,.036),(1.-smoothstep(.014,.034,v))*(1.-smoothstep(.105,.150,s)));
-   // The body rounds out of the wings: a little shade where they meet.
-   alb*=.74+.26*smoothstep(.10,.30,s)+.16*exp(-s*s/.004);}
-  float nl=max(dot(n,sun),0.);
-  vec3 fill=vec3(.30,.62,.76)*(.035+.30*pow(nv,1.5));
-  vec3 skyL=ambient(UP)*(.5+.5*n.y)*1.7+ambient(-UP)*(.5-.5*n.y)*2.2;
-  // The belly faces down, where the least light comes from: it is brightest where a wing lifts and turns its underside to the open water.
-  if(k<0.)skyL=ambient(-UP)*1.60+ambient(normalize(n+vec3(0,.25,0)))*1.15*smoothstep(-1.,-.55,n.y)+ambient(UP)*.9*smoothstep(-.80,-.15,n.y);
-  vec3 c=alb*(S*(nl*1.10+.10)+fill*1.15+skyL*1.0);
-  vec3 rf=reflect(V,n);c+=S*gloss*(.12*pow(max(dot(rf,sun),0.),18.)+.05*pow(max(0.,1.-nv),3.))+ambient(normalize(rf))*.7*pow(max(0.,1.-nv),4.);
-  vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;
-  // The wing thins to its rear edge, where a little of the water's light comes through.
-  if(abs(k)<1.5)c=mix(c,haze,.22*smoothstep(.86,1.,v)*smoothstep(.2,.6,s));
-  o=vec4(mix(haze,c*1.12,exp(-x*vec3(.085,.044,.036))),1);}`
-const TURTLE_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec2 q;
- uniform vec3 at,fwd;uniform float size,stroke;out vec3 W,M,L;out float K;out vec2 Q;
- // A flipper point; face is 1 on the upper skin and -1 on the lower. Front: a long blade with a bend at the wrist that beats down and back
- // with its leading edge turned down, then comes up and forward feathered. Hind: a short paddle that trails and steers.
- vec3 flip(float u,float v,float sg,float front,float face){
-  if(front>.5){float ph=stroke-.60*u,el=-.10+.62*sin(ph),sw=.50-.30*sin(ph-.5),tw=-.55*cos(ph)*(.3+.7*u);
-   float r=.57*u,c=.104*pow(sin(PI*pow(u,.50)),.60)*(1.-.22*u)+.036*(1.-u)*(1.-u),thick=(.030*(1.-u)*(1.-u)+.010*(1.-u)+.002)*pow(max(0.,4.*v*(1.-v)),.55)*(1.25-.5*v);
-   vec3 p=vec3(-.07*u-.27*pow(max(0.,u-.30),1.35)+(.5-v)*2.*c,face*thick,r);
-   p.xy=vec2(p.x*cos(tw)+p.y*sin(tw),-p.x*sin(tw)+p.y*cos(tw));
-   p.xz=vec2(p.x*cos(sw)-p.z*sin(sw),p.x*sin(sw)+p.z*cos(sw));
-   p.yz=vec2(p.y*cos(el)+p.z*sin(el),-p.y*sin(el)+p.z*cos(el));
-   return vec3(.25+p.x,-.035+p.y,sg*(.225+p.z));}
-  float r=.25*u,c=.058*pow(sin(PI*pow(u,.62)),.42)*(1.-.10*u)+.018*(1.-u),steer=.20*sin(t*.37+sg*1.3)+.10*sin(stroke+2.),thick=(.016*(1.-u)+.002)*pow(max(0.,4.*v*(1.-v)),.55);
-  vec3 p=vec3((.5-v)*2.*c,face*thick,r);float sw=1.05+steer*sg;
-  p.xz=vec2(p.x*cos(sw)-p.z*sin(sw),p.x*sin(sw)+p.z*cos(sw));
-  return vec3(-.40+p.x,-.035+p.y-.05*u,sg*(.15+p.z));}
- void main(){vec3 p=a,nn=n;float k=abs(part),sg=sign(part);
-  if(k>2.5&&k<4.5){float fr=k<3.5?1.:0.,e=.02,face=a.x;p=flip(q.x,q.y,sg,fr,face);
-   nn=normalize(cross(flip(min(1.,q.x+e),q.y,sg,fr,face)-flip(max(0.,q.x-e),q.y,sg,fr,face),flip(q.x,min(1.,q.y+e),sg,fr,face)-flip(q.x,max(0.,q.y-e),sg,fr,face)))*-sg*face;}
-  else if(k>1.5&&k<2.5){
-   // The head looks about a little and nods with the stroke.
-   float w=smoothstep(.05,.55,q.x),yaw=w*(.16*sin(t*.21)+.07*sin(t*.47)),nod=w*(.06*sin(stroke-.6)+.05*sin(t*.17));vec3 d=p-vec3(.42,-.01,0.);
-   d.xz=vec2(d.x*cos(yaw)-d.z*sin(yaw),d.x*sin(yaw)+d.z*cos(yaw));d.xy=vec2(d.x*cos(nod)-d.y*sin(nod),d.x*sin(nod)+d.y*cos(nod));p=d+vec3(.42,-.01,0.);
-   nn.xz=vec2(nn.x*cos(yaw)-nn.z*sin(yaw),nn.x*sin(yaw)+nn.z*cos(yaw));}
-  vec3 fw=fwd,sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);float bank=.38+.07*sin(t*.31);up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
-  W=at+size*(fw*p.x+up*p.y+sd*p.z);M=fw*nn.x+up*nn.y+sd*nn.z;L=a;K=k;Q=q;gl_Position=view(W);}`
-const TURTLE_FS=`in vec3 W,M,L;in float K;in vec2 Q;out vec4 o;
- // The shell's plates, as a green turtle's: five down the middle, four on each side, and a ring round the edge.
- // x is the nearest plate's number, y how close a seam is, z the distance from the plate's middle.
- vec3 plates(vec2 p){float best=9.,next=9.,idn=0.;vec2 at=vec2(0);
-  for(int i=0;i<13;i++){float f=float(i);vec2 c=i<5?vec2(.115+.172*f,0.):vec2(.205+.176*floor((f-5.)*.5),mod(f-5.,2.)<.5?.205:-.205);
-   float d=length((p-c)*vec2(1.,i<5?1.25:.95));if(d<best){next=best;best=d;idn=f;at=c;}else if(d<next)next=d;}
-  return vec3(idn,next-best,length(p-at));}
- vec3 cells(vec2 p){vec2 i=floor(p),f=fract(p);float best=9.,next=9.,idn=0.;
-  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=g+.5+.6*(vec2(h1(i+g+11.),h1(i+g+47.))-.5);float d=length(f-c);if(d<best){next=best;best=d;idn=h1(i+g+83.);}else if(d<next)next=d;}
-  return vec3(next-best,idn,best);}
- void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye),nv0=max(0.,-dot(n,V));
-  vec3 S=sunlight(W),alb;float gloss=.25,near=1.-smoothstep(9.,24.,x);
-  if(K<.5){
-   vec2 p=vec2(Q.x*.94,Q.y*.33*(1.-.25*Q.x));float a=abs(Q.y);vec3 pl=plates(p);
-   float rimx=fract(Q.x*11.+.5),edge=a+.14*smoothstep(.86,1.,Q.x)+.12*(1.-smoothstep(.0,.07,Q.x)),ring=smoothstep(.885,.915,edge);
-   float gap=mix(pl.y,min(abs(rimx-.5)*.09,abs(edge-.90)*.33),ring),seam=1.-smoothstep(.003,.011,gap),groove=1.-smoothstep(.0,.045,gap);
-   // Each plate: olive brown, darker towards its middle, with amber and dark rays spreading from the middle and fine rings near its edge.
-   vec2 c0=pl.x<4.5?vec2(.115+.172*pl.x,0.):vec2(.205+.176*floor((pl.x-5.)*.5),mod(pl.x-5.,2.)<.5?.205:-.205);
-   vec2 d=p-c0;float ang=atan(d.y,d.x),streak=fbm(vec2(ang*2.6+pl.x*9.+20.,pl.z*26.+3.)),fleck=fbm(vec2(ang*7.+pl.x*5.+40.,pl.z*70.+9.));
-   float rays=smoothstep(.36,.70,streak)*smoothstep(.006,.05,pl.z),darks=smoothstep(.52,.74,fleck)*smoothstep(.01,.06,pl.z);
-   alb=mix(vec3(.150,.110,.050),vec3(.66,.42,.13),rays*.78);alb=mix(alb,vec3(.050,.040,.024),darks*.60);
-   alb*=(.84+.16*h1(vec2(pl.x,3.)))*(.82+.36*fbm(p*17.+12.))*(.94+.06*sin(gap*520.)*(1.-smoothstep(.0,.03,gap))*near);
-   alb=mix(alb,vec3(.20,.15,.07)*(.7+.6*fbm(vec2(Q.x*60.,Q.y*30.+40.))),ring);
-   alb*=1.-.45*groove;alb=mix(alb,vec3(.022,.022,.016),seam*.80);gloss=.60*(1.-groove);}
-  else if(K<1.5){
-   // Underside: pale yellow plates with fine seams.
-   float sx=fract(Q.x*6.+.5),seam=max(1.-smoothstep(.0,.05,abs(sx-.5)),1.-smoothstep(.0,.03,abs(Q.y)));seam=max(seam,1.-smoothstep(.0,.03,abs(abs(Q.y)-.62)));
-   alb=vec3(.66,.57,.33)*(.86+.28*fbm(vec2(Q.x*20.,Q.y*9.+12.)));alb=mix(alb,vec3(.42,.33,.17),seam*.6);alb=mix(alb,vec3(.24,.19,.10),smoothstep(.88,1.,abs(Q.y)));}
-  else if(K<2.5){
-   // Head and neck: large dark scales with pale seams above, a cream throat, a horn beak, a dark eye in a pale ring.
-   vec3 ce=cells(vec2(Q.x*11.,Q.y*13.));float seam=(1.-smoothstep(.02,.13,ce.x))*(1.-smoothstep(.35,.95,fwidth(Q.x*11.)+fwidth(Q.y*13.)));
-   // Each scale is a dark brown plate, paler at its middle, set in cream skin.
-   vec3 dark=vec3(.170,.105,.045)*(.70+.6*ce.y)*(1.15-.45*smoothstep(.10,.45,ce.z)),pale=vec3(.40,.34,.19);alb=mix(dark,pale,seam*.75);
-   float under=1.-smoothstep(.12,.21,abs(Q.y-.5)),neck=1.-smoothstep(.10,.30,Q.x);
-   alb=mix(alb,vec3(.58,.50,.30)*(.85+.3*fbm(vec2(Q.x*40.,Q.y*30.))),max(under*.85,neck*.35));
-   alb*=1.-.22*neck*smoothstep(.3,.9,sin(Q.x*150.+3.*sin(Q.y*40.)));
-   alb=mix(alb,vec3(.62,.52,.30),smoothstep(.84,.96,Q.x)*.8);
-   vec2 ep=vec2((Q.x-.585)/.045,(Q.y<.5?Q.y-.205:Q.y-.795)/.034);float er=length(ep);
-   alb=mix(alb,vec3(.62,.52,.30),(1.-smoothstep(1.,1.55,er))*.85);alb=mix(alb,vec3(.006,.008,.010),1.-smoothstep(.72,.95,er));gloss=mix(gloss,1.8,1.-smoothstep(.72,.95,er));
-   float mouth=(1.-smoothstep(.0,.012,abs((Q.y<.5?Q.y-.33:.67-Q.y)-.03*(Q.x-.7))))*smoothstep(.62,.70,Q.x);alb*=1.-.6*mouth;}
-  else{
-   // Flippers and tail: rows of dark scales with pale edges, large along the leading edge and small behind it, cream underneath.
-   bool front=K<3.5;float u=Q.x,v=Q.y,rowv=pow(v,.75);vec3 ce=cells(vec2(u*(front?13.:7.)+rowv*2.,rowv*(front?4.6:3.2)+20.));
-   float seam=(1.-smoothstep(.015,.115,ce.x))*(1.-smoothstep(.45,1.2,fwidth(u*13.)+fwidth(v*5.)));
-   vec3 dark=vec3(.165,.105,.045)*(.65+.7*ce.y)*(1.15-.45*smoothstep(.10,.45,ce.z)),pale=vec3(.38,.32,.18);alb=mix(dark,pale,seam*.72);
-   // Underneath a flipper is cream at the root, with dark scales gathering towards the tip and the rear edge.
-   float lower=K<4.5?step(L.x,0.):0.,gather=smoothstep(.30,.95,u+.35*v+.25*(ce.y-.5));
-   vec3 under=mix(vec3(.56,.48,.29)*(.85+.25*ce.y),dark*1.3,gather*(1.-seam)*.85);alb=mix(alb,under,lower);
-   alb=mix(alb,pale,smoothstep(.90,1.,v)*.40*(1.-lower));if(K>4.5)alb=vec3(.17,.11,.05)*(.8+.4*fbm(Q*30.));
-   gloss=.35;}
-  // A flipper is thin: whichever skin shows, it faces the eye.
-  if(K>2.5&&dot(n,V)>0.)n=-n;
-  float nl=max(dot(n,sun),0.),nv=max(0.,-dot(n,V));
-  vec3 fill=vec3(.30,.62,.76)*(.035+.30*pow(nv,1.5));
-  vec3 skyL=ambient(UP)*(.5+.5*n.y)*1.7+ambient(-UP)*(.5-.5*n.y)*2.2;
-  // Sunlight reaches it as the moving dapple the waves focus, the same light that falls in shafts around it.
-  float dap=smoothstep(.50,1.15,focus(W,3.2));S*=mix(.55,2.3,dap);
-  vec3 c=alb*(S*(nl*1.9+.16)+fill*.55+skyL*.80);
-  vec3 rf=reflect(V,n);c+=S*gloss*(.26*pow(max(dot(rf,sun),0.),24.)+(K<.5?.05:.012)*pow(max(0.,1.-nv),3.))+ambient(normalize(rf))*gloss*(K<.5?.9:.18)*pow(max(0.,1.-nv),4.);
-  vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c*1.15,exp(-x*vec3(.082,.045,.036))),1);}`
 const JELLY_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec2 q;
  uniform vec3 basePos;uniform float beat,size,phase;uniform vec2 res;out vec3 W,M;out float K,fade;out vec2 Q;
  // The bell squeezes quickly and opens slowly; each squeeze lifts the animal, and it sinks a little while it opens.
@@ -1213,53 +837,1039 @@ const JELLY_FS=`in vec3 W,M;in float K,fade;in vec2 Q;out vec4 o;void main(){vec
   else if(K<2.5){tint=mix(vec3(.84,.92,.97),vec3(.99,.80,.78),.30+.25*fres);alpha=(.16+.50*fres)*(1.-.60*Q.x)*(1.-smoothstep(.90,1.,Q.x))*(.75+.25*abs(Q.y));}
   else{tint=vec3(.86,.93,.98);alpha=.50*fade*(1.-.65*Q.x)*(1.-smoothstep(.5,1.,abs(Q.y)));}
   vec3 c=tint*light;vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;
-  o=vec4(mix(haze,c,exp(-x*vec3(.070,.040,.032))),alpha);}`
+  o=vec4(mix(haze,c,exp(-x*vec3(.070,.040,.032))),alpha);o.a*=1.-smoothstep(40.,58.,length(W-eye));}`
 // The reaches the fish give way to, at most four at once: xyz the middle, w the reach.
-function liveReaches(company,t){const out=[]
- for(const {kind:k,age} of company){
-  if(k.mode==='manta'){const m=mantaPose(age,t);if(m)out.push([...m.at,m.reach])}
-  else if(k.mode==='turtle'){const m=turtlePose(age,t);if(m)out.push([...m.at,m.reach])}
-  else if(k.mode==='jelly')for(const pod of k.pods){const m=jellyPose(pod,age,t,k.size);out.push([...m.at,m.reach])}}
- while(out.length<4)out.push([0,0,0,0]);return out}
-function drawLiveSlow(cam,q,company,VIEW,LIT){
- liveSlow??={ray:makeRayLive(),turtle:makeTurtleLive(),jelly:makeJellyLive()}
- const t=cam.t,com={...cam,waves:sea.tex,shafts:q.blur.tex}
- for(const {kind:k,age} of company){
-  if(k.mode==='manta'){const m=mantaPose(age,t);if(!m)continue
-   use(variant('manta',HEAD+WATER+VIEW+MANTA_VS,HEAD+NOISE+WATER+LIT+MANTA_FS),{...com,at:m.at,fwd:m.fwd,beat:m.beat,size:k.size})
-   gl.bindVertexArray(liveSlow.ray.vao);gl.drawArrays(gl.TRIANGLES,0,liveSlow.ray.count)
-  }else if(k.mode==='turtle'){const m=turtlePose(age,t);if(!m)continue
-   use(variant('turtle',HEAD+WATER+VIEW+TURTLE_VS,HEAD+NOISE+WATER+LIT+TURTLE_FS),{...com,at:m.at,fwd:m.fwd,stroke:m.stroke,size:k.size})
-   gl.bindVertexArray(liveSlow.turtle.vao);gl.drawArrays(gl.TRIANGLES,0,liveSlow.turtle.count)
-  }else if(k.mode==='jelly'){
-   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-   const j=variant('jelly',HEAD+WATER+VIEW+JELLY_VS,HEAD+NOISE+WATER+LIT+JELLY_FS);gl.bindVertexArray(liveSlow.jelly.vao)
-   for(const pod of k.pods){const m=jellyPose(pod,age,t,k.size);use(j,{...com,basePos:m.base,beat:m.beat,phase:m.phase,size:m.size});gl.drawArrays(gl.TRIANGLES,0,liveSlow.jelly.count)}
-   gl.disable(gl.BLEND);gl.depthMask(true)
-  }
- }
+// ---- The cast: every fish, shark and visitor built from its own species' outline, fins, skin and stroke.
+// rows: [station from the snout, back, belly, half width] in body lengths. Fins are either 'fan' (a long base with a height along it) or
+// 'foil' (a leading and a trailing edge from root to tip), so a sickle, a hammerhead's tail and a sunfish's oar are the same few numbers.
+let castMesh=null
+const CAST={
+ amberjack:{sp:0,rows:[[0,.002,.004,.002],[.008,.013,.016,.010],[.03,.032,.032,.024],[.07,.054,.048,.038],[.13,.078,.070,.051],[.21,.099,.090,.060],[.31,.111,.104,.064],[.41,.111,.108,.062],[.51,.100,.099,.055],[.61,.079,.079,.043],[.70,.054,.054,.030],[.77,.033,.033,.020],[.82,.022,.022,.015],[.86,.018,.018,.012]],E:2.2,
+  eye:[.078,.014,.0125],wave:[.012,-.050,.135,6.0],
+  fans:[{k:2,i:0,x:[.335,.415],h:[0,.022,.024,.018,.004],lean:.5,n:6},{k:1,i:1,x:[.425,.775],h:[.012,.060,.048,.032,.025,.021,.019,.018,.010],lean:.75,n:30},{k:1,i:2,x:[.575,.775],h:[.010,.046,.036,.024,.019,.017,.010],lean:.75,n:19,side:-1}],
+  tail:{le:[[.838,.017],[.880,.052],[.940,.112],[1,.158]],te:[[.848,0],[.918,.006],[.944,.054],[1,.158]],n:22},
+  pec:{at:[.238,-.030],le:[[0,0],[.045,.018],[.085,.032],[.112,.036]],te:[[.018,-.006],[.052,-.004],[.085,.014],[.112,.036]],dih:.55,n:11},
+  pel:{at:[.262,-.082],le:[[0,0],[.035,.020],[.070,.034]],te:[[.022,-.002],[.045,.004],[.070,.034]],dih:.95,n:6}},
+ trevally:{sp:1,rows:[[0,.002,.010,.004],[.006,.020,.022,.014],[.025,.052,.036,.030],[.055,.094,.052,.043],[.10,.138,.070,.055],[.16,.170,.090,.064],[.24,.189,.111,.070],[.33,.191,.126,.071],[.43,.174,.127,.066],[.53,.140,.110,.055],[.62,.098,.081,.041],[.70,.060,.053,.028],[.77,.034,.032,.020],[.82,.022,.022,.017],[.86,.018,.018,.013]],E:2.3,
+  eye:[.092,.058,.0175],wave:[.010,-.045,.125,5.6],
+  fans:[{k:2,i:0,x:[.335,.445],h:[0,.040,.052,.044,.022,.004],lean:.35,n:8},{k:1,i:1,x:[.470,.785],h:[.030,.135,.072,.040,.030,.025,.022,.018,.008],lean:.95,n:20},{k:1,i:2,x:[.520,.785],h:[.026,.112,.060,.034,.026,.022,.016,.008],lean:.95,n:17,side:-1}],
+  tail:{le:[[.838,.017],[.882,.070],[.940,.145],[1,.205]],te:[[.848,0],[.912,.006],[.938,.066],[1,.205]],n:22},
+  pec:{at:[.262,-.028],le:[[0,.004],[.070,.030],[.165,.034],[.262,.004]],te:[[.030,-.022],[.085,-.012],[.165,.004],[.262,.004]],dih:.42,n:14},
+  pel:{at:[.310,-.112],le:[[0,0],[.045,.020],[.085,.034]],te:[[.026,-.002],[.052,.004],[.085,.034]],dih:1.0,n:6}},
+ sardine:{sp:2,lod:1,rows:[[0,.002,.003,.002],[.01,.010,.015,.009],[.04,.027,.032,.021],[.10,.048,.054,.034],[.18,.066,.072,.043],[.28,.077,.083,.047],[.40,.077,.086,.046],[.52,.067,.075,.040],[.64,.050,.054,.029],[.74,.034,.036,.019],[.80,.026,.026,.014],[.86,.022,.022,.010]],E:2.1,
+  eye:[.062,.006,.0140],wave:[.018,-.060,.150,6.6],
+  fans:[{k:1,i:1,x:[.405,.525],h:[.012,.060,.046,.032,.022,.012],lean:.5,n:17},{k:1,i:2,x:[.675,.785],h:[.008,.020,.016,.013,.012,.006],lean:.6,n:17,side:-1}],
+  tail:{le:[[.842,.021],[.884,.050],[.940,.090],[1,.118]],te:[[.850,0],[.914,.004],[.942,.040],[1,.118]],n:19},
+  pec:{at:[.205,-.046],le:[[0,0],[.045,.012],[.085,.020],[.108,.022]],te:[[.014,-.008],[.050,-.006],[.082,.006],[.108,.022]],dih:.75,n:9},
+  pel:{at:[.455,-.080],le:[[0,0],[.025,.014],[.048,.024]],te:[[.014,0],[.030,.002],[.048,.024]],dih:1.0,n:5}},
+ barracuda:{sp:3,rows:[[0,.002,.004,.002],[.012,.009,.014,.008],[.05,.020,.026,.017],[.10,.031,.037,.026],[.16,.042,.047,.034],[.24,.051,.056,.040],[.34,.056,.061,.042],[.46,.057,.061,.041],[.58,.052,.055,.036],[.68,.044,.045,.029],[.76,.032,.033,.021],[.82,.024,.024,.016],[.86,.021,.021,.012]],E:2.1,
+  eye:[.128,.020,.0125],wave:[.012,-.050,.130,6.4],
+  fans:[{k:2,i:0,x:[.420,.490],h:[.010,.052,.042,.026,.008],lean:.55,n:5},{k:1,i:1,x:[.665,.745],h:[.020,.062,.046,.034,.030],lean:.75,n:10},{k:1,i:2,x:[.675,.750],h:[.018,.056,.040,.030,.026],lean:.75,n:10,side:-1}],
+  tail:{le:[[.840,.020],[.884,.054],[.940,.096],[1,.124]],te:[[.848,0],[.922,.004],[.934,.046],[1,.124]],n:20},
+  pec:{at:[.262,-.022],le:[[0,0],[.040,.014],[.075,.024],[.095,.026]],te:[[.014,-.006],[.046,-.002],[.074,.012],[.095,.026]],dih:.6,n:10},
+  pel:{at:[.385,-.055],le:[[0,0],[.028,.014],[.055,.024]],te:[[.016,0],[.034,.004],[.055,.024]],dih:1.0,n:6}},
+ bannerfish:{sp:4,lod:1,rows:[[0,.003,.004,.003],[.012,.014,.015,.010],[.045,.026,.032,.020],[.08,.050,.060,.030],[.13,.112,.104,.042],[.20,.202,.162,.054],[.29,.272,.214,.061],[.38,.292,.238,.062],[.48,.274,.236,.058],[.58,.222,.202,.048],[.67,.150,.146,.036],[.75,.080,.086,.024],[.81,.046,.048,.016],[.86,.038,.038,.012]],E:2.3,
+  eye:[.100,.044,.0200],wave:[.006,-.040,.090,5.0],
+  fans:[{k:1,i:1,x:[.400,.790],h:[.020,.060,.082,.094,.096,.082,.030],lean:.35,n:24},{k:1,i:2,x:[.500,.790],h:[.030,.098,.108,.088,.060,.020],lean:.35,n:17,side:-1}],
+  foils:[{k:1,i:3,le:[[.300,-.02],[.322,.17],[.415,.42],[.640,.66],[1.000,.70]],te:[[.372,-.02],[.350,.17],[.430,.415],[.648,.652],[1.000,.70]],n:4,med:1}],
+  tail:{le:[[.842,.036],[.890,.064],[.945,.086],[1,.096]],te:[[.846,0],[.895,0],[.945,0],[.984,0]],n:17,fill:1},
+  pec:{at:[.255,-.050],le:[[0,.004],[.050,.026],[.100,.040],[.130,.036]],te:[[.022,-.022],[.062,-.018],[.108,.004],[.130,.036]],dih:.8,n:12},
+  pel:{at:[.300,-.195],le:[[0,0],[.055,.045],[.120,.075]],te:[[.030,0],[.070,.018],[.120,.075]],dih:1.35,n:6}},
+ tuna:{sp:5,rows:[[0,.002,.004,.002],[.010,.016,.018,.013],[.04,.040,.040,.032],[.09,.068,.070,.055],[.16,.098,.102,.076],[.25,.122,.126,.091],[.34,.131,.134,.096],[.44,.126,.127,.091],[.54,.104,.105,.075],[.63,.074,.075,.053],[.72,.044,.044,.032],[.79,.024,.024,.022],[.84,.013,.013,.024],[.875,.009,.009,.012]],E:2.05,
+  eye:[.078,.012,.0140],wave:[.004,-.040,.120,4.6],
+  fans:[{k:2,i:0,x:[.300,.470],h:[.010,.075,.050,.030,.018,.008],lean:.45,n:14}],
+  foils:[{k:1,i:1,le:[[.500,-.01],[.530,.045],[.572,.100],[.630,.150]],te:[[.575,-.01],[.572,.022],[.592,.078],[.630,.150]],n:10,med:1},{k:1,i:2,le:[[.540,-.01],[.570,.045],[.612,.098],[.668,.146]],te:[[.612,-.01],[.610,.022],[.632,.076],[.668,.146]],n:10,med:1,side:-1}],
+  finlets:[.625,.835,9],
+  tail:{le:[[.858,.012],[.898,.062],[.942,.130],[1,.190]],te:[[.872,0],[.922,.008],[.934,.092],[1,.190]],n:16},
+  pec:{at:[.262,-.006],le:[[0,.006],[.085,.022],[.180,.020],[.275,.002]],te:[[.034,-.018],[.095,-.010],[.180,.002],[.275,.002]],dih:.40,n:12},
+  pel:{at:[.285,-.120],le:[[0,0],[.035,.020],[.070,.034]],te:[[.022,0],[.044,.006],[.070,.034]],dih:.95,n:6}},
+ fusilier:{sp:6,lod:1,rows:[[0,.002,.003,.002],[.01,.015,.015,.010],[.04,.038,.036,.025],[.09,.066,.060,.039],[.16,.095,.086,.050],[.25,.116,.106,.057],[.35,.123,.115,.058],[.46,.114,.110,.053],[.57,.092,.090,.043],[.67,.064,.063,.030],[.75,.042,.041,.020],[.81,.031,.031,.014],[.86,.028,.028,.010]],E:2.15,
+  eye:[.062,.018,.0170],wave:[.014,-.055,.140,6.2],
+  fans:[{k:1,i:1,x:[.300,.720],h:[.008,.040,.050,.046,.040,.036,.030,.022,.008],lean:.45,n:25},{k:1,i:2,x:[.550,.720],h:[.010,.040,.036,.026,.018,.008],lean:.45,n:14,side:-1}],
+  tail:{le:[[.838,.026],[.880,.066],[.935,.122],[1,.168]],te:[[.848,0],[.908,.006],[.936,.056],[1,.168]],n:19},
+  pec:{at:[.222,-.030],le:[[0,.002],[.060,.020],[.120,.026],[.165,.016]],te:[[.016,-.014],[.064,-.008],[.118,.006],[.165,.016]],dih:.6,n:12},
+  pel:{at:[.262,-.098],le:[[0,0],[.045,.022],[.088,.034]],te:[[.018,0],[.050,.006],[.088,.034]],dih:1.05,n:6}},
+ mahi:{sp:7,rows:[[0,.002,.010,.003],[.006,.030,.022,.012],[.020,.068,.034,.022],[.045,.096,.048,.032],[.085,.114,.064,.041],[.14,.120,.078,.046],[.22,.114,.086,.046],[.32,.102,.084,.042],[.43,.086,.074,.036],[.54,.069,.062,.030],[.65,.052,.048,.023],[.74,.037,.035,.017],[.80,.026,.026,.013],[.86,.021,.021,.010]],E:2.5,
+  eye:[.066,-.006,.0115],wave:[.016,-.062,.160,7.0],
+  fans:[{k:1,i:1,x:[.075,.795],h:[.020,.072,.090,.090,.082,.072,.062,.052,.043,.036,.031,.028,.012],lean:.55,n:58},{k:1,i:2,x:[.450,.795],h:[.012,.044,.036,.030,.027,.026,.025,.010],lean:.65,n:27,side:-1}],
+  tail:{le:[[.838,.019],[.880,.062],[.930,.134],[1,.205]],te:[[.848,0],[.896,.005],[.918,.058],[1,.205]],n:18},
+  pec:{at:[.170,-.032],le:[[0,.002],[.045,.022],[.090,.034],[.122,.034]],te:[[.016,-.012],[.052,-.006],[.090,.010],[.122,.034]],dih:.65,n:12},
+  pel:{at:[.185,-.078],le:[[0,0],[.045,.018],[.100,.030]],te:[[.018,0],[.052,.004],[.100,.030]],dih:1.1,n:6}},
+ sailfish:{sp:8,rows:[[0,.0010,.0010,.0010],[.06,.0030,.0030,.0034],[.13,.0056,.0056,.0066],[.178,.010,.010,.011],[.215,.022,.023,.018],[.26,.041,.038,.028],[.32,.058,.054,.035],[.40,.063,.064,.037],[.50,.058,.062,.035],[.60,.049,.053,.030],[.70,.036,.038,.023],[.78,.024,.025,.016],[.84,.015,.015,.013],[.88,.011,.011,.009]],E:2.2,
+  eye:[.238,.012,.0085],wave:[.006,-.050,.145,5.6],
+  fans:[{k:2,i:0,x:[.285,.665],h:[.050,.112,.130,.150,.176,.188,.176,.140,.086,.030],lean:.22,n:42},{k:1,i:1,x:[.765,.800],h:[.010,.018,.012],lean:1.2,n:6},{k:1,i:2,x:[.630,.710],h:[.012,.052,.036,.016,.006],lean:.6,n:12,side:-1},{k:1,i:4,x:[.768,.803],h:[.010,.018,.012],lean:1.2,n:6,side:-1}],
+  tail:{le:[[.866,.010],[.898,.056],[.940,.118],[1,.172]],te:[[.876,0],[.918,.008],[.934,.080],[1,.172]],n:16},
+  pec:{at:[.300,-.028],le:[[0,.002],[.055,.016],[.115,.018],[.172,.004]],te:[[.022,-.010],[.062,-.006],[.115,.004],[.172,.004]],dih:.6,n:12},
+  pel:{at:[.310,-.054],le:[[0,0],[.120,.018],[.240,.026]],te:[[.010,0],[.124,.012],[.240,.026]],dih:1.3,n:2}},
+ remora:{sp:16,lod:1,rows:[[0,.004,.006,.012],[.02,.012,.016,.030],[.07,.022,.026,.042],[.15,.030,.034,.044],[.28,.036,.040,.042],[.44,.036,.038,.036],[.60,.029,.030,.027],[.74,.020,.020,.017],[.86,.013,.013,.010]],E:2.0,
+  eye:[.085,.004,.0085],wave:[.020,-.040,.120,7.0],
+  fans:[{k:1,i:1,x:[.560,.820],h:[.010,.050,.040,.028,.018,.008],lean:.5,n:22},{k:1,i:2,x:[.560,.820],h:[.010,.050,.040,.028,.018,.008],lean:.5,n:22,side:-1}],
+  tail:{le:[[.845,.012],[.890,.034],[.945,.056],[1,.066]],te:[[.848,0],[.910,.008],[.965,.030],[1,.066]],n:14},
+  pec:{at:[.205,.004],le:[[0,0],[.050,.030],[.095,.050],[.120,.050]],te:[[.016,-.008],[.056,.002],[.096,.022],[.120,.050]],dih:.1,n:10},
+  pel:{at:[.230,-.034],le:[[0,0],[.045,.024],[.090,.040]],te:[[.018,0],[.052,.008],[.090,.040]],dih:.5,n:6}},
+ clownfish:{sp:17,lod:1,rows:[[0,.003,.006,.004],[.012,.022,.024,.018],[.04,.056,.050,.036],[.09,.104,.090,.056],[.16,.152,.134,.074],[.25,.188,.174,.084],[.36,.202,.194,.084],[.48,.186,.182,.073],[.60,.148,.144,.056],[.70,.108,.104,.040],[.78,.082,.080,.028],[.84,.076,.074,.018],[.87,.074,.072,.012]],E:2.2,
+  eye:[.105,.040,.0230],wave:[.020,-.060,.150,5.4],
+  fans:[{k:1,i:0,x:[.265,.560],h:[.020,.062,.070,.062,.050],lean:.35,n:10},{k:1,i:1,x:[.555,.790],h:[.050,.086,.108,.112,.080],lean:.40,n:15},{k:1,i:2,x:[.580,.790],h:[.030,.078,.104,.106,.074],lean:.40,n:13,side:-1}],
+  tail:{le:[[.845,.066],[.895,.098],[.955,.098],[.992,.060]],te:[[.848,0],[.900,0],[.955,0],[1,0]],n:15,fill:1},
+  pec:{at:[.275,-.045],le:[[0,.020],[.070,.072],[.140,.082],[.180,.040]],te:[[.010,-.030],[.072,-.056],[.146,-.040],[.180,.040]],dih:.95,n:15},
+  pel:{at:[.290,-.165],le:[[0,0],[.060,.040],[.130,.060]],te:[[.030,0],[.080,.004],[.130,.060]],dih:1.2,n:6}},
+ chromis:{sp:18,lod:1,rows:[[0,.003,.005,.003],[.012,.018,.018,.014],[.04,.050,.042,.030],[.10,.108,.092,.050],[.18,.160,.144,.064],[.28,.188,.180,.069],[.40,.188,.186,.065],[.52,.158,.158,.054],[.64,.108,.108,.038],[.73,.068,.068,.025],[.80,.050,.050,.016],[.85,.046,.046,.010]],E:2.2,
+  eye:[.098,.034,.0230],wave:[.012,-.050,.130,5.8],
+  fans:[{k:1,i:1,x:[.270,.760],h:[.020,.060,.074,.080,.092,.060,.014],lean:.55,n:24},{k:1,i:2,x:[.500,.760],h:[.030,.080,.086,.050,.014],lean:.55,n:13,side:-1}],
+  tail:{le:[[.830,.036],[.880,.080],[.940,.140],[1,.190]],te:[[.838,0],[.888,.012],[.930,.064],[1,.190]],n:17},
+  pec:{at:[.255,-.030],le:[[0,.014],[.060,.044],[.120,.050],[.160,.024]],te:[[.010,-.020],[.062,-.034],[.124,-.020],[.160,.024]],dih:.8,n:13},
+  pel:{at:[.270,-.160],le:[[0,0],[.060,.030],[.140,.050]],te:[[.026,0],[.070,.004],[.140,.050]],dih:1.1,n:6}},
+ moray:{sp:19,rows:[[0,.003,.004,.004],[.006,.012,.010,.010],[.022,.019,.017,.015],[.045,.027,.024,.019],[.075,.037,.031,.024],[.12,.047,.040,.030],[.19,.050,.045,.034],[.30,.047,.044,.033],[.50,.043,.042,.030],[.70,.036,.036,.022],[.86,.026,.026,.013],[.96,.012,.012,.006],[1,.004,.004,.002]],E:2.1,
+  eye:[.036,.011,.0044],wave:[.006,.010,.060,7.5],fans:[{k:1,i:1,x:[.120,.990],h:[.006,.022,.026,.026,.024,.020,.010],lean:.3,n:120}]},
+ reefshark:{sp:10,big:1,rows:[[0,.002,.002,.004],[.006,.012,.010,.018],[.022,.024,.019,.032],[.05,.037,.028,.044],[.09,.051,.041,.053],[.14,.064,.054,.060],[.21,.077,.067,.065],[.30,.085,.075,.066],[.40,.080,.074,.061],[.50,.068,.063,.051],[.60,.052,.048,.038],[.68,.038,.034,.027],[.74,.029,.026,.020],[.79,.024,.022,.016],[.83,.021,.019,.012]],E:2.05,
+  eye:[.068,.010,.0072],wave:[.010,-.045,.120,6.2],
+  foils:[{k:6,i:0,le:[[.285,-.025],[.325,.042],[.362,.084],[.400,.108]],te:[[.398,-.025],[.385,.010],[.386,.060],[.400,.108]],th:.011,med:1},{k:6,i:1,le:[[.615,-.010],[.642,.018],[.662,.030]],te:[[.668,-.010],[.668,.004],[.690,.009]],th:.004,med:1},{k:6,i:2,le:[[.628,-.010],[.654,.020],[.676,.034]],te:[[.676,-.010],[.676,.004],[.696,.010]],th:.004,med:1,side:-1}],
+  tail:{k:6,le:[[.772,.012],[.850,.072],[.930,.128],[1,.172]],te:[[.835,.000],[.868,.018],[.925,.078],[1,.172]],th:.007,low:{le:[[.785,.010],[.822,.048],[.862,.094]],te:[[.838,.000],[.850,.030],[.862,.094]]},notch:1},
+  pec:{k:6,at:[.228,-.040],le:[[0,0],[.060,.062],[.112,.118],[.158,.160]],te:[[.088,-.004],[.094,.040],[.118,.098],[.158,.160]],dih:.30,th:.011},
+  pel:{k:6,at:[.500,-.046],le:[[0,0],[.030,.026],[.056,.044]],te:[[.052,0],[.054,.018],[.066,.040]],dih:.62,th:.005}},
+ hammerhead:{sp:11,big:1,rows:[[0,.002,.002,.085],[.005,.008,.007,.118],[.016,.013,.011,.134],[.032,.017,.014,.134],[.048,.022,.018,.108],[.064,.029,.023,.068],[.085,.038,.030,.048],[.12,.050,.040,.048],[.18,.066,.055,.055],[.26,.079,.068,.060],[.36,.077,.072,.057],[.47,.064,.061,.047],[.58,.047,.045,.034],[.67,.034,.031,.024],[.74,.026,.023,.018],[.79,.021,.019,.014],[.83,.018,.017,.011]],E:2.0,sweep:[.030,.134],
+  eye:[.030,.001,.0068,.131],wave:[.014,-.050,.125,6.4],
+  foils:[{k:6,i:0,le:[[.262,-.025],[.292,.060],[.322,.114],[.362,.146]],te:[[.362,-.025],[.344,.015],[.340,.080],[.362,.146]],th:.010,med:1},{k:6,i:1,le:[[.632,-.010],[.656,.012],[.672,.020]],te:[[.672,-.010],[.676,.002],[.704,.006]],th:.003,med:1},{k:6,i:2,le:[[.610,-.010],[.640,.020],[.662,.032]],te:[[.672,-.010],[.668,.006],[.692,.010]],th:.004,med:1,side:-1}],
+  tail:{k:6,le:[[.772,.010],[.850,.074],[.930,.136],[1,.186]],te:[[.835,.000],[.866,.018],[.925,.084],[1,.186]],th:.006,low:{le:[[.785,.010],[.820,.046],[.858,.088]],te:[[.836,.000],[.848,.028],[.858,.088]]},notch:1},
+  pec:{k:6,at:[.205,-.040],le:[[0,0],[.045,.050],[.084,.092],[.118,.122]],te:[[.076,-.004],[.078,.032],[.096,.076],[.118,.122]],dih:.42,th:.009},
+  pel:{k:6,at:[.470,-.044],le:[[0,0],[.030,.024],[.058,.042]],te:[[.056,0],[.054,.016],[.068,.038]],dih:.62,th:.004}},
+ whaleshark:{sp:12,big:1,rows:[[0,.004,.006,.050],[.004,.018,.020,.074],[.016,.030,.036,.086],[.04,.044,.052,.093],[.08,.058,.065,.098],[.14,.073,.076,.101],[.22,.086,.084,.098],[.31,.092,.086,.090],[.41,.088,.080,.078],[.51,.073,.068,.061],[.61,.054,.052,.045],[.70,.038,.037,.033],[.77,.028,.028,.026],[.83,.023,.023,.018]],E:2.25,
+  eye:[.052,-.012,.0040],wave:[.008,-.040,.105,5.6],
+  foils:[{k:6,i:0,le:[[.440,-.020],[.478,.030],[.512,.062],[.545,.080]],te:[[.532,-.020],[.528,.008],[.532,.044],[.545,.080]],th:.010,med:1},{k:6,i:1,le:[[.620,-.012],[.642,.012],[.662,.024]],te:[[.662,-.012],[.662,.004],[.674,.020]],th:.004,med:1},{k:6,i:2,le:[[.640,-.012],[.660,.012],[.678,.022]],te:[[.678,-.012],[.678,.004],[.690,.018]],th:.004,med:1,side:-1}],
+  tail:{k:6,le:[[.780,.016],[.855,.090],[.928,.165],[1,.232]],te:[[.838,.000],[.880,.026],[.932,.112],[1,.232]],th:.008,low:{le:[[.790,.014],[.835,.062],[.885,.118]],te:[[.840,.000],[.866,.034],[.885,.118]]}},
+  pec:{k:6,at:[.205,-.052],le:[[0,0],[.058,.062],[.112,.122],[.165,.168]],te:[[.092,-.004],[.106,.044],[.130,.104],[.165,.168]],dih:.48,th:.013},
+  pel:{k:6,at:[.505,-.050],le:[[0,0],[.022,.018],[.042,.032]],te:[[.038,0],[.040,.014],[.050,.030]],dih:.62,th:.005}},
+ dolphin:{sp:13,big:1,mode:1,rows:[[0,.002,.004,.004],[.006,.008,.011,.012],[.03,.013,.015,.019],[.060,.017,.018,.024],[.078,.026,.021,.030],[.10,.046,.028,.039],[.135,.063,.039,.049],[.19,.077,.058,.061],[.27,.089,.077,.072],[.36,.093,.087,.076],[.46,.086,.083,.072],[.57,.068,.068,.058],[.68,.048,.048,.038],[.78,.031,.030,.021],[.86,.020,.019,.011],[.92,.012,.011,.007],[.95,.006,.006,.004]],E:2.05,
+  eye:[.128,-.004,.0062],wave:[.010,-.055,.140,5.4],
+  foils:[{k:6,i:0,le:[[.425,-.022],[.472,.040],[.515,.074],[.565,.088]],te:[[.555,-.022],[.538,.008],[.540,.046],[.565,.088]],th:.010,med:1}],
+  fluke:{le:[[.895,0],[.918,.052],[.950,.096],[.988,.122]],te:[[.972,0],[.990,.022],[.984,.070],[.988,.122]],th:.007},
+  pec:{k:6,at:[.225,-.046],le:[[0,0],[.045,.048],[.092,.084],[.138,.102]],te:[[.062,-.004],[.078,.028],[.108,.066],[.138,.102]],dih:.62,th:.009}},
+ mola:{sp:14,big:1,mode:2,rows:[[0,.004,.004,.006],[.003,.040,.036,.024],[.020,.104,.086,.044],[.055,.166,.144,.060],[.12,.228,.212,.078],[.20,.276,.266,.092],[.30,.306,.304,.098],[.41,.344,.346,.096],[.52,.360,.366,.086],[.62,.354,.360,.068],[.71,.336,.342,.046],[.78,.318,.324,.030],[.83,.306,.312,.020]],E:2.2,
+  eye:[.135,.052,.0155],wave:[0,0,.012,2.5],
+  foils:[{k:6,i:0,le:[[.600,-.06],[.655,.130],[.705,.270],[.752,.380]],te:[[.800,-.06],[.786,.110],[.780,.260],[.778,.372]],th:.020,med:1},{k:6,i:2,le:[[.605,-.06],[.660,.130],[.710,.270],[.756,.380]],te:[[.802,-.06],[.788,.110],[.784,.260],[.782,.372]],th:.020,med:1,side:-1}],
+  clavus:[.812,.110,.309],
+  pec:{k:4,at:[.330,-.012],le:[[0,.018],[.030,.050],[.066,.058],[.090,.036]],te:[[.004,-.022],[.036,-.036],[.072,-.022],[.090,.036]],dih:.35,n:12}},
+ humpback:{sp:15,big:1,mode:1,rows:[[0,.002,.006,.008],[.008,.010,.024,.026],[.03,.020,.046,.048],[.07,.032,.066,.066],[.12,.044,.080,.078],[.19,.058,.092,.088],[.28,.074,.102,.095],[.38,.086,.101,.095],[.48,.087,.089,.086],[.58,.074,.070,.069],[.68,.056,.051,.049],[.77,.040,.036,.031],[.85,.027,.024,.017],[.91,.018,.016,.010],[.95,.009,.009,.005]],E:2.1,
+  eye:[.170,-.010,.0035],wave:[.006,-.045,.115,4.6],
+  foils:[{k:6,i:0,le:[[.590,-.016],[.625,.012],[.655,.022]],te:[[.700,-.016],[.680,.002],[.672,.016]],th:.008,med:1}],
+  fluke:{le:[[.895,0],[.915,.066],[.940,.124],[.980,.168]],te:[[.968,0],[.988,.040],[.984,.105],[.980,.168]],th:.009},
+  pec:{k:6,at:[.245,-.046],le:[[0,0],[.050,.100],[.120,.200],[.215,.290]],te:[[.062,-.004],[.100,.080],[.155,.176],[.215,.290]],dih:.42,th:.014,knob:1}},
 }
+function makeCast(D){
+ const P=[],N=[],K=[],Q=[],last=D.rows[D.rows.length-1],rows=D.mode||D.sp===19?D.rows:D.big?[...D.rows,[last[0]+.014,last[1]*.70,last[2]*.70,last[3]*.60],[last[0]+.030,.003,.003,.002]]:[...D.rows,[last[0]+.014,last[1]*.86,last[2]*.86,last[3]*.62],[last[0]+.026,last[1]*.55,last[2]*.55,.0012]],SE=rows[rows.length-1][0],lod=D.lod||0,E=D.E||2.1
+ // Monotone curves through the stations: no bumps between them.
+ const slopes=[1,2,3].map(c=>rows.map((r,i)=>{if(!i||i===rows.length-1){const a=rows[max(0,i-1)],b=rows[min(rows.length-1,i+1)];return (b[c]-a[c])/(b[0]-a[0])}
+  const h0=r[0]-rows[i-1][0],h1=rows[i+1][0]-r[0],d0=(r[c]-rows[i-1][c])/h0,d1=(rows[i+1][c]-r[c])/h1;return d0*d1<=0?0:3*(h0+h1)/((2*h1+h0)/d0+(h1+2*h0)/d1)}))
+ const at=(c,s)=>{s=max(0,min(SE,s));let i=0;while(i<rows.length-2&&s>rows[i+1][0])i++;const h=rows[i+1][0]-rows[i][0],f=(s-rows[i][0])/h,g=f*f,q=g*f,m=slopes[c-1]
+  return max(.0004,(2*q-3*g+1)*rows[i][c]+(q-2*g+f)*h*m[i]+(3*g-2*q)*rows[i+1][c]+(q-g)*h*m[i+1])}
+ const top=s=>at(1,s),bot=s=>at(2,s),wid=s=>at(3,s)
+ const sw=(s,z)=>D.sweep?D.sweep[0]*pow(min(1,abs(z)/D.sweep[1]),2)*(1-ease01(.05,.10,s)):0
+ const pt=(s,a)=>{const ca=cos(a),sa=sin(a),k=pow(pow(abs(ca),E)+pow(abs(sa),E),-1/E),z=wid(s)*sa*k;return [s+sw(s,z),(ca>0?top(s):bot(s))*ca*k,z]}
+ const cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],sub=(a,b)=>a.map((x,i)=>x-b[i])
+ const quad=[[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]],put=(p,n,k,q)=>{P.push(...p);N.push(...n);K.push(k);Q.push(...q)}
+ const grid=(nu,nv,k,f,out,uv)=>{const pts=[],e=1e-3
+  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const u=i/nu,v=j/nv,p=f(u,v),a=f(min(1,u+e),v),b=f(max(0,u-e),v),c=f(u,min(1,v+e)),d=f(u,max(0,v-e))
+   let n=cross(sub(a,b),sub(c,d));const l=Math.hypot(...n);n=l>1e-12?n.map(x=>x/l):[0,0,1];const o=out(u,v,p);if(n[0]*o[0]+n[1]*o[1]+n[2]*o[2]<0)n=n.map(x=>-x);pts.push([p,n,uv(u,v,p)])}
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of quad){const g=pts[(i+x)*(nv+1)+j+y];put(g[0],g[1],k,g[2])}}
+ // Body: rings close together at the head. q carries the height as a share of the outline, the way round from the back (0) to the belly (1), and that way in lengths.
+ const R=D.big?72:lod?26:46,C=D.big?44:lod?16:28
+ grid(R,C,0,(u,v)=>pt(SE*pow(u,1.45),v*TAU),(u,v,p)=>[u<.25?p[0]-SE*pow(u,1.45)-.03:0,p[1],p[2]],(u,v,p)=>{const s=SE*pow(u,1.45),w=v>.5?1-v:v;let arc=0,o=pt(s,0);for(let i=1;i<=12;i++){const g=pt(s,w*TAU*i/12);arc+=Math.hypot(g[1]-o[1],g[2]-o[2]);o=g}
+  return [p[1]>0?p[1]/top(s):p[1]/bot(s),2*w,arc]})
+ const cr=pts=>x=>{const n=pts.length-1,g=max(0,min(n-1e-6,x*n)),i=floor(g),f=g-i,a=pts[max(0,i-1)],b=pts[i],c=pts[i+1],d=pts[min(n,i+2)],q=(a,b,c,d)=>b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))
+  return Array.isArray(b)?b.map((_,j)=>q(a[j],b[j],c[j],d[j])):q(a,b,c,d)}
+ const thick=v=>5*(.2969*sqrt(v)-.126*v-.3516*v*v+.2843*v*v*v-.1015*v*v*v*v)*2
+ // Eyes stand out of the head.
+ {const [es,ey,er,ez]=D.eye,h=ey>0?top(es):bot(es),z=ez??wid(es)*pow(max(0,1-pow(min(1,abs(ey)/h),E)),1/E),nu=lod?4:8,nv=lod?8:16
+  for(const d of [1,-1])grid(nu,nv,7,(u,v)=>{const r=er*sin(u*1.35),a=v*TAU;return [es+sw(es,z)*.9+r*cos(a),ey+r*sin(a),d*(z-er*.34+er*.62*cos(u*1.35))]},()=>[0,0,d],(u,v)=>[sin(u*1.35)*cos(v*TAU),sin(u*1.35)*sin(v*TAU),0])}
+ for(const F of D.fans||[]){const side=F.side||1,H=cr(F.h),edge=side>0?top:bot,nu=lod?3:5,nv=lod?14:max(16,min(64,F.n))
+  grid(nu,nv,F.k+.1*F.i,(u,v)=>{const x=F.x[0]+(F.x[1]-F.x[0])*v,h=max(0,H(v));return [x+u*h*F.lean,side*(edge(x)*.90+u*h),0]},()=>[0,0,1],(u,v)=>[u,v,v*F.n])}
+ // A foil: one skin for a rayed fin, two with an aerofoil's thickness between them for a shark's or a whale's.
+ const foil=(F,map,nrm,piv)=>{const L=cr(F.le),T=cr(F.te),nu=lod?8:D.big?18:12,nv=lod?6:10,ch=u=>Math.hypot(...sub(T(u),L(u)))
+  for(const f of F.th?[1,-1]:[0])grid(nu,nv,(F.k||1)+.1*(F.i||0),(u,v)=>{const w=F.th?v*v*(3-2*v)*.5+v*.5:v,l=L(u),t=T(u);let x=l[0]+(t[0]-l[0])*w,h=l[1]+(t[1]-l[1])*w
+   if(F.knob)x+=-.010*(1-w)*(1-w)*max(0,cos(u*TAU*4.5))*min(1,u*4)
+   const p=map(x,h),n=nrm(x,h),k=f*(F.th||0)*thick(w)*min(1,ch(u)/ch(0)+.12)*(1-.55*u);return p.map((c,i)=>c+n[i]*k)},()=>f?nrm(0,0).map(c=>c*f):[0,0,1],
+   (u,v)=>{const l=L(u),t=T(u),x=l[0]+(t[0]-l[0])*v,h=l[1]+(t[1]-l[1])*v;return [u,v,F.n&&piv?atan2(h-piv[1],x-piv[0])*F.n/piv[2]:v*(F.n||1)]})}
+ const atan2=Math.atan2
+ for(const F of D.foils||[]){const side=F.side||1,edge=side>0?top:bot;foil(F,(x,h)=>[x,side*(edge(x)*.94+h),0],()=>[0,0,1])}
+ if(D.finlets){const [a,b,n]=D.finlets;for(let i=0;i<n;i++)for(const side of [1,-1]){const x=a+(b-a)*i/(n-1),l=.022*(1-.35*i/n),e=side>0?top:bot;foil({k:5,i:0,le:[[x,-.004],[x+l*.7,.010],[x+l*1.25,.017]],te:[[x+l*.62,-.004],[x+l*.85,.004],[x+l*1.25,.017]],n:3},(X,h)=>[X,side*(e(X)*.95+h),0],()=>[0,0,1])}}
+ if(D.tail){const T=D.tail,k=T.k||3,piv=[SE-.055,0,.95];for(const side of [1,-1]){const G=side<0&&T.low?T.low:T;foil({...G,k,i:side>0?3:4,th:T.th,n:T.n},(x,h)=>[x,side*h,0],()=>[0,0,1],piv)}}
+ if(D.fluke)for(const side of [1,-1])foil({...D.fluke,k:6,i:5},(x,h)=>[x,0,side*h],()=>[0,1,0])
+ for(const [F,i] of [[D.pec,6],[D.pel,7]])if(F)for(const side of [1,-1]){const [px,py]=F.at,hh=py>0?top(px):bot(px),pz=wid(px)*pow(max(0,1-pow(min(1,abs(py)/hh),E)),1/E)*.86,cd=cos(F.dih),sd=sin(F.dih)
+  // A rayed fin's height runs along the flank; it stands off it by the dihedral. A shark's runs straight out.
+  if(F.th)foil({...F,i},(x,h)=>[px+x,py-h*sd,side*(pz+h*cd)],()=>[0,cd,side*sd])
+  else foil({...F,k:4,i},(x,h)=>[px+x,py-x*.34*(i<7?1:1.1)+h*.9*(i<7?1:-.2),side*(pz+x*cos(F.dih)*.55+(i<7?0:.004))],()=>[0,0,1],[-.03,-.004,.9])}
+ // The sunfish's rudder: the body ends in a scalloped frill, not in a tail.
+ if(D.clavus){const [x0,len,h]=D.clavus;for(const f of [1,-1])grid(8,30,8,(u,v)=>{const y=2*v-1,r=sqrt(max(0,1-pow(abs(y),2.6)));return [x0+len*u*(.42+.58*r)*(1+.10*u*sin(y*15)),h*y*(1-.10*u),f*(.020*(1-u)*(1-.35*y*y)+.0015)]},()=>[0,0,f],(u,v)=>[u,2*v-1,(2*v-1)*9])}
+ return [[P,3],[N,3],[K,1],[Q,3]]
+}
+// Swimming, shared by schools and single animals. wv is the stroke: how far the midline swings at the snout, along the body and at the tail, and the
+// wave's length. Fish and sharks swing it sideways (mode 0), dolphins and whales up and down (1); the sunfish holds its body still and rows two fins (2).
+const CAST_FLEX=`uniform vec4 wv;uniform float mode,openp,sail;
+ void flex(inout vec3 p,inout vec3 n,vec3 q,float part,float ph,float amp,float turn,float glide,float sd){
+  float k=floor(part+.05),i=floor(fract(part+.05)*10.),u=p.x;
+  if(k>.5&&k<2.5){p.z+=.010*q.x*sin(ph*1.7-q.y*7.+sd*9.);}
+  if(k>3.5&&k<4.5){float sg=sign(p.z),o=openp*(.25+.75*glide+.9*abs(turn))+.10*sin(ph*.5+sd*20.);p.z+=sg*q.x*.10*o;p.y+=q.x*.030*sin(ph*.5+sd*20.+1.)*openp;}
+  if(k>5.5&&k<6.5&&i>5.5){float sg=sign(p.z);p.y+=q.x*q.x*(mode>.5?.055:.020)*sin(ph*(mode>.5?.5:1.)-.9+sd*6.);p.y-=sg*q.x*turn*.05;}
+  if(mode>1.5){float h=max(0.,abs(p.y)-.22);if(k>5.5&&k<6.5&&i<4.5){float a=ph-2.2*h;p.z+=h*.80*sin(a)*amp+(q.y-.3)*.085*cos(a)*amp*min(1.,h*7.);n=normalize(n+vec3(.55*cos(a),0.,0.)*amp);}
+   if(k>7.5)p.z+=q.x*.05*sin(ph*.5+p.y*3.);}
+  if(k>1.5&&k<2.5&&sail<.999){float b=.050;p.y=b+(max(p.y,b)-b)*sail+min(0.,p.y-b);p.x+=q.x*.10*(1.-sail);u=p.x;}
+  float m=(wv.x+wv.y*u+wv.z*u*u)*amp,dm=(wv.y+2.*wv.z*u)*amp,a=ph-wv.w*u,b=m*sin(a),s=dm*sin(a)-wv.w*m*cos(a);
+  if(k>2.5&&k<3.5||k>5.5&&i>2.5&&i<5.5){float w=max(0.,u-.88);b+=w*.35*sin(a-1.2)*amp;}
+  vec3 f=vec3(.42-u,p.y,p.z),g=vec3(-n.x,n.y,n.z);
+  if(mode>.5&&mode<1.5){float L=sqrt(1.+s*s);f=vec3(f.x+f.y*s/L,b+f.y/L,f.z);g=vec3((g.x+g.y*s)/L,(g.y-g.x*s)/L,g.z);b=0.;s=0.;}
+  b+=.17*turn*u*u;s+=.34*turn*u;float L=sqrt(1.+s*s);
+  p=vec3(f.x+f.z*s/L,f.y,b+f.z/L);n=normalize(vec3((g.x+g.z*s)/L,g.y,(g.z-g.x*s)/L));}`
+const CAST_OUT=`out vec3 W,M,L,Fw,Up,Q;out float K,id,hue,scar,lit;`
+// A school. A fish keeps its place only loosely, gives way to anything big, and comes and goes along its own course: enter is where it is in its stay.
+const SCHOOL_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec3 q;layout(location=4)in vec4 r;layout(location=5)in vec4 e;
+ uniform vec4 form,crowd,shy[12],stay,ball;uniform vec3 swim;uniform float ox;`+CAST_OUT+CAST_FLEX+`
+ vec3 dodge(vec3 p){for(int i=0;i<12;i++){vec4 o=shy[i];if(o.w<=0.)continue;vec3 d=p-o.xyz;float l=length(d);if(l<o.w){float k=1.-l/o.w;p=o.xyz+d/max(l,.001)*(l+.62*o.w*k*k);}}return p;}
+ vec3 course(float s,float tt){vec3 c=path(s);float g=tt-stay.x;c.x+=stay.z*(-38.*(1.-smoothstep(0.,30.,g))+38.*smoothstep(stay.y-30.,stay.y,g));c.z-=6.*(1.-smoothstep(0.,30.,g));return c;}
+ vec3 place(float tt){
+  if(ball.w>0.){
+   // A bait ball: every fish circles the middle on a shell of its own, tilted and at its own pace, and the whole ball breathes and leans.
+   float R=ball.w*(.30+.75*pow(r.x,.42)),lat=asin(clamp(2.*r.y-1.,-1.,1.))*.86+.16*sin(tt*.31+e.y*20.),w=1.55/max(.5,R*cos(lat))*(.85+.3*e.x),an=e.z*6.2831853+w*tt+.5*sin(lat*3.+tt*.4);
+   vec3 p=vec3(cos(an)*cos(lat),sin(lat)*.86,sin(an)*cos(lat))*R*(1.+.10*sin(tt*.55+an*2.+lat*3.));
+   float g=tt-stay.x;p*=1.+2.2*smoothstep(stay.y-16.,stay.y,g);
+   return dodge(ball.xyz+p+vec3(stay.z*(-34.*(1.-smoothstep(0.,24.,g))+34.*smoothstep(stay.y-22.,stay.y,g)),.35*sin(tt*.23),0.));}
+  float s=tt-crowd.x*r.x;vec3 c=course(s,tt),fw=normalize(course(s+.25,tt+.25)-course(s-.25,tt-.25)),sd=normalize(cross(fw,vec3(0,1,0)));
+  vec2 v=vec2(r.y+e.z,r.z+e.w)-1.;float w=(e.x-.5)*2.*swim.y*tt+e.w*6.2831853;v=mat2(cos(w),sin(w),-sin(w),cos(w))*v;
+  vec2 off=v*crowd.yz*(.8+.3*sin(s*.21));
+  off+=swim.x*form.x*vec2(sin(tt*.31+e.x*40.)+.6*sin(tt*.17+e.z*30.),.5*sin(tt*.27+e.y*40.)+.3*sin(tt*.13+e.w*20.));
+  return dodge(c+sd*off.x+vec3(0,1,0)*off.y+fw*((r.w-.5)*crowd.w+swim.x*form.x*1.2*sin(tt*.15+e.y*50.)));}
+ void main(){float size=form.x*(.86+.28*e.x),h=.16;vec3 c=place(t),p1=place(t+h),p0=place(t-h),vel=(p1-p0)/(2.*h),acc=(p1-2.*c+p0)/(h*h);float speed=length(vel);
+  vec3 hv=vel;float hl=length(hv.xz)+.02;hv.y=clamp(hv.y,-.34*hl,.34*hl);
+  vec3 fw=normalize(hv),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
+  float side=dot(acc,sd),turn=clamp(side*size/(speed*speed+.05)*1.2,-1.,1.),bank=clamp(side*.14,-.65,.65);up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
+  vec2 v2=vec2(r.y+e.z,r.z+e.w)-1.;float cover=ball.w>0.?.45+.55*r.y:smoothstep(-.75,.80,v2.y)*.70+.30*smoothstep(.1,.8,abs(v2.x));
+  lit=mix(.42,1.10,cover)*mix(.55,1.55,smoothstep(.55,1.10,focus(c+vec3(ox,0.,0.),3.2)))*(.78+.44*e.x);
+  // Bursts and glides; the tail works harder in a turn and when the fish is hurried.
+  float gait=.45+.55*smoothstep(-.3,.5,sin(t*.43+e.z*40.)+.5*sin(t*.19+e.x*17.)),rush=smoothstep(1.6,4.,speed);gait=mix(gait,1.25,rush);
+  float ph=t*form.y*(.88+.24*e.y)+e.z*60.+.9*sin(t*.31+e.y*20.);
+  vec3 p=a,m=n;p.y*=form.z*(.95+.10*e.y);flex(p,m,q,part,ph,gait*form.w,turn,1.-gait,e.x);
+  W=c+vec3(ox,0.,0.)+size*(fw*p.x+up*p.y+sd*p.z);M=fw*m.x+up*m.y+sd*m.z;L=a;K=part;Q=q;id=e.w;hue=e.z;scar=e.y;Fw=fw;Up=up;gl_Position=view(W);}`
+// One animal, placed by the page.
+const SINGLE_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec3 q;
+ uniform vec3 at,fwd,upv,seed;uniform float size,beat,ampl,turn;`+CAST_OUT+CAST_FLEX+`
+ void main(){vec3 fw=fwd,sd=normalize(cross(fw,upv)),up=cross(sd,fw),p=a,m=n;flex(p,m,q,part,beat,ampl,turn,1.-min(1.,ampl),seed.x);
+  lit=mix(.75,1.25,smoothstep(.55,1.10,focus(at,3.6)));
+  W=at+size*(fw*p.x+up*p.y+sd*p.z);M=fw*m.x+up*m.y+sd*m.z;L=a;K=part;Q=q;id=seed.x;hue=seed.y;scar=seed.z;Fw=fw;Up=up;gl_Position=view(W);}`
+const CAST_FS=`in vec3 W,M,L,Fw,Up,Q;in float K,id,hue,scar,lit;out vec4 o;uniform float sp;uniform vec3 eyeAt;uniform vec3 day;uniform float dark,night;
+ float is(float k){return step(abs(sp-k),.5);}
+ float ln(float x,float w){return exp(-x*x/(w*w));}
+ float band(float a,float b,float s,float v){return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v));}
+ // Overlapping scales: staggered discs, each lying over the one behind it. x is how near the free edge, y the scale's own number.
+ vec2 scaleAt(vec2 p){float row=floor(p.y);vec2 r=vec2(0,.5);float best=1e3;for(int j=-1;j<=1;j++)for(int i=-1;i<=0;i++){float y=row+float(j),c=floor(p.x+.5*mod(y,2.))+float(i)-.5*mod(y,2.);vec2 d=p-vec2(c+.12,y+.5);d.y*=.92;float l=length(d);if(l<.98&&d.x>-.15&&c<best){best=c;r=vec2(smoothstep(.55,.96,l),h1(vec2(c*2.+300.,y+40.)));}}return r;}
+ float blob(vec2 p,float r){return 1.-smoothstep(r*.55,r,length(p));}
+ // Scattered round marks: density, size and how far each strays.
+ float marks(vec2 p,float dens,float rad,float jit,float salt){vec2 c=floor(p),f=fract(p)-.5;vec2 j=jit*(vec2(h1(c+salt),h1(c+salt+31.))-.5);return blob(f-j,rad*(.7+.6*h1(c+salt+57.)))*step(1.-dens,h1(c+salt+83.));}
+ void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye),k=floor(K+.05),i=floor(fract(K+.05)*10.),s=L.x,yn=Q.x,arc=Q.z,wy=Q.y;
+  bool thin=k>.5&&k<5.5;if(thin&&dot(n,V)>0.)n=-n;
+  float px=max(fwidth(L.x),max(fwidth(L.y),fwidth(L.z)));
+  #define FINE(f) (1.-smoothstep(.22,.60,(f)*px))
+  vec3 S=sunlight(W)*day;float big=step(9.5,sp)*step(sp,15.5);
+  // Waves above gather the sunlight into a moving net: on a broad back it shows as bright threads.
+  float net=focus(W,big>.5?.2:1.);S*=big>.5?mix(.55,1.9,smoothstep(.35,1.6,net)):1.;S*=big>.5?1.:lit;
+  float against=pow(max(dot(V,sun),0.),3.),nv=max(0.,-dot(n,V));
+  vec3 haze=ambient(V)*day+texture(shafts,gl_FragCoord.xy/res).rgb*mix(.55,1.,smoothstep(40.,60.,length(W-eye)));
+  vec3 alb=vec3(.5),glow=vec3(0);float mir=0.,gloss=.3,alpha=1.,see=0.,bump=0.;vec2 sc=vec2(0,.5);
+  vec3 tint=mix(vec3(.93,.98,1.05),vec3(1.06,.99,.92),hue);
+  if(k<.5){
+   float grain=fbm(vec2(s*46.+id*30.,arc*50.+3.)),soft=fbm(vec2(s*9.+id*50.,arc*13.+7.)),head;
+   float body=smoothstep(.20,.26,s)*(1.-smoothstep(.80,.87,s));
+   if(sp<9.||sp>15.5){
+    // Bony fish: overlapping scales, a gill cover, a cheek, a jaw and a lateral line; the rest is each kind's own.
+    float f=sp<.5?120.:is(1.)>.5?115.:is(2.)>.5?64.:is(3.)>.5?96.:is(4.)>.5?62.:is(5.)>.5?150.:is(6.)>.5?74.:is(7.)>.5?170.:is(8.)>.5?140.:is(17.)>.5?46.:is(18.)>.5?34.:0.;
+    float gx=is(3.)>.5?.245:is(4.)>.5?.225:is(7.)>.5?.170:is(8.)>.5?.300:is(5.)>.5?.250:is(1.)>.5?.245:.210;
+    head=1.-smoothstep(gx-.02,gx+.012,s+.05*yn*yn);
+    if(f>0.){sc=scaleAt(vec2(s*f,arc*f*1.12));float st=FINE(f)*(1.-head);sc=vec2(sc.x*st,mix(.5,sc.y,st));bump=is(2.)+is(6.)*.8+is(4.)*.7+is(3.)*.6+step(sp,1.5)*.55+is(5.)*.35+is(7.)*.2+is(8.)*.2;n=normalize(n+Fw*((sc.y-.5)*.16-(sc.x-.35)*.22)*bump*st+Up*(sc.y-.5)*.16*bump*st);}
+    float top=smoothstep(-.05,.60,yn+.05*sin(s*27.+id*9.)),belly=1.-smoothstep(-.90,-.25,yn);
+    vec3 silver=mix(vec3(.60,.70,.75),vec3(.80,.74,.68),.5+.5*sin(yn*4.+s*8.+id*6.))*tint;mir=1.;gloss=1.;
+    if(sp<.5){
+     // Yellowtail amberjack: steel green back, a dark bronze band from the snout through the eye to the tail with a brass line under it.
+     alb=mix(silver,vec3(.030,.085,.095),top);alb=mix(alb,vec3(.92,.94,.93),belly);float c=.20+.10*smoothstep(.1,.5,s)-.05*smoothstep(.5,.85,s);
+     alb=mix(alb,vec3(.050,.050,.026),ln(yn-c-.10,.13)*smoothstep(.0,.06,s)*.92);alb=mix(alb,vec3(.62,.44,.09),ln(yn-c+.10,.085)*smoothstep(.05,.16,s)*.80);alb=mix(alb,vec3(.70,.50,.06),smoothstep(.80,.86,s)*.8);mir*=1.-top;}
+    else if(is(1.)>.5){
+     // Giant trevally: pewter, darker above, peppered with black, pale scratches down the flank, hard scutes to the tail.
+     alb=mix(vec3(.50,.55,.58)*tint,vec3(.085,.105,.120),top*.90);alb=mix(alb,vec3(.88,.90,.90),belly*.9);
+     float pep=marks(vec2(s*58.,arc*62.),.34,.26,.7,9.)*FINE(58.);alb=mix(alb,vec3(.018,.022,.026),pep*smoothstep(-.45,.1,yn)*.80);
+     alb=mix(alb,vec3(.74,.78,.80),smoothstep(.60,.78,fbm(vec2(s*70.+arc*18.,arc*7.+id*20.)))*body*.28*FINE(40.));
+     float sx=fract(s*62.)-.5,sl=(1.-smoothstep(.12,.36,abs(sx)))*ln(yn+.01,.10)*smoothstep(.56,.63,s)*(1.-smoothstep(.83,.86,s));alb=mix(alb,vec3(.035,.042,.050),sl*.8*FINE(62.));
+     alb=mix(alb,vec3(.02),blob(vec2((s-.268)/.022,(L.y+.030)/.022),1.)*.8);mir=.55*(1.-top);}
+    else if(is(2.)>.5){
+     // Sardine: blue green back, chrome flank, a row of dark spots behind the gill cover, rays on the gill cover itself.
+     float e=smoothstep(.28,.46,yn+.03*sin(s*90.));alb=mix(vec3(.86,.90,.92)*tint,vec3(.018,.085,.130),e);alb=mix(alb,vec3(.10,.42,.40),ln(yn-.34,.09)*.5);
+     float q=s*25.,spt=blob(vec2(fract(q)-.5,(yn-.22)*3.),.36)*step(5.5,floor(q))*step(floor(q),17.)*(.35+.65*h1(vec2(floor(q)+floor(id*90.),3.)));alb=mix(alb,vec3(.012,.030,.045),spt*.85);
+     float gr=atan(L.y+.004,(s-.150)*1.6),rad=smoothstep(.4,1.,sin(gr*15.))*band(.115,.200,.012,s);alb*=1.-.25*rad*FINE(60.);mir=1.5*(1.-e);}
+    else if(is(3.)>.5){
+     // Great barracuda: gun metal, about twenty dark bars over the back, a few ink blots low on the rear flank, a long jaw with teeth.
+     alb=mix(vec3(.62,.68,.70)*tint,vec3(.055,.085,.090),top);alb=mix(alb,vec3(.92,.94,.93),belly);
+     float bar=smoothstep(.15,.8,sin(s*150.-yn*2.5))*smoothstep(.05,.35,yn)*body;alb*=1.-.50*bar;
+     float b=marks(vec2(s*15.+id*9.,L.y*15.+20.5),.55,.33,.3,5.)*smoothstep(.40,.50,s)*(1.-smoothstep(-.35,-.05,yn))*smoothstep(-.95,-.75,yn);alb=mix(alb,vec3(.014,.018,.022),b*.9);mir=1.15*(1.-top);
+     float jw=.004-.16*s;alb*=1.-.85*ln(L.y-jw+.004,.0018)*(1.-smoothstep(.095,.115,s));
+     float tooth=step(.45,fract(s*150.))*band(jw-.007,jw-.002,.0008,L.y)*(1.-smoothstep(.075,.095,s));alb=mix(alb,vec3(.95),tooth*FINE(150.));}
+    else if(is(4.)>.5){
+     // Schooling bannerfish: white, two broad black bands leaning back, a dark eye patch and snout saddle, yellow behind.
+     float y0=L.y,b1=band(.262-.10*y0,.395-.18*y0,.006,s)*1.,b2=band(.555-.42*y0,.700-.52*y0,.006,s);
+     alb=mix(vec3(.93,.94,.92),vec3(.95,.70,.05),smoothstep(.0,.03,s-(.745-.62*y0)));
+     alb=mix(alb,vec3(.012,.013,.018),max(b1,b2));alb=mix(alb,vec3(.02),max(ln(s-.098-.12*(y0-.05),.018)*smoothstep(.02,.05,y0),band(.012,.050,.006,s)*smoothstep(.0,.012,y0)*.85));mir=.12;gloss=.5;}
+    else if(is(5.)>.5){
+     // Yellowfin tuna: metallic blue black, a gold and electric blue seam high on the flank, broken pale lines down a pewter belly.
+     alb=mix(vec3(.58,.64,.68)*tint,vec3(.010,.026,.066),smoothstep(.12,.42,yn));alb=mix(alb,vec3(.86,.89,.90),belly*.8);
+     alb=mix(alb,vec3(.78,.56,.10),ln(yn-.20-.05*sin(s*4.),.10)*smoothstep(.05,.16,s)*(1.-smoothstep(.72,.86,s))*.85);alb=mix(alb,vec3(.02,.17,.42),ln(yn-.36,.07)*smoothstep(.10,.2,s)*.75);
+     float ch=smoothstep(.50,.9,sin(s*170.+yn*5.))*smoothstep(-.2,.6,sin(yn*30.+floor(s*27.)*2.4+1.))*band(-.85,-.12,.10,yn)*body;alb=mix(alb,vec3(.96),ch*.55*FINE(30.));mir=.85*(1.-smoothstep(.1,.4,yn));gloss=1.5;}
+    else if(is(6.)>.5){
+     // Yellow and blueback fusilier: electric blue, a yellow that starts at the nape's end and takes the whole tail, white below.
+     alb=mix(vec3(.060,.330,.780),vec3(.030,.150,.560),smoothstep(-.1,.9,yn));alb=mix(alb,vec3(.88,.93,.97),1.-smoothstep(-.88,-.35,yn));
+     float g=smoothstep(-.02,.03,s-.33+.0*yn-(.5-yn)*.30-.04);alb=mix(alb,vec3(.98,.80,.03),g);alb=mix(alb,alb*vec3(.85,.8,.8)+vec3(.05,.03,.02),.25);mir=.34*(1.-g*.7);gloss=.8;glow=alb*vec3(.03,.05,.09);}
+    else if(is(7.)>.5){
+     // Mahi mahi: gold flank going to white, emerald and cobalt back, a dusting of blue spots.
+     alb=mix(vec3(.90,.74,.08),vec3(.015,.300,.260),smoothstep(.05,.55,yn+.10*(soft-.5)));alb=mix(alb,vec3(.010,.110,.420),smoothstep(.60,.95,yn));alb=mix(alb,vec3(.95,.93,.70),1.-smoothstep(-.95,-.50,yn));
+     alb=mix(alb,vec3(.20,.62,.30),smoothstep(.45,.70,soft)*band(-.5,.4,.2,yn)*.45);float d=marks(vec2(s*42.,arc*46.),.42,.20,.8,3.)*FINE(42.);alb=mix(alb,vec3(.01,.15,.55),d*.85*smoothstep(-.9,-.5,yn));mir=.40;gloss=1.1;glow=alb*vec3(.02,.05,.05);}
+    else if(is(8.)>.5){
+     // Sailfish: cobalt above a sharp line, silver white below, some twenty rows of pale blue dots down the flank.
+     float e=smoothstep(.05,.30,yn);alb=mix(vec3(.80,.86,.90),vec3(.012,.040,.170),e);alb=mix(alb,vec3(.35,.24,.12),ln(yn-.10,.08)*.45*body);
+     float col=s*64.,dt=blob(vec2(fract(col)-.5,(fract(arc*70.)-.5)*.8),.34)*step(.5,fract(floor(col)*.5)*2.+.01)*band(-.55,.62,.05,yn)*band(.34,.80,.02,s);alb=mix(alb,vec3(.30,.66,.95),dt*.85*FINE(60.));
+     alb=mix(alb,vec3(.035,.050,.075),1.-smoothstep(.18,.225,s));mir=.9*(1.-e);gloss=1.4;}
+    else if(is(17.)>.5){
+     // Clownfish: orange, three white bars edged in black, the middle one bulging forward.
+     alb=mix(vec3(.96,.30,.015),vec3(1.,.44,.04),1.-smoothstep(-.9,.2,yn));alb*=.90+.2*soft;float y0=yn;
+     float d1=abs(s-.262+.030*y0*y0-.012*y0)-.036,d2=abs(s-.560+.055*exp(-y0*y0*5.))-.048,d3=abs(s-.822)-.019,d=min(d1,min(d2,d3));
+     alb=mix(alb,vec3(.012,.012,.016),1.-smoothstep(.009,.017,d));alb=mix(alb,vec3(.93,.95,.97),1.-smoothstep(-.004,.003,d));mir=.05;gloss=.6;glow=alb*vec3(.30,.05,.02)*(.4+.6*lit)*(1.-smoothstep(.1,.6,alb.b));}
+    else if(is(18.)>.5){
+     // Blue green chromis: pale apple green going to aqua, each scale with a light middle.
+     alb=mix(vec3(.30,.78,.62),vec3(.10,.50,.62),smoothstep(-.2,.9,yn));alb*=.90+.16*sc.y;mir=.45;gloss=1.;glow=alb*vec3(.03,.07,.07);}
+    else if(is(19.)>.5){
+     // Giant moray: brown leather with leopard blotches, small on the head and large behind, a dark gill hole, a long mouth.
+     float fz=mix(120.,34.,smoothstep(.02,.22,s));float sp1=marks(vec2(s*fz,arc*fz),.75,.30,.4,4.);alb=mix(vec3(.420,.235,.085),vec3(.040,.026,.014),sp1*.85);alb=mix(alb,alb*1.4,belly*.5);alb*=.85+.3*grain;
+     alb*=1.-.9*ln(L.y+.0005+.02*s,.0016)*(1.-smoothstep(.050,.058,s));alb=mix(alb,vec3(.01),blob(vec2((s-.128)/.010,(L.y+.004)/.009),1.));mir=.05;gloss=.9;}
+    else{
+     // Remora: slate brown with a white edged dark stripe, and the ridged sucker on top of its head.
+     alb=vec3(.105,.110,.115);alb=mix(alb,vec3(.55,.58,.58),max(ln(yn-.42,.09),ln(yn+.42,.09))*.7*smoothstep(.05,.2,s));alb=mix(alb,vec3(.025,.028,.032),ln(yn,.28)*.8);
+     alb*=1.-.6*step(.80,yn)*band(.01,.19,.004,s)*smoothstep(-.2,.6,sin(s*520.))*FINE(90.);mir=.1;gloss=.4;}
+    // Lateral line, gill cover, cheek, jaw, a scar here and there.
+    float ll=ln(yn-(.12+.34*pow(max(0.,.50-s),1.3)*2.),.020)*body*FINE(90.);alb*=1.-.30*ll*step(sp,3.5);
+    float gill=ln(s+.05*yn*yn-gx,.0045)*band(-.80,.62,.08,yn);alb*=1.-.55*gill*step(sp,8.5);alb*=1.-.22*ln(s+.045*yn*yn-gx*.74,.0035)*band(-.6,.35,.1,yn)*step(sp,8.5);
+    if(sp<2.5||is(5.)>.5||is(6.)>.5||is(7.)>.5){float jl=is(7.)>.5?.045:is(1.)>.5?.066:.048,jy=(is(7.)>.5?-.020:is(1.)>.5?-.016:-.006)-.30*s;alb*=1.-.80*ln(L.y-jy,.0022)*(1.-smoothstep(jl*.8,jl,s));}
+    if(sp<8.5)alb=mix(alb,vec3(.75,.74,.70),ln((s-(.34+.32*scar))/.030,1.)*ln((yn-(.10-.35*id))/.25,1.)*step(.72,scar)*.30);
+    alb*=(.95+.10*mix(.5,sc.y,min(1.,bump*1.4)))*(1.-.16*smoothstep(.55,1.,sc.x)*min(1.,bump*1.5))*(.88+.24*soft)*(.92+.16*grain);alb=mix(alb,alb*.86+vec3(.018),head*.5*step(sp,3.5));}
+   else if(sp<12.5){
+    // Sharks: skin like fine sandpaper, a dark back that meets a white belly along a wavering edge, five gill slits, a mouth under the snout.
+    head=1.-smoothstep(.20,.26,s);bool whale=sp>11.5;
+    float edge=yn+.07*(soft-.5)+.03*sin(s*34.+id*9.);
+    if(!whale){
+     bool ham=sp>10.5;vec3 back=ham?vec3(.180,.165,.130):vec3(.150,.158,.160);
+     float wedge=.20*band(.40,.62,.07,s),mid=smoothstep(-.34,.10,edge+wedge*1.6);alb=mix(vec3(.86,.88,.87),back*(1.18-.35*smoothstep(.2,1.,yn)),mid);
+     alb*=.93+.14*grain;alb=mix(alb,alb*1.20,smoothstep(.62,.80,fbm(vec2(s*22.+id*7.,arc*90.)))*.35*mid);
+     for(int g=0;g<5;g++){float gs=(ham?.172:.186)+.0125*float(g),c=ln(s-gs-.012*yn*yn+.006*yn,.0017)*band(-.42,.34-.03*float(g),.06,yn);alb*=1.-.82*c;alb=mix(alb,vec3(.70),ln(s-gs+.0035-.012*yn*yn+.006*yn,.0014)*band(-.40,.30,.06,yn)*.18);}
+     if(yn<0.){float mz=abs(L.z)/(ham?.036:.036),m=s-(ham?.052:.060)-.030*mz*mz;alb*=1.-.85*ln(m,.0022)*(1.-smoothstep(.85,1.05,mz))*(1.-smoothstep(-.6,-.35,yn));
+      alb*=1.-.7*blob(vec2((s-(ham?.018:.032))/.006,(abs(L.z)-(ham?.085:.020))/.007),1.)*(1.-smoothstep(-.5,-.2,yn));}
+     gloss=.40;}
+    else{
+     // Whale shark: a checkerboard of pale dots between pale bars over slate, small and crowded on the head, three ridges along the flank.
+     float white=1.-smoothstep(-.62,-.30,edge);vec3 back=vec3(.085,.115,.135)*(.75+.5*soft);
+     float u=s*36.;vec2 g=vec2(u,arc*38.);float row=floor(g.y);
+     float dots=marks(vec2(s*92.,arc*84.),.82,.23,.45,2.)*(1.-smoothstep(.15,.23,s));
+     vec2 f=fract(g+vec2(.5*mod(row,2.),0.))-.5;vec2 c=floor(g+vec2(.5*mod(row,2.),0.));dots=max(dots,blob(f-.34*(vec2(h1(c+5.),h1(c+17.))-.5),.15+.10*h1(c+3.))*(.55+.45*h1(c+9.))*smoothstep(.16,.23,s));
+     float bars=ln(fract(u*.5+.05*sin(arc*30.+floor(u*.5)))-.5,.060)*smoothstep(.20,.28,s)*smoothstep(.15,.8,vn(vec2(floor(u*.5)*7.,arc*26.)));
+     float fade=1.-.55*smoothstep(.55,.9,s);alb=mix(back,vec3(.74,.80,.78),max(dots*.85,bars*.42)*fade);alb=mix(alb,vec3(.88,.91,.90)*(.92+.1*grain),white);
+     float rd=max(ln(yn-.62,.030),max(ln(yn-.30,.030),ln(yn+.02,.030)))*smoothstep(.18,.30,s)*(1.-smoothstep(.70,.80,s));alb*=1.+.35*rd;n=normalize(n+Up*rd*.35);
+     for(int g2=0;g2<5;g2++){float gs=.158+.0145*float(g2);alb*=1.-.80*ln(s-gs-.012*yn*yn,.0022)*band(-.55,.42,.06,yn);}
+     alb*=1.-.90*ln(L.y+.0065+.02*s,.0024)*(1.-smoothstep(.040,.055,s));alb*=1.-.8*blob(vec2((s-.068)/.005,(L.y+.010)/.005),1.);gloss=.35;}
+   }
+   else if(is(13.)>.5){
+    // Bottlenose dolphin: a dark cape, a softer grey flank, a pale belly, the mouth's curved line, a stripe from eye to beak, old tooth marks.
+    float cape=smoothstep(.20,.62,yn+.22*sin(s*5.2-.6)+.05*(soft-.5)),pale=1.-smoothstep(-.80,-.20,yn);alb=mix(vec3(.300,.335,.365),vec3(.105,.125,.150),cape);alb=mix(alb,vec3(.72,.73,.72),pale);
+    alb*=.95+.1*soft;float my=-.0045-.06*(s-.02)+6.5*pow(max(0.,s-.055),2.);alb*=1.-.80*ln(L.y-my,.0016)*(1.-smoothstep(.108,.116,s));
+    alb=mix(alb,vec3(.10,.12,.14),ln(L.y+.002-.10*(s-.105),.0045)*band(.080,.128,.008,s)*.6);
+    float sr=smoothstep(.80,.90,fbm(vec2(s*8.+arc*70.+id*40.,arc*16.+s*60.)));alb=mix(alb,vec3(.55,.58,.60),sr*.5);gloss=1.1;}
+   else if(is(14.)>.5){
+    // Ocean sunfish: leathery silver grey, clouded with pale blotches, darker along the edges, wrinkled towards the rudder, a small beak and gill hole.
+    float cl=fbm(vec2(L.x*7.+id*9.,L.y*7.+20.)),cl2=fbm(vec2(L.x*19.+4.,L.y*19.+9.));alb=mix(vec3(.300,.335,.355),vec3(.700,.730,.735),smoothstep(.25,.80,cl)*.85);alb=mix(alb,vec3(.80,.83,.83),smoothstep(.45,.80,cl2)*.40);
+    alb*=mix(1.,.55,smoothstep(.55,1.,abs(yn))*step(0.,yn))*mix(1.,.80,smoothstep(.6,1.,-yn));alb*=.90+.18*grain;
+    float wr=sin(L.y*150.+4.*cl2)*smoothstep(.45,.80,s);n=normalize(n+Up*wr*.10*FINE(26.));alb*=1.+.05*wr*FINE(26.);
+    alb*=1.-.75*blob(vec2((s-.318)/.018,(L.y-.012)/.028),1.);alb*=1.-.8*ln(L.y-.010+.3*s,.0035)*(1.-smoothstep(.018,.028,s));alb=mix(alb,vec3(.78),band(.0,.012,.003,s)*.6);gloss=.45;}
+   else{
+    // Humpback: black, white scars, deep pleats from the chin to the navel with pale edges, knobs on the head.
+    float pale=(1.-smoothstep(-.75,-.25,yn+.35*(fbm(vec2(s*6.+id*9.,arc*8.))-.5)))*(1.-smoothstep(.45,.68,s));alb=mix(vec3(.028,.033,.040),vec3(.62,.65,.66),pale*.85);
+    alb=mix(alb,vec3(.40,.44,.46),smoothstep(.72,.84,fbm(vec2(s*34.+3.,arc*30.)))*.6);
+    float pl=(1.-smoothstep(-.22,-.05,yn))*band(.02,.53,.02,s),w=sin(arc*300.);alb*=1.-.50*pl*smoothstep(.1,.9,w)*FINE(48.);n=normalize(n+Up*w*.25*pl*FINE(48.));
+    float kn=marks(vec2(s*56.,arc*40.),.55,.20,.5,7.)*band(.01,.15,.01,s)*smoothstep(-.1,.2,yn);alb+=kn*.07;n=normalize(n+Up*kn*.3);
+    alb*=1.-.6*ln(yn+.08+1.2*max(0.,s-.10),.035)*(1.-smoothstep(.16,.18,s));gloss=.7;}
+   // The skin darkens in the ring round the eye.
+   float er=length((L.xy-eyeAt.xy)/eyeAt.z);if(sp!=11.)alb*=1.-.55*(1.-smoothstep(1.0,1.9,er));}
+  else if(k>6.5&&k<7.5){
+   // The eye: a wet ball with a black pupil, a metal iris, and the sky's small reflection.
+   float er=length(Q.xy)/.985,pup=big>.5?(sp>12.5&&sp<13.5||sp>14.5?.80:.52):.56;vec3 iris=sp<.5?vec3(.66,.60,.42):is(1.)>.5?vec3(.42,.42,.40):is(4.)>.5?vec3(.03):is(6.)>.5?vec3(.55,.60,.62):is(7.)>.5?vec3(.70,.58,.16):is(8.)>.5?vec3(.35,.42,.50):is(12.)>.5?vec3(.10,.11,.11):is(14.)>.5?vec3(.42,.46,.46):is(17.)>.5?vec3(.75,.30,.05):is(19.)>.5?vec3(.70,.66,.52):is(11.)>.5?vec3(.16,.15,.12):big>.5?vec3(.46,.44,.34):vec3(.72,.70,.60);
+   alb=mix(vec3(.003,.004,.006),iris*(1.0+.5*h1(floor(vec2(atan(Q.y,Q.x)*14.,3.)))),smoothstep(pup,pup+.07,er));alb*=1.-.75*smoothstep(.84,1.,er);gloss=3.;mir=.15;glow=vec3(.55,.75,.85)*(1.-smoothstep(.05,.17,length(Q.xy-vec2(-.18,.34))))*.55;}
+  else if(k>5.5||k>7.5){
+   // Thick fins: a shark's, a whale's, a sunfish's.
+   float u=Q.x,v=Q.y,down=smoothstep(-.25,.35,-dot(n,Up));bool pair=i>5.5;float g=fbm(vec2(u*24.+3.,v*18.+i*7.));
+   if(is(10.)>.5){alb=vec3(.135,.143,.146)*(.9+.2*g);if(pair)alb=mix(alb,mix(vec3(.80,.82,.81),vec3(.07),smoothstep(.72,.94,u)),down);if(i>2.5&&i<4.5)alb=mix(alb,vec3(.016),smoothstep(.52,.74,v)*smoothstep(.08,.3,u));else alb=mix(alb,vec3(.05),smoothstep(.80,.98,v)*.6);if(i<.5)alb=mix(alb,vec3(.55),smoothstep(.86,.97,v)*.35);}
+   else if(is(11.)>.5){alb=vec3(.165,.152,.122)*(.9+.2*g);if(pair)alb=mix(alb,mix(vec3(.80,.81,.79),vec3(.06),smoothstep(.70,.92,u)),down);}
+   else if(is(12.)>.5){alb=vec3(.060,.082,.098);alb=vec3(.085,.115,.135);vec2 p=pair?vec2(u*17.,v*8.):vec2(u*13.,v*7.);alb=mix(alb,vec3(.70,.76,.76),marks(p,.75,.22,.6,i)*.8);if(pair)alb=mix(alb,vec3(.84,.87,.86),down*.95);}
+   else if(is(13.)>.5){alb=vec3(.115,.135,.160)*(.92+.16*g);if(pair)alb=mix(alb,vec3(.24,.27,.29),down*.6);}
+   else if(is(14.)>.5){alb=mix(vec3(.235,.265,.285),vec3(.44,.48,.50),smoothstep(.35,.65,g)*.6)*(.95+.06*sin(v*46.+u*4.));if(k>7.5)alb=mix(vec3(.30,.33,.35),vec3(.62,.65,.66),smoothstep(.35,.7,g)*.7)*(.86+.14*sin(Q.z*7.));}
+   else{alb=vec3(.030,.035,.042);if(pair)alb=mix(alb,vec3(.80,.83,.83)*(.8+.3*g),mix(smoothstep(.50,.66,g+.18)*.55,.95,down));if(i>4.5&&i<5.5)alb=mix(alb,vec3(.70,.73,.74),down*smoothstep(.36,.62,g+.35*(1.-abs(v-.5)*2.))*.9);}
+   gloss=.45;see=.18*smoothstep(.70,1.,v);}
+  else{
+   // Rayed fins: skin stretched over rays; clear between them, firm at the leading edge, ragged at the rim.
+   float u=Q.x,v=Q.y,ry=Q.z,w=fwidth(ry),wave=.5+.5*cos(6.2831853*ry),ray=mix(.42,smoothstep(.45,.95,wave),1.-smoothstep(.30,.85,w)),tail=step(2.5,k)*step(k,3.5),pair=step(3.5,k)*step(k,4.5);
+   float lead=1.-smoothstep(.0,tail>.5?.10:.13,v),spiny=step(1.5,k)*step(k,2.5),clear=.42;vec3 c=vec3(.2);
+   if(sp<.5)c=tail>.5?vec3(.86,.60,.05):pair>.5?mix(vec3(.70,.66,.40),vec3(.85,.72,.30),i-6.):i>1.5?mix(vec3(.30,.32,.20),vec3(.75,.72,.55),smoothstep(.4,1.,u)):vec3(.10,.12,.08);
+   else if(is(1.)>.5)c=mix(vec3(.075,.085,.095),vec3(.24,.27,.28),smoothstep(.2,1.,v)*.6);
+   else if(is(2.)>.5){c=vec3(.40,.47,.50);clear=.62;}
+   else if(is(3.)>.5){c=mix(vec3(.150,.175,.185),vec3(.75,.78,.78),((tail>.5||i>.5)&&pair<.5)?smoothstep(.80,.97,u):0.);if(pair>.5){c=vec3(.30,.33,.33);clear=.6;}}
+   else if(is(4.)>.5){c=(i>2.5&&tail<.5)?vec3(.92,.93,.91):vec3(.98,.76,.05);if(i>1.5&&i<2.5)c=mix(vec3(.93),vec3(.015),band(.18,.72,.05,v));if(i>6.5)c=vec3(.015);if(i>.5&&i<1.5)c=mix(c,vec3(.92),(1.-smoothstep(.0,.25,u))*(1.-smoothstep(.15,.3,v)));clear=(i>2.5&&tail<.5)||i>6.5?.05:.22;}
+   else if(is(5.)>.5){c=k>4.5?mix(vec3(.96,.72,.04),vec3(.02),smoothstep(.55,.95,v)):(i>.5&&i<2.5)?mix(vec3(.92,.66,.05),vec3(.35,.26,.06),(1.-smoothstep(.0,.35,u))):vec3(.075,.090,.115);if(i<.5&&k<2.5)c=vec3(.30,.27,.12);clear=.18;}
+   else if(is(6.)>.5){c=tail>.5||i<1.5?vec3(.98,.80,.03):i>5.5?vec3(.90,.86,.88):vec3(.85,.90,.95);if(i>5.5&&u<.10)c=vec3(.02);clear=pair>.5?.60:.30;}
+   else if(is(7.)>.5){c=(i>.5&&i<1.5&&tail<.5)?mix(vec3(.012,.085,.420),vec3(.010,.240,.560),ray*.6+.3*u):tail>.5?vec3(.62,.62,.10):pair>.5?(i<6.5?vec3(.05,.42,.80):vec3(.03,.10,.30)):vec3(.70,.62,.16);if(i>.5&&i<1.5&&tail<.5)c=mix(c,vec3(.01,.02,.16),marks(vec2(v*46.,u*4.),.35,.24,.6,3.)*.6);clear=pair>.5?.5:.16;}
+   else if(is(8.)>.5){c=vec3(.012,.036,.160);if(k>1.5&&k<2.5){c=mix(vec3(.016,.060,.260),vec3(.010,.022,.120),u);float d=marks(vec2(v*42.,u*9.),.45,.24,.55,6.);c=mix(c,vec3(.002,.005,.030),d*.85);}if(tail>.5||pair>.5)c=vec3(.060,.080,.120);clear=.12;}
+   else if(is(17.)>.5){float r=tail>.5||pair>.5?max(u,0.):u;c=mix(vec3(1.,.30,.02),vec3(.012),smoothstep(.72,.82,r));if(tail>.5)c=mix(c,vec3(.012),1.-smoothstep(.05,.14,v));clear=.06;}
+   else if(is(18.)>.5){c=vec3(.42,.80,.74);clear=.55;}
+   else if(is(19.)>.5){c=mix(vec3(.22,.15,.07),vec3(.05,.035,.02),marks(vec2(v*60.,u*3.),.6,.4,.6,2.));clear=.05;}
+   else c=vec3(.07,.075,.08);
+   alb=c*mix(1.12,.62,ray);float through=pow(max(dot(V,sun),0.),2.);glow=c*S*.30*(1.-ray*.6)*(.12+through);gloss=.35;if(sp>16.5&&sp<17.5)glow+=c*vec3(.26,.03,0.);
+   see=(1.-ray*.8)*(1.-lead)*clear*(.55+.45*smoothstep(.1,.9,u));
+   float rim=(1.-smoothstep(.2,.9,wave))*(.030+.10*spiny*(1.-is(8.)))*(1.-smoothstep(.4,1.1,w)),fanTail=tail*(is(4.)+is(17.)),out_=k<2.5||fanTail>.5?u:v;alpha=1.-smoothstep(.955,1.,out_+rim*(k<2.5?1.:.6));
+   if(k>4.5)alpha=1.;}
+  alb*=1.-.72*dark*is(8.)*step(k,.5);
+  // Light. The sun and its net on top, the water's glow all round (brightest from above, never black below), the mirror of a silver flank, a wet shine.
+  float nl=max(dot(n,sun),0.),up=.5+.5*n.y;
+  float turnAway=pow(max(0.,1.-nv),2.);
+  vec3 round=mix(vec3(.024,.060,.082),vec3(.215,.430,.480),pow(up,1.7))*(.45+.55*lit)*day+vec3(.44,.60,.66)*(.012+.135*pow(nv,1.8))*(.35+.65*lit)*(1.-.55*against)*day;
+  if(k<.5)round*=mix(.42,1.,smoothstep(-1.05,.25,yn+.25*n.y));
+  vec3 c=alb*(S*(nl*1.30+(thin?.13:.045))+round*(thin?.75:1.)*(1.-.22*turnAway))+glow;
+  vec3 rf=reflect(V,n);float fr=.04+.55*pow(max(0.,1.-nv),4.);
+  vec3 env=mix(ambient(normalize(vec3(rf.x,abs(rf.y)+.08,rf.z)))*2.0*day,S*.40,.30*clamp(rf.y,0.,1.));
+  c+=env*(mir*(.20+.30*sc.x*sc.y+.34*smoothstep(.55,.95,fbm(vec2(s*7.+id*20.,yn*2.5+hue*9.+t*.12)))+.16*sc.y)+fr*gloss*.55);c+=S*gloss*(pow(max(dot(rf,sun),0.),42.)*.85+.08*pow(max(dot(rf,sun),0.),7.)*(1.+2.*sc.x));
+  c=min(c,vec3(2.6));c=mix(c,haze/1.12,see);
+  // At night the plankton that brushes along a moving animal burns blue for a moment: a glitter that runs from the snout back, brightest on the fins' edges.
+  if(night>.01){float gl=pow(max(0.,sin(vn(vec2(s*9.+id*40.-t*.55,L.y*21.+L.z*15.+20.))*7.+t*(1.3+.6*hue))),3.);c+=vec3(.012,.20,.40)*night*(.55*pow(max(0.,1.-nv),2.2)+(.34+.70*float(thin))*gl)*(.35+.65*smoothstep(.0,.9,s));}
+  o=vec4(mix(haze,c*1.12,exp(-x*vec3(.074,.043,.036))*(1.-smoothstep(46.,62.,x))),alpha);}`
+// ---- The dive. One swim along one reef that never ends: the viewer glides out of the blue into a place, moves in on what lives there, and swims on to the next.
+// Nothing is ever cut or faded. Each place is dealt afresh from the run's seed and its own number: the kind of place, the shape of its rock, what grows, who is home, who
+// passes, the way the viewer comes in. Time and the seed are the only inputs.
+// driftMood holds one of the MOODS for a picture to be compared; '' lets the day go by.
+let driftMood='',driftSeed=Number((/seed=(\d+)/.exec(location.hash)||[])[1]||12345)
+const chance=(a,b)=>{let n=(Math.imul(a|0,1597334677)^Math.imul(b|0,3812015801)^Math.imul(driftSeed-12345|0,668265263))>>>0;n=Math.imul(n^n>>>15,2246822519)>>>0;n^=n>>>13;n=Math.imul(n,3266489917)>>>0;return ((n^n>>>16)>>>0)/4294967296}
+function dealt(deck,n,salt){const size=deck.length,round=floor(n/size),order=r=>{const d=deck.map((k,i)=>[k,chance(r*64+i,salt)]);d.sort((a,b)=>a[1]-b[1]);return d.map(x=>x[0])}
+ const d=order(round),before=round>0?order(round-1):[];if(d[0]===before[size-1]&&size>1)d.push(d.shift());return d[n-round*size]}
+// A leg is one place and the swim to the next. Places stand 75 metres apart; 24 of them make a chapter of 1,800 metres, after which the way along starts again
+// at nought, so that numbers stay small: the waves repeat exactly there and a chapter begins and ends in open water, where no rock is in sight.
+const LEG=108,TRAVEL=62,SPACE=75,PLACES=24,CHAPTER=SPACE*PLACES,FIRST=26
+const HABITATS=['garden','garden','garden','garden','garden','wall','wall','wall','slope','slope','slope','slope','canyon','canyon','canyon','pinnacle','pinnacle','pinnacle','meadow','meadow','blue','blue']
+// What the rock does there. a: how much reef, how much higher its crest, how much nearer, how deep its grooves. b: height, place and width of a knoll, sand. c: the far side of a canyon.
+const FORMS={slope:{a:[1,0,0,1],b:[0,0,7,0]},wall:{a:[1,4.2,2.2,1.3],b:[1.5,-9,8,0]},garden:{a:[.86,-1.6,-1,.7],b:[1.2,12,9,.25]},pinnacle:{a:[.62,.4,-2,.6],b:[6.5,13,7,0]},canyon:{a:[1,4.6,8.2,.35],b:[1.0,6,12,.15],far:1},meadow:{a:[.90,-3.7,4.6,.3],b:[.5,10,14,1]},blue:{a:[0,-6,-6,1],b:[0,0,7,0]}}
+const HOMES={slope:['fusilier','bannerfish','amberjack','turtle','trevally','manta'],wall:['amberjack','trevally','barracuda','manta','tuna'],garden:['bannerfish','fusilier','turtle','bannerfish','sardine'],pinnacle:['amberjack','trevally','manta','barracuda','bannerfish'],canyon:['fusilier','barracuda','trevally','fusilier'],meadow:['turtle','bannerfish','turtle','sardine'],blue:['tuna','mahi','sardine','jellyfish','amberjack']}
+const GUESTS={slope:['reefshark','quiet','whaleshark','dolphin','quiet','mola'],wall:['hammerhead','reefshark','whaleshark','quiet','mola'],garden:['quiet','reefshark','quiet','quiet'],pinnacle:['hammerhead','reefshark','mola','quiet'],canyon:['reefshark','quiet','reefshark'],meadow:['quiet','dolphin','reefshark'],blue:['humpback','baitball','whaleshark','dolphin','mola','hammerhead']}
+const orders={},placeOf={}
+function chapterOrder(c){const key=driftSeed+':'+c;if(orders[key])return orders[key];const left=HABITATS.map((k,i)=>[k,chance(c*64+i,17)]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]),out=['blue']
+ while(left.length){let i=left.findIndex(k=>k!==out[out.length-1]&&!(k==='blue'&&left.length<2));if(i<0)i=0;out.push(left.splice(i,1)[0])}
+ // The few that could not be kept apart at the end of the deal go back to the first gap that takes them.
+ for(let i=2;i<out.length;i++)if(out[i]===out[i-1]){const k=out.splice(i,1)[0];let j=2;while(j<out.length&&(out[j]===k||out[j-1]===k))j++;out.splice(j,0,k)}
+ if(out[out.length-1]==='blue'){const j=out.findIndex((k,i)=>i>1&&i<out.length-2&&k!=='blue'&&out[i-1]!=='blue'&&out[i+1]!=='blue'&&k!==out[out.length-2]&&out[out.length-2]!=='blue');if(j>0){out[out.length-1]=out[j];out[j]='blue'}}
+ out.push('blue');return orders[key]=out}
+// The first place of a run is the second of its chapter, so that a start shows the reef.
+function sceneOf(k){const key=driftSeed+':'+k;if(placeOf[key])return placeOf[key];const n=max(0,k+1),c=floor(n/PLACES),j=n-c*PLACES,order=chapterOrder(c),habitat=order[j]
+ const nth=c*order.filter(x=>x===habitat).length+order.slice(0,j).filter(x=>x===habitat).length,h=i=>chance(n,i),deck=HOMES[habitat],a=dealt(deck,nth,11+habitat.length*7),kinds=[a];if(h(201)<.42){const b=dealt(deck,nth+2,11+habitat.length*7);if(b!==a)kinds.push(b)}
+ const guest=dealt(GUESTS[habitat],nth,29+habitat.length*5),f=FORMS[habitat],s={k,n,habitat,x:n*SPACE+(h(202)-.5)*10,centre:FIRST+k*LEG,side:h(203)<.5?-1:1,h
+  ,homes:kinds.map((kind,i)=>({kind,dir:h(210+i)<.5?-1:1,vary:h(220+i)})),guest:guest==='quiet'?null:{kind:guest,dir:h(230)<.5?-1:1,vary:h(231)}
+  ,a:[f.a[0],f.a[1]+(f.a[0]?1.4*(h(240)-.5):0),f.a[2]+(f.far?0:1.6*(h(241)-.5)),f.a[3]*(.7+.6*h(242))],b:[f.b[0]*(.75+.5*h(243)),f.b[1]*(h(244)<.5?-1:1)*(.8+.4*h(245)),f.b[2]*(.8+.4*h(246)),f.b[3]],far:f.far||0}
+ // On the way to the next place a school of its own keeps the viewer company, three times in four.
+ const w=dealt(['fusilier','trevally','bannerfish','sardine','amberjack'],n,83);s.way=h(270)<.78&&!kinds.includes(w)?{kind:w,dir:h(271)<.5?-1:1,vary:h(272)}:null
+ s.outcrop=habitat==='garden'||habitat==='meadow'||habitat==='pinnacle'?habitat:habitat==='slope'&&h(250)<.5?'garden':null
+ s.grow=n;s.top=habitat==='pinnacle'?-12.9:-13.75+.25*h(251);s.z=habitat==='slope'?-6.4:-5.3-.5*h(252)
+ return placeOf[key]=s}
+const legAt=t=>max(0,floor((t-FIRST+LEG/2)/LEG))
+// The swim between two places: it gathers way, holds it, and slows, with no jolt at either end. x goes 0 to 1.
+const glideTo=(x,r=.30)=>{x=min(1,max(0,x));const S=q=>q*q*q-q*q*q*q/2;return (r*S(min(1,x/r))+max(0,min(x,1-r)-r)+(x>1-r?r*(.5-S(max(0,(1-x)/r))):0))/(1-r)}
+// How the viewer moves in one place, s seconds before or after the middle of its stay: where it is and what it looks at. It goes on moving all the time.
+function viewIn(sc,s){const {h,side:d}=sc,soft=q=>q/sqrt(1+q*q),x=sc.x
+ if(sc.habitat==='garden'||sc.habitat==='pinnacle'){const plan=outcropPlan(sc),host=plan.hosts[floor(h(260)*max(1,min(2,plan.hosts.length)))]
+  if(host&&sc.habitat==='garden'){const D=2.35-1.05*soft(s/26)+.4*h(261),an=-.22-.30*(d*.5+.5)+.0125*s*(1-.25*h(262)),el=.24+.10*h(263)-.0006*s,at=[x+host[0],sc.top+host[1]+host[3]*.75,sc.z+host[2]];const a=soft(an)*1.0;const lift=at[1]+D*sin(el),lo=sc.top+1.0,over=(lift+lo+sqrt((lift-lo)*(lift-lo)+.2))/2;const g=D*cos(el),far=2.1*(over-at[1]),R=(g+far+sqrt((g-far)*(g-far)+.2))/2;return {eye:[at[0]+R*sin(a),over,at[2]+R*cos(a)],to:at}}
+  const D=7.0-1.7*soft(s/30)+.8*h(261),a=soft(-.30-.25*(d*.5+.5)+.020*s)*.95,y=.9+1.1*h(263)+.012*s;return {eye:[x+D*sin(a),sc.top+y,sc.z+D*cos(a)],to:[x-.4*d,sc.top+.35+.004*s,sc.z-.6]}}
+ if(sc.habitat==='canyon')return {eye:[x-9+.30*s,-12.6+1.0*h(261)+.010*s,.5*sin(s*.05+6*h(262))],to:[x+9+.30*s,-10.6+1.2*h(263)+.6*sin(s*.04),d*2.6*sin(s*.035+3*h(264))]}
+ if(sc.habitat==='wall')return {eye:[x-1+.17*s,-13.2+1.6*h(261)+.016*s,-1.2-2.2*soft(s/40)-1.2*h(262)],to:[x+(1.4+2.6*d)+(.17-.03*d)*s,-9.4+1.4*h(263),-17]}
+ if(sc.habitat==='meadow')return {eye:[x-d*(3.2-.085*s),sc.top+1.75-.55*soft(s/30)+.3*h(261),-1.4-2.4*soft(s/34)],to:[x+d*(1.6+.050*s),sc.top+1.25+.6*h(263),-11.5]}
+ if(sc.habitat==='blue')return {eye:[x+.20*s,-11.4+1.2*h(261)+.012*s,-1.0*soft(s/40)],to:[x+.20*s-3.6+2.4*(h(262)-.5),-7.0+1.0*h(263),-14]}
+ return {eye:[x+.15*s,-12.4+1.0*h(261)+.010*s,.3-1.8*soft(s/40)],to:[x+.15*s+1.0+d*(1.9-.03*s),-8.6+1.2*h(263),-15]}}
+function diveAt(t){const k=legAt(t),A=sceneOf(k),s=t-A.centre,late=s>0,B=sceneOf(late?k+1:max(0,k-1)),P=late?A:B,Q=late?B:A,start=P.centre+LEG/2-TRAVEL/2,u=(t-start)/TRAVEL
+ const p=glideTo(P===Q?1:u),q=glideTo(P===Q?1:(t-start+13)/(TRAVEL+8),.42),a=viewIn(P,t-P.centre),b=viewIn(Q,t-Q.centre),mid=pow(sin(PI*min(1,max(0,P===Q?1:u))),2)*sin(PI*min(1,max(0,u))),w=i=>chance(Q.n,270+i)-.5
+ const eye=a.eye.map((v,i)=>v+(b.eye[i]-v)*p),to=a.to.map((v,i)=>v+(b.to[i]-v)*q)
+ // On the way the viewer rises or dips a little, keeps clear of the rock and breathes.
+ eye[1]+=mid*(1.0+1.6*w(0))+.10*sin(t*.31)+.07*sin(t*.53+1);eye[2]+=mid*(1.6+1.2*w(1))+.06*sin(t*.27+2);to[2]-=mid*7;to[1]+=mid*(1.0+1.4*w(2))+.10*sin(t*.23+.5);to[0]+=.12*sin(t*.19)
+ // Never into the rock: over an outcrop the viewer is lifted, softly, to a metre above what it would touch.
+ for(const s of P===Q?[P]:[P,Q])if(s.outcrop){const [wx,wz]=WIDE[s.outcrop],G=outcropPlan(s),x=(eye[0]-s.x)/wx,z=(eye[2]-s.z)/wx/(eye[2]<s.z?wz:1);if(abs(x)<16&&z>-5&&z<20){let q=0;for(const [i,j] of [[0,0],[1,0],[-1,0],[0,.8],[0,-1]])q+=exp(6*gardenHeight(x+i/wx,z+j/wx/(z<0?wz:1),G.g,G.flat));const y=s.top+Math.log(q+1e-300)/6+.62,d=eye[1]-y;eye[1]=y+(d+sqrt(d*d+.9))/2}}
+ return {eye,to,from:P,next:Q}}
+function diveCam(t){const e=.6,look=t=>{const v=diveAt(max(0,t)),d=v.to.map((x,i)=>x-v.eye[i]);return {v,yaw:Math.atan2(d[0],-d[2]),pitch:Math.atan2(d[1],Math.hypot(d[0],d[2]))}},a=look(t-e),m=look(t),b=look(t+e),turn=(b.yaw-a.yaw)/(2*e)
+ // The chapter's own nought: a whole number of chapters behind the viewer.
+ const base=floor((m.v.eye[0]+SPACE/2)/CHAPTER)*CHAPTER;return {yaw:m.yaw,pitch:m.pitch,roll:max(-.07,min(.07,turn*.75)),eye:[m.v.eye[0]-base,m.v.eye[1],m.v.eye[2]],base,chapter:base/CHAPTER}}
+// The places in sight, nearest first: their rock's numbers for the shaders, and who is there.
+const SIGHT=62
+function inSight(cam,t){const k=legAt(t),out=[];for(const j of [k,k+1,k-1])if(j>=0){const s=sceneOf(j),ox=s.x-cam.base;if(abs(ox-cam.eye[0])<SIGHT+44)out.push({s,ox,age:t-s.centre})}return out}
+function formsAt(cam){const i0=Math.round(cam.eye[0]/SPACE)-2,A=new Float32Array(20),B=new Float32Array(20),far=new Float32Array(4),n0=cam.base/SPACE;let two=false
+ for(let i=0;i<5;i++){const n=n0+i0+i,s=n>=0?sceneOf(n-1):{a:[0,-6,-6,1],b:[0,0,7,0],far:0};A.set(s.a,i*4);B.set(s.b,i*4);if(i<4)far[i]=s.far;if(s.far&&i>0&&i<4)two=true}
+ return {formA:A,formB:B,farSide:far,form0:i0*SPACE,phase:chance(cam.chapter,301)*700,two}}
+// Clouds cross the sun and the light changes through the day; never quickly, so nothing flashes.
+// Each mood is a colour for the water, one for the sunlight and the sun's height. A day is six of them in a new order, then evening, night and dawn; each melts into the next over two and a half minutes.
+const MOODS={reef:[[1,1,1],[1,1,1],.80,0],ocean:[[.70,.86,1.30],[1.06,1,.96],.84,0],noon:[[.80,1.04,1.14],[1.10,1.06,1],.98,0],evening:[[1.12,.80,.86],[1.75,.95,.52],.74,0,[4.6,1.0,.40]],cloud:[[.72,.74,.80],[.50,.54,.60],.80,0],bloom:[[1.0,.90,.70],[1.02,1,.82],.76,0],night:[[.20,.24,.42],[.46,.60,.86],.72,1],dawn:[[.92,.84,1.02],[1.42,.98,.74],.74,0,[2.9,1.08,.72]]}
+const DAYDECK=['reef','ocean','noon','cloud','bloom','ocean'],MOODTIME=400,MELT=150
+function moodAt(n){const day=floor(n/9),i=n-day*9;return i===6?'evening':i===7?'night':i===8?'dawn':dealt(DAYDECK,day*6+i,53)}
+function toneAt(t){const n=floor(t/MOODTIME),k=ease01(MOODTIME-MELT,MOODTIME,t-n*MOODTIME),a=MOODS[driftMood||moodAt(n)],b=MOODS[driftMood||moodAt(n+1)],m=(x,y)=>x+(y-x)*k,d=dayAt(t);return {day:a[0].map((x,i)=>m(x,b[0][i])*d),sunTone:a[1].map((x,i)=>m(x,b[1][i])),high:m(a[2],b[2]),night:m(a[3],b[3]),rayTone:(a[4]||a[1]).map((x,i)=>m(x,(b[4]||b[1])[i]))}}
+const dayAt=t=>.93+.10*sin(t*.0061+.4)-.26*ease01(.58,.95,.5+.5*sin(t*.0143+1.9*sin(t*.0031)))
+// ---- What each animal does, in the metres of the place it is met in.
+const SCHOOLS={
+ amberjack:[{n:120,L:.80,lane:[18,-9.4,-25,5],span:[.075,1.3,0,4.2],beat:8.5,crowd:[8,3.0,1.8,1.6]},{n:120,L:.80,lane:[11.5,-9.6,-13.2,3.4],span:[.100,1.25,0,.35],beat:9,crowd:[7.5,2.3,1.35,2.2]}],
+ trevally:[{n:7,L:1.35,lane:[12,-9.8,-10.2,2.6],span:[-.082,1.0,0,2.5],beat:5.2,crowd:[8,2.3,1.35,1.7]}],
+ sardine:[{n:320,L:.34,lane:[11.5,-9.0,-11.0,3.0],span:[.115,1.1,0,1.4],beat:15,crowd:[7.0,2.2,1.15,2.4]}],
+ barracuda:[{n:9,L:1.45,lane:[10.5,-9.0,-10.5,2.4],span:[-.058,.7,0,1.1],beat:3.4,crowd:[7.0,2.4,1.25,1.8],amp:.7}],
+ bannerfish:[{n:46,L:.42,lane:[7.6,-10.2,-8.6,2.2],span:[.060,.8,0,2.8],beat:5.0,crowd:[8.5,2.5,1.5,3.2]}],
+ tuna:[{n:9,L:1.65,lane:[14.5,-9.2,-12.6,3.0],span:[-.118,1.1,0,3.6],beat:8.6,crowd:[7.0,3.0,1.6,2.6]}],
+ fusilier:[{n:170,L:.36,lane:[10.5,-9.9,-8.8,2.6],span:[.108,1.3,0,.9],beat:12.5,crowd:[9.0,1.7,.95,2.2]}],
+ mahi:[{n:5,L:1.30,lane:[11.5,-8.2,-9.0,2.4],span:[-.098,.9,0,1.8],beat:7.4,crowd:[13,3.0,1.5,4.0]}],
+}
+// A free animal's heading, bank and bend come from its own path, so it can never slide or turn on the spot.
+function poseOn(f,a,bankK=.30,upBase=[0,1,0]){const e=.30,p0=f(a-e),p=f(a),p1=f(a+e),v=p1.map((x,i)=>(x-p0[i])/(2*e)),ac=p1.map((x,i)=>(x-2*p[i]+p0[i])/(e*e)),sp=Math.hypot(...v)||1,fwd=v.map(x=>x/sp)
+ const sd=unit3([fwd[1]*upBase[2]-fwd[2]*upBase[1],fwd[2]*upBase[0]-fwd[0]*upBase[2],fwd[0]*upBase[1]-fwd[1]*upBase[0]]),up=[sd[1]*fwd[2]-sd[2]*fwd[1],sd[2]*fwd[0]-sd[0]*fwd[2],sd[0]*fwd[1]-sd[1]*fwd[0]]
+ const lat=ac[0]*sd[0]+ac[1]*sd[1]+ac[2]*sd[2],b=max(-.8,min(.8,lat*bankK/max(.35,sp)*3));return {at:p,fwd,sd,up:up.map((x,i)=>x*cos(b)+sd[i]*sin(b)),turn:max(-1,min(1,lat/(sp*sp)*2.2)),sp}}
+const rolled=(p,r)=>({...p,up:p.up.map((x,i)=>x*cos(r)+p.sd[i]*sin(r))})
+// What each visitor does. a is its age in seconds, d the side it comes from. Each entry is one animal.
+const BALLAT=[0,-7.9,-11.2,1.75]
+const VISITS={
+ reefshark(a,d,v,t){const out=[];for(let i=0;i<4;i++){const q=i*7.3+v*20,near=i===1,f=s=>[d*(-24+.98*(s-i*5.5)+(near?0:1.2*sin(s*.10+q))),-9.6+(i===2?2.6:i===3?-1.2:.5)+.55*sin(s*.13+q),near?-15.5+10.2*exp(-pow((s-31)/15,2)):-11-3.4*i+1.5*sin(s*.085+q)]
+  const p=poseOn(f,a);out.push({id:'reefshark',size:1.75+.25*chance(i,2),beat:t*4.5+q,amp:.75+.35*sin(t*.21+q),reach:1.5,seed:[chance(i,21),.5,0],...p})}return out},
+ hammerhead(a,d,v,t){const out=[];for(let i=0;i<11;i++){const q=i*4.1+v*30,row=i%4,f=s=>[d*(-27+.80*(s-chance(i,41)*9)+2.1*(i%3)),-4.6-1.15*row+.5*sin(s*.08+q)-.35*chance(i,43),-11.5-1.7*i+1.6*sin(s*.06+q)]
+  const roll=chance(i,46)<.45?(chance(i,47)<.5?-1:1)*(.75+.45*chance(i,48))*ease01(-.3,.3,sin(a*.045+q)):.12*sin(a*.2+q),p=rolled(poseOn(f,a,.35),roll);out.push({id:'hammerhead',size:2.3+.7*chance(i,45),beat:t*3.1+q*3,amp:.8+.3*sin(t*.17+q),reach:0,seed:[chance(i,22),.5,0],...p})}return out},
+ whaleshark(a,d,v,t){const f=s=>[d*(-31+.81*s),-8.3+1.1*sin(s*.045+1),-15.2+5.0*sin(PI*min(1,max(0,s/82)))],p=rolled(poseOn(f,a),.14*d),S=8.4,beat=t*1.95,kick=.42+.30*ease01(-.35,.35,sin(t*.31))
+  const out=[{id:'whaleshark',size:S,beat,amp:kick,reach:0,seed:[.4,.5,0],...p}]
+  // Its followers: remoras under the belly and a few young trevallies riding the wave before its head.
+  const at=(x,y,z)=>p.at.map((c,i)=>c+S*(p.fwd[i]*x+p.up[i]*y+p.sd[i]*z))
+  for(let i=0;i<4;i++){const w=.012*sin(t*.5+i*2);out.push({id:'remora',size:.62,beat:t*9+i*4,amp:.7,turn:0,seed:[chance(i,61),.5,0],at:at([.12,.02,-.05,.16][i],[-.098,-.108,-.100,-.106][i]+w*.3,[.028,-.02,.03,-.035][i]+w),fwd:p.fwd,up:p.up.map(x=>i%2?x:x),sd:p.sd})}
+  for(let i=0;i<5;i++)out.push({id:'trevally',size:.42,beat:t*13+i*3,amp:.7,turn:0,seed:[chance(i,62),.8,0],at:at(.46+.03*(i%3)+.008*sin(t*.7+i),-.035+.022*i+.01*sin(t*.9+i*2),-.05+.026*i+.012*sin(t*.6+i*3)),fwd:p.fwd,up:p.up,sd:p.sd})
+  out.spheres=[.42,.22,0,-.22,-.42].map((x,i)=>[...at(x,0,0),[1.7,2.0,1.9,1.5,1.3][i]]);return out},
+ dolphin(a,d,v,t){const out=[];for(let i=0;i<6;i++){const q=i*2.7+v*9,w=.42+.03*i,f=s=>{const u=s-9-i*1.25;return [d*(-30+2.35*u+1.2*sin(u*.31+q)),-6.6-.75*(i%3)+3.2*sin(u*w*.62+q*.35)*(i===4?.6:1),-9.0-1.05*i+3.0*sin(u*.16+q*.5)]}
+  let p=poseOn(f,a,.22);const s=a-9-i*1.25,roll=i===1?TAU*ease01(12,15.5,s):i===3?1.1*sin(s*.5):.25*sin(s*.4+q);p=rolled(p,roll);if(p.at[1]>-1.0)p.at[1]=-1.0;const kick=.55+.60*ease01(-.2,.6,sin(s*.55+q))
+  out.push({id:'dolphin',size:i===5?1.55:2.35+.15*(i%2),beat:t*9.3+q*3,amp:kick,reach:1.2,seed:[chance(i,23),.5,0],...p})}return out},
+ mola(a,d,v,t){const f=s=>[d*(-19+.46*s),-8.9+1.3*sin(s*.050+.6),-9.6+3.2*sin(PI*s/86)+.0],p=rolled(poseOn(f,a),.20*sin(t*.16)+.10*d);return [{id:'mola',size:2.1,beat:t*2.7,amp:.9+.2*sin(t*.3),reach:1.9,seed:[.35,.5,0],...p,turn:0}]},
+ humpback(a,d,v,t){const f=s=>[d*(-66+1.85*s),-9.6+1.5*sin(s*.05+.3),-25+6.0*sin(PI*s/80)],g=s=>{const p=f(s-1.2);return [p[0]-d*.8,p[1]+2.4+.35*sin(s*.11),p[2]+2.6]}
+  return [{id:'humpback',size:12.5,beat:t*1.42,amp:1,reach:0,seed:[.3,.5,0],...rolled(poseOn(f,a),-.22*d)},{id:'humpback',size:5.2,beat:t*2.36,amp:1,reach:0,seed:[.8,.5,0],...rolled(poseOn(g,a),.12*d)}]},
+ baitball(a,d,v,t){const c=BALLAT,out=[];for(let i=0;i<3;i++){const q=i*2.1+v*5,w=.36+.03*i,f=s=>{const u=s*w+q,dash=pow(.5+.5*sin(s*.42+i*2.1),6),R=(4.4-3.0*dash)*(1+2.6*(1-ease01(5,20,s))+3*ease01(66,82,s));return [c[0]+R*cos(u)*1.35,c[1]+.9*sin(u*1.7+q),c[2]+R*sin(u)]},p=poseOn(f,a,.20)
+  const dash=pow(.5+.5*sin(a*.42+i*2.1),6);out.push({id:'sailfish',size:2.05,sail:.10+.90*ease01(.02,.35,dash),dark:ease01(.1,.6,dash),beat:t*7+q*4,amp:.7+.5*dash,reach:1.25,seed:[chance(i,24),.5,0],...p})}out.ball=true;return out},
+}
+// ---- The reef. Its large shape is a few sines and the numbers of the places along it (FORMS), so it never runs out and never repeats; the ground's detail is one baked tile;
+// colonies are real shapes standing on it. ride is where the viewer is along the reef.
+const SIDES=2,LANDW=128,LANDN=280
+const REEF=`uniform sampler2D ground;uniform float ride,form0,phase,wallSide;uniform vec4 formA[5],formB[5];uniform vec4 farSide;
+ // The shape of the rock at X, melted between the two places it lies between.
+ void formAt(float X,out vec4 A,out vec4 B,out float two){float u=(X-form0)/75.;int i=int(clamp(floor(u),0.,3.));float f=smoothstep(.20,.80,clamp(u-float(i),0.,1.));A=mix(formA[i],formA[i+1],f);B=mix(formB[i],formB[i+1],f);
+  float f0=farSide[i],f1=i<3?farSide[i+1]:0.;two=smoothstep(.05,.55,mix(f0,f1,f));}
+ float knoll(float X){float u=(X-form0)/75.,h=0.;int c=int(clamp(floor(u+.5),0.,4.));for(int i=max(0,c-1);i<=min(4,c+1);i++){vec4 b=formB[i];float d=(X-form0-75.*float(i)-b.y)/max(1.,b.z);h+=b.x*exp(-d*d);}return h;}
+ float pres(float X){vec4 A,B;float two;formAt(X,A,B,two);float p=smoothstep(.02,.80,A.x+.10*sin(X*.19+phase));return wallSide<0.?p*two:p;}
+ float sandAt(float X){vec4 A,B;float two;formAt(X,A,B,two);return B.w;}
+ // The reef as a sheet: v runs up the wall from the deep (0) to the crest (0.6) and back over the reef's top (1). s is the way along it in metres,
+ // so the ground's detail is never stretched. Grooves cut the wall and spurs stand out between them. A canyon has a second wall, facing the first.
+ vec3 wall(float X0,float v,out float s){vec4 A,B;float two;formAt(X0,A,B,two);float r=pres(X0),X=X0+phase+(wallSide<0.?211.:0.),gr=pow(.5+.5*sin(X*.55+1.3*sin(X*.19)),2.)*A.w,
+   zc=-17.2-3.6*sin(X*.047+1.)-1.4*sin(X*.13)-2.4*gr-9.*(1.-r)+A.z,top=mix(-44.,-9.6+1.2*sin(X*.071)+.8*sin(X*.23)-1.4*gr+A.y+knoll(X0)*(wallSide<0.?.5:1.)+(.34*sin(X*1.31+2.*sin(X*.37))+.24*sin(X*2.63+1.))*(1.-B.w),r);
+  if(A.z>6.){float q=smoothstep(6.,8.,A.z);zc=mix(zc,-8.5-1.4*sin(X*.11+1.)-.8*sin(X*.31)-1.1*gr-14.*(1.-r),q);}
+  vec3 p;
+  if(v<.6){float g=v/.6,y=mix(top-19.,top,1.-pow(max(0.,1.-g),1.25)),b=1.-g;s=g*19.;p=vec3(X0,y,zc+mix(6.6,2.6,smoothstep(6.,8.,A.z))*pow(b,1.5)+1.5*sin(y*.55+X*.21)*b+.9*sin(y*1.3-X*.37)*(1.-g*g));}
+  else{float h=(v-.6)/.4,z=zc-34.*pow(h,1.55);s=19.+(zc-z);p=vec3(X0,top-1.1*sin(3.14159*min(1.,h*2.4))*.6+.7*sin(X*.31+z*.4)*min(1.,h*6.)*(1.-.7*B.w)+.035*(zc-z),z);}
+  if(wallSide<0.)p.z=-p.z;return p;}
+ vec3 wallN(float X,float v){float s;vec3 a=wall(X+.25,v,s)-wall(X-.25,v,s),b=wall(X,min(1.,v+.03),s)-wall(X,max(0.,v-.03),s);return normalize(cross(a,b)*(wallSide<0.?-1.:1.)+vec3(0,1e-5,0));}
+ // The relief is read from the three axes and melted by how the rock lies, so it is never drawn out, on a floor, a wall or a cliff's side. A is the place, N the rock's own slope.
+ vec2 planeAt(int i,vec3 A){return i==0?vec2(A.z*1.03+7.,A.y+31.):i==1?vec2(A.x+3.,A.z+19.):vec2(A.x,A.y+53.);}
+ vec3 facing(vec3 N){vec3 w=pow(abs(N),vec3(5.))*vec3(1.15,.8,1.);return w/(w.x+w.y+w.z+1e-5);}
+ float relief(vec3 A,vec3 N,float S,float lod){vec3 w=facing(N);float h=0.;for(int i=0;i<3;i++)if(w[i]>.02)h+=w[i]*textureLod(ground,planeAt(i,A)/S,lod).r;return h;}
+ vec3 along(){return vec3(phase+(wallSide<0.?97.:0.)+60.,80.,140.);}
+ vec3 reefAt(float X,float v,out vec3 p,out vec3 n){float s;p=wall(X,v,s);n=wallN(X,v);float soft=1.-.75*sandAt(X);vec3 A=p+along();return p+n*soft*(2.3*(relief(A,n,24.,0.)-.42)+1.6*(relief(A,n,83.,2.)-.45));}`
+const GROUND_FS=`in vec2 uv;out vec4 o;
+ float hh(vec2 p,float n){return h1(floor(mod(floor(p+.5),n)+.5)+n*3.);}
+ float tn(vec2 p,float n){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hh(i,n),hh(i+vec2(1,0),n),f.x),mix(hh(i+vec2(0,1),n),hh(i+vec2(1,1),n),f.x),f.y);}
+ // Mounds: the round heads of massive corals, each with its own size and colour.
+ vec3 heads(vec2 p,float n,float salt){vec2 i=floor(p);vec3 best=vec3(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=i+vec2(x,y),c=g+.5+.7*(vec2(hh(g+salt,n),hh(g+salt+17.,n))-.5);float r=(.20+.44*hh(g+salt+29.,n))*step(salt<5.?.62:.30,hh(g+salt+53.,n)),d=length(p-c)/max(r,1e-4),h=sqrt(max(0.,1.-d*d))*r;if(h>best.x)best=vec3(h,hh(g+salt+41.,n),1.-d);}return best;}
+ void main(){vec2 p=uv;float f=0.,a=.5,n=6.;for(int k=0;k<6;k++){f+=a*tn(p*n+float(k)*7.,n);n*=2.;a*=.52;}
+  vec3 b=heads(p*10.,10.,3.),c=heads(p*26.,26.,11.),d=heads(p*64.,64.,23.);
+  float on=smoothstep(.36,.62,f),h=.55*f+on*(b.x*.55+c.x*.24)+d.x*.055+.02*tn(p*190.,190.);
+  float id=b.x*.55>c.x*.24?b.y:c.y+.001;o=vec4(h,id,clamp(max(b.z,c.z),0.,1.)*on,f);}`
+// A sheet of points joined by an index, so that each point is worked out once.
+function sheet(nx,nz,sets){const m=mesh(sets),I=new Uint32Array(nx*nz*6);let k=0;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const a=i*(nz+1)+j,b=a+nz+1;I.set([a,b,a+1,a+1,b,b+1],k);k+=6}
+ gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);gl.bindVertexArray(null);return {vao:m.vao,count:I.length}}
+function makeGround(){const nx=LANDN,nz=150,P=[];for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)P.push(i/nx,j/nz);return sheet(nx,nz,[[P,2]])}
+// Colonies. Each is built once: table, staghorn thicket, sea fan, barrel sponge, whip bush, leafy plates. q is (height in the colony, along, kind of skin).
+function makeCorals(lite){
+ let s=9001;const R=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296),quad=[[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]
+ const shape=()=>{const P=[],N=[],Q=[];return {P,N,Q,put(p,n,q){P.push(...p);N.push(...n);Q.push(...q)},
+  grid(nu,nv,f,q,flip=1){const e=1e-3;const g=(u,v)=>{const p=f(u,v),a=f(min(1,u+e),v),b=f(max(0,u-e),v),c=f(u,min(1,v+e)),d=f(u,max(0,v-e)),x=a.map((k,i)=>k-b[i]),y=c.map((k,i)=>k-d[i]);const n=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]],l=Math.hypot(...n)||1;return [p,n.map(k=>k/l*flip)]}
+   for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of quad){const u=(i+x)/nu,v=(j+y)/nv,[p,n]=g(u,v);this.put(p,n,q(u,v,p))}},
+  // A branch: a bent, tapering tube from a to b.
+  branch(a,b,r0,r1,sides,q,bend=0){const d=b.map((k,i)=>k-a[i]),l=Math.hypot(...d),w=d.map(k=>k/l),t=abs(w[1])<.9?[0,1,0]:[1,0,0],u=unit3([w[1]*t[2]-w[2]*t[1],w[2]*t[0]-w[0]*t[2],w[0]*t[1]-w[1]*t[0]]),v=[w[1]*u[2]-w[2]*u[1],w[2]*u[0]-w[0]*u[2],w[0]*u[1]-w[1]*u[0]],nu=bend?4:lite?1:2
+   for(let i=0;i<nu;i++)for(let j=0;j<sides;j++)for(const [x,y] of quad){const f=(i+x)/nu,an=(j+y)/sides*TAU,r=(r0+(r1-r0)*f)*(f>.98&&r1>0&&!lite?.35:1),c=cos(an),z=sin(an),n=u.map((k,m)=>k*c+v[m]*z);this.put(a.map((k,m)=>k+d[m]*f+n[m]*r+(m===1?bend*l*f*f:0)),n,q(f,an))}}}}
+ const table=shape(),stag=shape(),fan=shape(),barrel=shape(),whip=shape(),leaf=shape()
+ // Table coral: a stalk, a wide thin plate with a broken edge, and hundreds of upright branchlets on it.
+ {const edge=a=>1+.10*sin(a*3+1)+.07*sin(a*7+2)+.04*sin(a*17)
+  table.grid(5,14,(u,v)=>{const a=v*TAU,r=.13+.16*u*u*u;return [r*cos(a),.40*u,r*sin(a)]},(u)=>[u*.6,.3,0])
+  for(const f of [1,-1])table.grid(lite?5:12,lite?26:40,(u,v)=>{const a=v*TAU,r=u*edge(a);return [r*cos(a),.40+.10*u*u+(f>0?.045*(1-u*u*.6):-.05*(1-u*.8))+.03*sin(a*2+1)*u,r*sin(a)]},(u,v)=>[f>0?.8:.35,u,0],f>0?-1:1)
+  for(let i=0;i<(lite?210:300);i++){const a=R()*TAU,r=sqrt(R())*edge(a)*.985,x=r*cos(a),z=r*sin(a),y=.43+.10*r*r+.03*sin(a*2+1)*r,h=.055+.06*R(),o=.45*r;table.branch([x,y,z],[x+cos(a)*h*o,y+h,z+sin(a)*h*o],.021*(lite?1.25:1),.011*(lite?1.25:1),3,f=>[.85+.15*f,r,f>.9?1:0])}}
+ // Staghorn: forked branches reaching out and up, pale at their growing tips.
+ {const grow=(p,d,l,r,n)=>{const e=p.map((k,i)=>k+d[i]*l);stag.branch(p,e,r,r*.72,lite?3:4,f=>[min(1,e[1]*.8),f,n===0&&f>.6?1:0],lite?0:.06);if(n>0)for(let k=0;k<(n>1?3:2);k++){const a=R()*TAU,w=.75;grow(e,unit3([d[0]+w*cos(a)*R()*1.3,d[1]*.8+.42,d[2]+w*sin(a)*R()*1.3]),l*(.62+.25*R()),r*.72,n-1)}}
+  for(let i=0;i<(lite?9:11);i++){const a=i/11*TAU+R(),r=.45*sqrt(R());grow([r*cos(a),0,r*sin(a)],unit3([cos(a)*(.5+r),1,sin(a)*(.5+r)]),.26+.1*R(),.030,3)}}
+ // Sea fan: one plane of net, drawn as a sheet whose holes the painter cuts.
+ fan.grid(lite?8:18,lite?10:18,(u,v)=>{const w=(v-.5)*2,a=w*1.25,r=.10+.95*u*(1-.16*w*w+.05*sin(v*23));return [r*sin(a),r*cos(a)*.98,.10*sin(r*3+w*2)]},(u,v)=>[u,v,0])
+ fan.branch([0,-.1,0],[0,.16,0],.030,.020,6,()=>[0,.5,1])
+ // Barrel sponge: a ribbed urn, hollow at the top.
+ barrel.grid(16,44,(u,v)=>{const a=v*TAU,k=.30+.20*sin(min(1,u*1.12)*PI*.72)-.05*u,rib=1+.075*abs(sin(a*9))-.03;return [k*rib*cos(a),u*.95,k*rib*sin(a)]},(u,v)=>[u,v,0],-1)
+ barrel.grid(8,44,(u,v)=>{const a=v*TAU,k=(.40-.05)*(1-.35*u);return [k*cos(a),.95-.55*u,k*sin(a)]},(u,v)=>[1-u*1.2,v,1])
+ // Whips and soft corals: a bush of thin arms.
+ for(let i=0;i<(lite?26:46);i++){const a=R()*TAU,o=.10+.55*R(),h=.75+.5*R();whip.branch([.10*cos(a),0,.10*sin(a)],[o*cos(a),h,o*sin(a)],.014*(lite?1.4:1),.008*(lite?1.4:1),lite?3:4,f=>[f,R()*.0+i/46,0],.12)}
+ // Lettuce coral: overlapping curled plates up a mound.
+ for(let i=0;i<26;i++){const a=R()*TAU,y=.05+.6*R(),r0=.42*(1-y*.7),w=.20+.16*R(),tilt=.35+.3*R();leaf.grid(lite?3:5,lite?5:8,(u,v)=>{const b=a+(v-.5)*1.7*w/.3,r=r0+u*w*(1-.5*pow(2*v-1,2));return [r*cos(b),y+u*w*tilt+.02*sin(v*14+i)*u,r*sin(b)]},(u,v)=>[.4+.6*u,v,u>.85?1:0])}
+ leaf.grid(8,20,(u,v)=>{const a=v*TAU,r=.46*cos(u*PI/2);return [r*cos(a),.70*sin(u*PI/2),r*sin(a)]},(u)=>[.3*u,0,0],-1)
+ let q=4242;const D=()=>((q=Math.imul(q,1664525)+1013904223>>>0)/4294967296),put=n=>Array.from({length:n*8},D)
+ return [[table,stag,fan,barrel,whip,leaf],[[table,170,1.25,0],[stag,330,.95,1],[fan,126,1.05,2],[barrel,32,1.0,3],[whip,190,.85,4],[leaf,300,.80,5]].map(([m,n,size,kind])=>({...mesh([[m.P,3],[m.N,3],[m.Q,3]],put(n)),n,size,kind}))]
+}
+const REEFLIGHT=`uniform vec3 day;
+ vec3 lamp(vec3 alb,vec3 n,vec3 V,float ao,float shine,vec3 extra){float net=focus(W,.0),flat_=smoothstep(.15,.80,n.y);vec3 S=sunTone*vec3(.62,.95,1.)*exp(W.y/sun.y*ABS)*(.25+.85*mix(.74,focus(W,.8),flat_))*day;S*=mix(1.,mix(.62-.17*exp(-length(W-eye)*.05),1.+.75*exp(-length(W-eye)*.07),smoothstep(.30,1.7,net)),flat_);float up=.5+.5*n.y;
+  vec3 round=mix(vec3(.115,.175,.200),vec3(.56,.82,.82),pow(up,1.4))*day+vec3(.46,.58,.62)*.24*pow(max(0.,-dot(n,V)),1.5)*day;
+  return alb*(S*max(0.,dot(n,sun))*1.35*mix(.35,1.,ao)+round*ao)+S*shine*pow(max(0.,dot(reflect(V,n),sun)),14.)+extra;}
+ vec3 veil(vec3 c){vec3 V=normalize(W-eye);float x=length(W-eye),in_=(1.-smoothstep(46.,62.,x))*smoothstep(-40.,-19.,W.y);vec3 haze=ambient(V)*day+texture(shafts,gl_FragCoord.xy/res).rgb*mix(1.,.55,in_);return mix(haze,min(c,vec3(1.8))*1.12,exp(-x*vec3(.070,.046,.040))*in_);}`
+const LAND_VS=`layout(location=0)in vec2 a;out vec3 W,G,A0,N0;void main(){float dx=128./280.,x=(a.x-.5)*128.-mod(ride,dx)+ride;vec3 q,n1,p=reefAt(x,a.y,A0,N0),u=reefAt(x+.3,a.y,q,n1)-p,v=reefAt(x,min(1.,a.y+.006),q,n1)-reefAt(x,max(0.,a.y-.006),q,n1);G=cross(u,v)*(wallSide<0.?-1.:1.);A0+=along();W=p;gl_Position=view(W);}`
+// What grows on the rock, shared by the wall and the outcrop: big heads, small colonies between them, crusts, turf and sand.
+const SKIN=`struct Skin{vec3 alb,n;float ao;};
+ // Round cups set close together, and winding ridges: the skins of star coral and brain coral.
+ float cups(vec2 p){vec2 i=floor(p),f=p-i;float m=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=g+.5+.55*(vec2(h1(i+g+31.),h1(i+g+77.))-.5)-f;m=min(m,dot(c,c));}return sqrt(m);}
+ float brains(vec2 p){p+=1.3*vec2(sin(p.y*.9+1.7*sin(p.x*.6)),cos(p.x*1.1+1.4*sin(p.y*.7)));p+=.5*vec2(sin(p.y*2.3),sin(p.x*2.1+1.));return sin(p.x*2.6+1.2*sin(p.y*1.3));}
+ vec3 colony(float id){return id<.18?vec3(.42,.30,.17):id<.34?vec3(.34,.30,.18):id<.50?vec3(.54,.45,.32):id<.64?vec3(.43,.25,.36):id<.78?vec3(.27,.33,.43):id<.90?vec3(.55,.41,.21):vec3(.56,.23,.17);}
+ // One layer of growth: height, colony and slope at a scale of S metres to the tile.
+ vec4 layer(vec2 P,float S,vec2 off,float e,out vec2 d){vec2 T=P/S+off;float r=e/S;d=vec2(texture(ground,T+vec2(r,0)).r-texture(ground,T-vec2(r,0)).r,texture(ground,T+vec2(0,r)).r-texture(ground,T-vec2(0,r)).r)/(2.*e);return texture(ground,T);}
+ float sandy=0.;
+ Skin skin(vec2 H,vec2 P,int axis,vec3 g,float S,float near){Skin k;vec2 d1,d2;vec4 a=layer(H,S,vec2(0),S*.002,d1),b=layer(P,S*.27,vec2(.37,.61),S*.0008,d2),wide=textureLod(ground,H/(S*3.4)+.3,1.);
+  float ha=smoothstep(.05,.28,a.b),hb=smoothstep(.06,.30,b.b),f=fbm(P*1.7*24./S+40.),f2=fbm(P*5.3+11.),fine=vn(P*41.),grain=fbm(P*23.+5.);
+  vec3 rock=mix(vec3(.155,.130,.105),vec3(.31,.24,.22),smoothstep(.3,.7,f));rock=mix(rock,vec3(.44,.24,.31),smoothstep(.52,.66,f2)*.75);rock=mix(rock,vec3(.150,.140,.075),smoothstep(.50,.68,1.-f2)*.60);rock=mix(rock,vec3(.50,.20,.08),smoothstep(.66,.74,fbm(P*3.1+80.))*.65);rock=mix(rock,vec3(.52,.47,.40),smoothstep(.66,.75,grain)*.5*near);
+  // Massive heads carry fine cups or, on every third one, the winding valleys of brain coral.
+  float cd=cups(P*30.),cup=smoothstep(.16,.38,cd)*(1.-.35*smoothstep(.5,.75,cd)),brain=smoothstep(-.75,.35,brains(P*17.));float mark=mix(cup,brain,step(.66,fract(a.g*7.)));
+  vec3 big=colony(a.g)*mix(1.,.58+.62*mark,near),small=colony(fract(b.g*3.7+.13))*mix(1.,.62+.6*cup,near);
+  k.alb=mix(mix(rock,small,hb*.92),big,ha*.94);float sand=max((1.-smoothstep(.33,.40,a.a))*smoothstep(.90,.985,g.y)*(1.-ha)*(1.-hb*.8),sandy*smoothstep(.55,.80,g.y)*(1.-ha*smoothstep(.55,.85,a.r)));float ripple=.5+.5*sin(P.y*19.+3.*vn(P*1.7)+1.5*sin(P.x*.9));k.alb=mix(k.alb,mix(vec3(.50,.45,.36),vec3(.66,.61,.49),sandy)*(.72+.2*fine+.16*ripple+.24*grain),sand);
+  vec3 ac=axis==0?vec3(0,0,1):vec3(1,0,0),up=axis==1?vec3(0,0,1):vec3(0,1,0);ac-=g*dot(g,ac);up-=g*dot(g,up);vec2 sl=d1*S*.075*mix(.5,1.,near)+d2*S*.020*near*(1.-.8*ha);sl=sl/(1.+.45*length(sl));
+  k.n=normalize(g-ac*sl.x-up*sl.y*(1.-.6*sand)+(vec3(fine,.5,grain)-.5)*.42*near*(1.-sand));
+  k.ao=mix(.26,1.,smoothstep(.10,.70,a.r))*mix(1.,mix(.45,1.,smoothstep(.15,.6,b.r)),(1.-ha)*near)*mix(.55,1.,smoothstep(.25,.6,wide.r));k.alb*=.85+.3*f;return k;}
+ // Each face is painted from the axis it looks along (above, front or side), the two nearest melted together: a cliff's cracks and cups keep their true size.
+ // A0 and N0 are the place and slope before the relief was raised, so a head's colour sits on its own mound; A is the place after it.
+ // Its mounds are read as they were raised (A0, N0), its fine marks as the raised surface now lies (A, g).
+ void pair(vec3 N,out int a,out int b,out float m){vec3 w=facing(N);a=w.x>w.y?(w.x>w.z?0:2):(w.y>w.z?1:2);b=a==0?(w.y>w.z?1:2):a==1?(w.x>w.z?0:2):(w.x>w.y?0:1);m=smoothstep(.10,.90,w[b]/(w[a]+w[b]+1e-5));}
+ Skin skinAll(vec3 A0,vec3 A,vec3 N0,vec3 g,float S,float near){int a,b,c,d;float m,k;pair(normalize(N0),a,b,m);pair(g,c,d,k);
+  Skin p=skin(planeAt(a,A0),planeAt(c,A),c,g,S,near);float f=max(m,k);if(f<=.01)return p;Skin q=skin(planeAt(m>.01?b:a,A0),planeAt(k>.01?d:c,A),k>.01?d:c,g,S,near);p.alb=mix(p.alb,q.alb,f);p.n=normalize(mix(p.n,q.n,f));p.ao=mix(p.ao,q.ao,f);return p;}
+`
+const LAND_FS=`in vec3 G;in vec3 A0,N0;out vec4 o;void main(){vec3 V=normalize(W-eye),g=normalize(G);if(dot(g,V)>.25)g=-g;float x=length(W-eye),near=1.-smoothstep(12.,38.,x);sandy=sandAt(W.x);Skin k=skinAll(A0,W+along(),N0,g,24.,near);o=vec4(veil(lamp(k.alb,k.n,V,k.ao,.012,vec3(0))),1);}`
+// Where each colony stands is worked out once a frame for the colony, not for each of its points: two texels of a small table hold its height, depth, size and the rock's slope.
+const SPOT_VS=`layout(location=3)in vec4 r;layout(location=4)in vec4 e;uniform float size,kind;out vec4 val;
+ void main(){float X=ride+mod(r.x*124.-ride,124.)-62.,v=kind>1.5&&kind<2.5?.32+.27*r.y:kind<.5?.42+.36*r.y:kind>4.5?.34+.44*r.y:.40+.42*r.y;vec3 g,q0,p=reefAt(X,v,q0,g);
+  float s=size*(.50+1.0*e.x*e.x)*smoothstep(.12,.50,pres(X))*(1.-step(e.y*.85+.15,sandAt(X)*.92));val=gl_VertexID==0?vec4(p.y,p.z,s,0.):vec4(g,0.);
+  gl_PointSize=1.;gl_Position=vec4((vec2(float(gl_InstanceID),kind*2.+float(gl_VertexID)+(wallSide<0.?12.:0.))+.5)/vec2(256.,12.)-1.,0.,1.);}`
+const SPOT_FS=`in vec4 val;out vec4 o;void main(){o=val;}`
+const CORAL_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec3 q;layout(location=3)in vec4 r;layout(location=4)in vec4 e;uniform sampler2D spots;uniform float size,kind;out vec3 W,M,Q;out vec4 E;out float up;
+ void main(){float X=ride+mod(r.x*124.-ride,124.)-62.;int row=int(kind)*2+(wallSide<0.?12:0);vec4 A=texelFetch(spots,ivec2(gl_InstanceID,row),0);vec3 g=texelFetch(spots,ivec2(gl_InstanceID,row+1),0).xyz,p=vec3(X,A.xy);float s=A.z;if(s<.02||A.y>900.){gl_Position=vec4(2,2,2,1);W=M=Q=vec3(0);E=vec4(0);up=0.;return;}
+  vec3 u=normalize(mix(vec3(0,1,0),g,kind>1.5&&kind<2.5?.80:kind<.5?.30:.45));
+  float an=kind>1.5&&kind<2.5?(e.y-.5)*1.1:e.y*6.2831853;vec3 f=normalize(cross(u,vec3(sin(an),0.,cos(an)))),k=cross(f,u);
+  vec3 w=a;w.y*=.8+.5*e.z;
+  // Soft kinds lean with the swell, a slow surge that runs in over the reef about every seven seconds.
+  if(kind>1.5&&kind<4.5&&kind!=3.){float sw=sin(t*.85+X*.35+p.z*.2)*.10+.04*sin(t*1.9+X);w.xz+=vec2(sw,sw*.6)*w.y*w.y;}
+  W=p-u*.10*size+s*(f*w.x+u*w.y+k*w.z);M=f*n.x+u*n.y+k*n.z;Q=q;E=e;up=w.y;gl_Position=view(W);if(s<.02)gl_Position=vec4(2,2,2,1);}`
+const CORAL_FS=`in vec3 M,Q;in vec4 E;in float up;out vec4 o;uniform float kind;
+ void main(){vec3 V=normalize(W-eye),n=normalize(M);if(dot(n,V)>0.&&kind!=0.)n=-n;float x=length(W-eye),near=1.-smoothstep(9.,24.,x),pol=vn(vec2(W.x+W.y*.7+400.,W.z+W.y*.7+400.)*46.),f=fbm(vec2(W.x+300.,W.z+W.y+300.)*3.1),ao=1.,alpha=1.;vec3 alb,extra=vec3(0);
+ if(kind<.5){alb=E.w<.5?vec3(.27,.18,.10):E.w<.8?vec3(.21,.20,.15):vec3(.25,.18,.24);if(Q.x>.8)n=normalize(n*.55+vec3(0,1.,0));else if(Q.x>.7)alb*=.45+.5*f;alb=mix(alb,vec3(.44,.38,.29),Q.z*.7+.45*smoothstep(.90,1.,Q.y)*step(.6,Q.x));ao=mix(.30,1.,smoothstep(.2,.9,Q.x));}
+ else if(kind<1.5){alb=E.w<.45?vec3(.33,.25,.12):E.w<.75?vec3(.25,.22,.30):vec3(.20,.29,.28);alb=mix(alb,vec3(.70,.70,.68),Q.z*.75);ao=mix(.20,1.,smoothstep(.0,.65,up));}
+ else if(kind<2.5){alb=(E.w<.5?vec3(.40,.085,.10):E.w<.8?vec3(.46,.25,.07):vec3(.27,.12,.31))*(.55+.75*vn(vec2(Q.y*13.+E.x*40.,Q.x*7.)));
+  if(Q.z<.5){vec2 g=vec2((Q.y-.5)*2.5*(.12+.95*Q.x),Q.x);float w1=abs(fract(g.x*27.+1.1*vn(g*9.+7.)+.5*vn(g*31.))-.5),w2=abs(fract(g.y*31.+1.1*vn(g*8.+30.)+.5*vn(g*29.+9.))-.5),big=abs(fract(atan(g.x,g.y+.06)*3.2)-.5),w=fwidth(g.y*31.);float net=max(max(1.-smoothstep(.10,.20,w1),1.-smoothstep(.10,.20,w2)),1.-smoothstep(.03*(1.4-Q.x),.07,big));net=mix(net,.26+.52*smoothstep(.30,.62,vn(vec2(atan(g.x,g.y+.06)*17.+E.x*30.,Q.x*4.5))),smoothstep(.35,.9,w));alpha=net*(1.-smoothstep(.0,.06,Q.x-.80-.20*vn(vec2(Q.y*11.+E.x*9.,2.))-.06*vn(vec2(Q.y*47.,5.))));}
+  extra=alb*sunlight(W)*day*.35*pow(max(0.,dot(V,sun)),2.);}
+ else if(kind<3.5){alb=mix(vec3(.30,.155,.125),vec3(.20,.14,.20),E.w)*(.75+.5*f);if(Q.z>.5)alb*=.25;ao=mix(.35,1.,smoothstep(.0,.5,Q.x));}
+ else if(kind<4.5){alb=E.w<.4?vec3(.58,.44,.13):E.w<.7?vec3(.44,.12,.24):vec3(.52,.50,.42);ao=mix(.35,1.,Q.x);}
+ else{alb=E.w<.35?vec3(.22,.21,.12):E.w<.7?vec3(.31,.21,.12):E.w<.88?vec3(.26,.17,.27):vec3(.18,.24,.27);alb=mix(alb,vec3(.50,.47,.36),Q.z*.5);ao=mix(.22,1.,Q.x);}
+ alb*=(.80+.40*pol*near+.20*(1.-near))*(.8+.4*f)*(.85+.3*E.z);n=normalize(n+(vec3(pol,f,pol)-.5)*.35*near);
+ o=vec4(veil(lamp(alb,n,V,ao,.012,extra)),alpha);}`
+// Reef fish: a cloud of anthias and chromis over the crest, which draws in to the coral when something big goes by.
+const TINY_VS=`layout(location=0)in vec3 a;layout(location=1)in vec4 r;layout(location=2)in vec4 e;out vec3 W,C;out float sh;uniform float alarm;
+ vec3 pl(float tt){float X=ride+mod(r.x*124.-ride,124.)-62.;X=floor(X/6.)*6.+3.+(fract(r.x*613.)-.5)*4.6;float s;vec3 p=wall(X,.50+.16*r.y,s),n=wallN(X,.50+.16*r.y);float far=(.9+2.2*r.z*r.z)*(1.-.70*alarm);p+=normalize(n+vec3(0,.8,0))*(far+.7);
+  return p+vec3(.55*sin(tt*(.5+.5*e.x)+e.y*40.)+.2*sin(tt*1.7+e.z*30.),.22*sin(tt*(.7+.4*e.w)+e.x*50.),.5*cos(tt*(.45+.4*e.z)+e.w*40.));}
+ void main(){vec3 c=pl(t),v=pl(t+.1)-pl(t-.1);v.x-=.12;vec3 f=normalize(vec3(v.x,v.y*.4,v.z)),s=normalize(cross(f,vec3(0,1,0))),u=cross(s,f);float X=c.x,sz=(.050+.045*e.x)*smoothstep(.40,.7,pres(X));vec3 p=a;p.z+=.12*(.5-p.x)*(.5-p.x)*sin(t*(13.+6.*e.y)+e.z*30.-p.x*4.);
+  W=c+sz*2.*(f*p.x+u*p.y+s*p.z);sh=a.y;C=e.w<.55?mix(vec3(.95,.34,.08),vec3(.90,.30,.42),e.x):mix(vec3(.10,.42,.60),vec3(.14,.16,.22),step(.9,e.w));gl_Position=view(W);if(sz<.03)gl_Position=vec4(2,2,2,1);}`
+const TINY_FS=`in vec3 C;in float sh;out vec4 o;void main(){vec3 V=normalize(W-eye);o=vec4(veil(lamp(C,normalize(vec3(-V.x,.35+sh,-V.z)),V,1.,.1,vec3(0))),1);}`
+function makeTiny(){const P=[],o=[[.5,0],[.30,.13],[.05,.17],[-.25,.05],[-.33,.03],[-.5,.19],[-.42,0],[-.5,-.19],[-.33,-.03],[-.25,-.05],[.05,-.15],[.30,-.12]];for(let i=1;i<o.length-1;i++)P.push(...o[0],0,...o[i],0,...o[i+1],0)
+ let q=777;const D=()=>((q=Math.imul(q,1664525)+1013904223>>>0)/4294967296);return mesh([[P,3]],Array.from({length:870*8},D))}
+let reef=null
+function needReef(cam,q){if(reef)return true;const keep=[gl.getParameter(gl.FRAMEBUFFER_BINDING),gl.getParameter(gl.VIEWPORT)];const g=target(1024,1024,{mip:true,repeat:true}),spots=target(512,24);gl.disable(gl.DEPTH_TEST);into(g);use(castProgram('waves','ground',FULL,HEAD+NOISE+GROUND_FS));full();gl.bindTexture(gl.TEXTURE_2D,g.tex);gl.generateMipmap(gl.TEXTURE_2D)
+ gl.enable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,keep[0]);gl.viewport(...keep[1]);const [shapes]=makeCorals(false),[lite,corals]=makeCorals(true);reef={ground:g,land:makeGround(),shapes,lite,corals,spots,tiny:makeTiny()};return true}
+const reefSet=(cam,q,day)=>({...cam,waves:sea.tex,shafts:q.blur.tex,ground:reef.ground.tex,ride:cam.eye[0],day,...cam.forms,wallSide:1})
+function drawReef(cam,q,VIEW,LIT,day,alarm){
+ needReef(cam,q)
+ const com=reefSet(cam,q,day),head=HEAD+WATER+VIEW+REEF,frag=HEAD+NOISE+WATER+LIT
+ const keep=[gl.getParameter(gl.FRAMEBUFFER_BINDING),gl.getParameter(gl.VIEWPORT)];gl.disable(gl.DEPTH_TEST);into(reef.spots);const sp=castProgram('water','spot',HEAD+WATER+REEF+SPOT_VS,HEAD+SPOT_FS)
+ for(const wallSide of cam.forms.two?[1,-1]:[1])for(const c of reef.corals){use(sp,{...com,wallSide,size:c.size,kind:c.kind});gl.bindVertexArray(c.vao);gl.drawArraysInstanced(gl.POINTS,0,2,c.n)}
+ gl.enable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,keep[0]);gl.viewport(...keep[1])
+ for(const wallSide of cam.forms.two?[1,-1]:[1]){com.wallSide=wallSide
+ use(castProgram('water','land',head+LAND_VS,frag+REEF+'in vec3 W;'+REEFLIGHT+SKIN+LAND_FS),com);gl.bindVertexArray(reef.land.vao);gl.drawElements(gl.TRIANGLES,reef.land.count,gl.UNSIGNED_INT,0)
+ gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);const cp=castProgram('water','coral',head+CORAL_VS,frag+'in vec3 W;'+REEFLIGHT+CORAL_FS)
+ for(const c of reef.corals){use(cp,{...com,spots:reef.spots.tex,size:c.size,kind:c.kind});gl.bindVertexArray(c.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,c.count,c.n)}
+ gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+ use(castProgram('water','tiny',head+TINY_VS,frag+'in vec3 W;'+REEFLIGHT+TINY_FS),{...com,alarm});gl.bindVertexArray(reef.tiny.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,reef.tiny.count,870)}
+}
+// ---- The outcrops: a garden, a pinnacle or a meadow that rises close to the viewer's way, with anemones and their clownfish, a cloud of chromis over the branches,
+// sea grass and weed in the swell, clams, sponges, and a moray in its hole. Each outcrop is dealt afresh, so no two are alike.
+// flat is how level it lies: 0 a garden, 1 a meadow, -0.6 a pinnacle.
+const FLAT={garden:0,meadow:1,pinnacle:-.6}
+// How wide it lies, and how far its back runs to the reef behind: a garden and a meadow are spurs of the reef, a pinnacle stands alone.
+const WIDE={garden:[1,2.6],meadow:[1.9,1.3],pinnacle:[1,1]}
+const gardenBump=(u,v,g)=>.30*sin(u*1.35+g*2.1)*cos(v*1.7+g)+.16*sin(u*2.9-v*2.2+g*5.)+.08*sin(u*6.1+v*4.7+g)
+const gardenHeight=(u,v,g,flat=0)=>{const r=sqrt(u*u/25+(v<0?v*v/(flat<-.3?6:60):v*v/8.5)),d=1-r,lo=max(0,flat),hi=max(0,-flat);return -4.6*pow(ease01(-.05+.75*lo,1.25,r),1.35)-23*pow(ease01(.96,1.75,r),1.15)+(.55*min(1,max(0,d))+2.1*hi*pow(max(0,1-r*r),2))*(1-.8*lo)+gardenBump(u,v,g)*(.55+.45*ease01(-.4,.4,d))*(1-.72*lo-.6*hi)}
+// What grows on one: [kind, how many, size, room, where, over the whole rock]. The last clothes the sides and the back, which the viewer passes on the way in and out. Kinds: 0 table 1 staghorn 2 fan 3 barrel sponge 4 whips 5 lettuce 6 anemone 7 weed and grass 8 tube sponge 9 clam.
+const low=(u,v)=>v>1.1,SIDES_=(k,w)=>[[0,5],[1,14],[2,8],[5,18],[4,12],[8,8],[7,12],[0,5],[5,14],[1,12]].map(([kind,n])=>[kind,Math.round(n*k),[.66,.52,.70,.44,.50,.40,.34,.5,.5,.44][kind],.30,w,1]),flank=(u,v)=>abs(u)>4.6||v<-1.4,GROWS={
+ garden:[[6,3,.44,.60,(u,v)=>v>-.5&&v<1.5&&abs(u)<4.2],[1,5,.66,.56],[0,3,.62,.60,(u,v)=>v<.8],[5,6,.44,.40],[9,2,.24,.32,(u,v)=>v>-.2],[3,2,.48,.40],[8,6,.32,.27],[2,5,.60,.30],[4,8,.42,.27],[7,9,.34,.22],[5,12,.24,.20],[1,16,.32,.22],[6,3,.20,.24,(u,v)=>v>0],[8,5,.20,.2],[7,8,.22,.15],[0,2,.42,.40,low],[1,12,.30,.22,low],[5,12,.25,.20,low],[8,6,.24,.18,low],[2,4,.42,.24,low],[4,7,.32,.18,low],[3,3,.26,.22,low],[7,6,.24,.15,low],...SIDES_(1,flank)],
+ pinnacle:[[3,4,.62,.62],[2,10,.80,.42],[6,2,.40,.60,(u,v)=>v>-.5&&v<1.6&&abs(u)<3.5],[4,14,.55,.32],[8,10,.40,.30],[0,3,.56,.55],[5,8,.36,.32],[1,6,.42,.36],[9,1,.22,.3],[2,8,.55,.30,low],[4,10,.40,.22,low],[8,8,.28,.2,low],[5,10,.25,.2,low],[7,8,.22,.16],...SIDES_(.6,(u,v)=>abs(u)>3.5||v<-1.2)],
+ meadow:[[9,3,.30,.30],[1,3,.50,.34],[5,2,.34,.30],[6,1,.40,.36,(u,v)=>v>0&&v<1.5&&abs(u)<3],[3,1,.44,.4],[7,150,.56,.13,(u,v)=>sin(u*1.7+1)+cos(v*2.1)>-.75],[7,170,.40,.09,(u,v)=>sin(u*1.7+1)+cos(v*2.1)>-1.0]]}
+const plans={}
+// The plan of an outcrop, from its number alone: what stands where. The viewer's way in reads it too, so it is worked out once and kept.
+function outcropPlan(sc){const g=sc.grow,key=driftSeed+':'+g;if(plans[key])return plans[key];const flat=FLAT[sc.outcrop],G=g%97
+ let s=(g*7919+13+driftSeed-12345)>>>0;const R=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);for(let i=0;i<9;i++)R()
+ const sets=Array.from({length:10},()=>[]),taken=[],hosts=[],bush=[],H=(u,v)=>gardenHeight(u,v,G,flat)
+ for(const [kind,count,size,room,where,all] of GROWS[sc.outcrop])for(let k=0;k<count;k++)for(let tries=0;tries<24;tries++){const u=all?(R()-.5)*15.2:(R()-.5)*10.4,v=all?-4.6+8.6*R():-1.6+5.2*R();if(where&&!where(u,v))continue;if(taken.some(q=>Math.hypot(q[0]-u,(q[1]-v)*1.15)<q[2]+room))continue
+  const e=.12,y=H(u,v),[wx,wz]=WIDE[sc.outcrop],U=u*wx,Vz=(v<0?v*wz:v)*wx;if((kind===6||kind===0||kind===3)&&Math.hypot(H(u+.4,v)-H(u-.4,v),H(u,v+.4)-H(u,v-.4))>(all?1.5:tries<14?.42:.8))continue;const nx=(H(u-e,v)-H(u+e,v))/(2*e*wx),nz=(H(u,v-e)-H(u,v+e))/(2*e*wx),sc2=size*(.72+.55*R());taken.push([u,v,room]);sets[kind].push(U,y,Vz,sc2,nx,nz,R(),R());if(kind===6&&hosts.length<3)hosts.push([U,y,Vz,sc2]);if(kind===1)bush.push([U,y,Vz,sc2]);break}
+ const held=Object.keys(plans);if(held.length>40)delete plans[held[0]]
+ return plans[key]={g:G,flat,sets:sets.map(a=>[a,a.length/8]),hosts,bush}}
+let outcropSheet=null
+function makeOutcropSheet(){const P=[],n=[190,110];for(let i=0;i<=n[0];i++)for(let j=0;j<=n[1];j++)P.push((i/n[0]-.5)*18.4,0,(j/n[1]-.45)*10.6);return sheet(n[0],n[1],[[P,3]])}
+const PLACED_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec3 q;layout(location=3)in vec4 r;layout(location=4)in vec4 e;uniform float kind;uniform vec3 origin;out vec3 W,M,Q;out vec4 E;out float up;
+ void main(){float lean=kind>5.5&&kind<6.5?.45:kind>6.5&&kind<7.5?.35:kind<.5?.25:.75;vec3 g=normalize(vec3(e.x*lean,1.,e.y*lean+(kind>5.5&&kind<6.5?.38:0.))),u=g;float an=(kind>1.5&&kind<2.5)?(e.z-.5)*1.2:e.z*6.2831853;vec3 f=normalize(cross(u,vec3(sin(an),0.,cos(an)))),k=cross(f,u);
+  vec3 v=a,m=n;float ph=r.x*1.3+r.z*.9+e.w*3.,surge=sin(t*.85+ph)+.35*sin(t*1.9+ph*2.);
+  if(kind>5.5&&kind<6.5){
+   // Tentacles roll with the swell and with a life of their own.
+   float w=q.x*q.x;v.xz+=w*(.11*vec2(surge,.6*surge)+.055*vec2(sin(t*1.25+q.y*40.+a.x*5.),cos(t*1.05+q.y*57.+a.z*5.)));v.y-=w*.05*surge*surge;}
+  else if(kind>6.5&&kind<7.5){float w=q.x*q.x;v.xz+=w*(.34*vec2(surge,.5*surge)+.10*vec2(sin(t*1.5+q.y*30.-q.x*3.),cos(t*1.3+q.y*21.-q.x*3.)));}
+  else if(kind>1.5&&kind<4.5&&kind!=3.)v.xz+=vec2(surge,.6*surge)*.10*v.y*v.y;
+  W=origin+r.xyz-u*(kind>5.5&&kind<6.5?.20*r.w:.06)+r.w*(f*v.x+u*v.y+k*v.z);M=f*m.x+u*m.y+k*m.z;Q=q;E=vec4(e.w,e.z,fract(e.z*7.3),fract(e.w*5.7));up=v.y;gl_Position=view(W);}`
+const PLACED_FS=`in vec3 M,Q;in vec4 E;in float up;out vec4 o;uniform float kind,grassy;
+ void main(){vec3 V=normalize(W-eye),n=normalize(M);if(dot(n,V)>0.)n=-n;vec3 A=W+vec3(500.,60.,500.);float pol=vn(vec2(A.x+A.y*.6,A.z+A.y*.8)*78.),f=fbm(vec2(A.x+A.y*.3,A.z+A.y)*6.),ao=1.,shine=.03;vec3 alb,extra=vec3(0);float through=pow(max(0.,dot(V,sun)),2.);
+ if(kind<6.5){
+  // Magnificent anemone: a purple or ivory column, a crown of fingers going from olive to a pale or rosy bulb.
+  vec3 tip=E.w<.34?vec3(.60,.52,.34):E.w<.67?vec3(.72,.36,.50):vec3(.44,.50,.26),base=E.w<.34?vec3(.36,.29,.13):E.w<.67?vec3(.44,.33,.20):vec3(.22,.33,.10);alb=Q.z>1.5?mix(vec3(.42,.06,.30),vec3(.62,.44,.34),step(.6,E.x)):mix(base,tip,smoothstep(.74,.95,Q.x));if(Q.z<.5&&Q.x<.02)alb=base*.7;
+  ao=Q.z>1.5?.45:mix(.10,1.,smoothstep(.10,.95,Q.x));extra=alb*sunlight(W)*day*(.10+.55*through)*Q.x;shine=.05;}
+ else if(kind<7.5){alb=E.w<.45||grassy>.5?mix(vec3(.060,.090,.028),vec3(.200,.260,.085),Q.x)*(.8+.4*E.z):E.w<.75?mix(vec3(.13,.085,.030),vec3(.36,.25,.085),Q.x):mix(vec3(.20,.04,.05),vec3(.46,.11,.12),Q.x);alb*=.8+.4*smoothstep(.2,.8,abs(Q.z))+.25*(f-.5);ao=mix(.25,1.,Q.x);extra=alb*sunlight(W)*day*(.10+.45*through);}
+ else if(kind<8.5){alb=mix(E.w<.5?vec3(.70,.50,.06):vec3(.36,.16,.46),vec3(.08),Q.z*.85)*(.75+.5*f);ao=mix(.35,1.,Q.x);}
+ else{
+  // Giant clam: a scaled shell shut round a mantle of electric blue flecked with gold and black.
+  if(Q.z>.5){float k=vn(Q.xy*vec2(24.,90.)),d=smoothstep(.55,.8,vn(Q.xy*vec2(50.,190.)+9.));alb=mix(vec3(.015,.10,.42),vec3(.03,.42,.62),k);alb=mix(alb,vec3(.55,.45,.10),d*.6);alb=mix(alb,vec3(.01),smoothstep(.75,.95,Q.x)*.7);extra=alb*vec3(.10,.22,.34);shine=.10;}
+  else{alb=vec3(.46,.43,.36)*(.6+.6*f);ao=mix(.4,1.,Q.x);}}
+ alb*=.86+.28*pol;n=normalize(n+(vec3(pol,f,pol)-.5)*.22);o=vec4(veil(lamp(alb,n,V,ao,shine,extra)),1);}`
+const GLAND_VS=`layout(location=0)in vec3 a;uniform vec3 origin,shape;uniform vec2 wide;out vec3 W,G,A,N0,D;
+ float bump(vec2 u,float g){return .30*sin(u.x*1.35+g*2.1)*cos(u.y*1.7+g)+.16*sin(u.x*2.9-u.y*2.2+g*5.)+.08*sin(u.x*6.1+u.y*4.7+g);}
+ float reach(vec2 u){return sqrt(u.x*u.x/25.+u.y*u.y/(u.y<0.?(shape.y<-.3?6.:60.):8.5));}
+ float lie(vec2 u,float g){float r=reach(u),d=1.-r,lo=max(0.,shape.y),hi=max(0.,-shape.y);return -4.6*pow(smoothstep(-.05+.75*lo,1.25,r),1.35)-23.*pow(smoothstep(.96,1.75,r),1.15)+(.55*clamp(d,0.,1.)+2.1*hi*pow(max(0.,1.-r*r),2.))*(1.-.8*lo)+bump(u,g)*(.55+.45*smoothstep(-.4,.4,d))*(1.-.72*lo-.6*hi);}
+ vec3 lay(vec2 u,float g){float r=reach(u);vec3 p=vec3(u.x,lie(u,g),u.y);p.xz*=1.+1.1*max(0.,r-1.)*max(0.,r-1.)+.35*max(0.,r-1.);if(p.z<0.)p.z*=wide.y;p.xz*=wide.x;return p;}
+ vec3 put(vec2 u,float g,out vec3 A,out vec3 n){float e=.05;vec3 p=lay(u,g);n=normalize(cross(lay(u+vec2(0,e),g)-lay(u-vec2(0,e),g),lay(u+vec2(e,0),g)-lay(u-vec2(e,0),g))+vec3(0,1e-6,0));A=p*1.45+vec3(60.,80.,140.)+g*13.;return p+n*(1.-.8*max(0.,shape.y))*(.38*(relief(A,n,9.,1.)-.5)+.50*(relief(A,n,30.,2.)-.5));}
+ void main(){float g=shape.x;vec3 q,n1,p=put(a.xz,g,A,N0);G=cross(put(a.xz+vec2(0,.07),g,q,n1)-p,put(a.xz+vec2(.07,0),g,q,n1)-p);D=(p*1.45+vec3(60.,80.,140.)+g*13.);W=origin+p;gl_Position=view(W);}`
+const GLAND_FS=`in vec3 G,A,N0,D;out vec4 o;uniform vec3 shape;void main(){vec3 V=normalize(W-eye),g=normalize(G);if(dot(g,V)>.25)g=-g;float near=1.-smoothstep(14.,38.,length(W-eye));sandy=max(0.,shape.y);Skin k=skinAll(A,D,N0,g,9.,near);o=vec4(veil(lamp(k.alb,k.n,V,k.ao,.02,vec3(0))),1);}`
+function makeGardenShapes(){
+ const quad=[[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]];let s=5150;const R=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
+ const shape=()=>{const P=[],N=[],Q=[];return {P,N,Q,put(p,n,q){P.push(...p);N.push(...n);Q.push(...q)},
+  grid(nu,nv,f,q){const e=1e-3,g=(u,v)=>{const p=f(u,v),a=f(min(1,u+e),v),b=f(max(0,u-e),v),c=f(u,min(1,v+e)),d=f(u,max(0,v-e)),x=a.map((k,i)=>k-b[i]),y=c.map((k,i)=>k-d[i]),n=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];return [p,unit3(n)]};for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of quad){const u=(i+x)/nu,v=(j+y)/nv,[p,n]=g(u,v);this.put(p,n,q(u,v,p))}},
+  finger(b,d,l,r,id){const u=unit3([d[2],0,-d[0]+1e-4]),v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],nu=7,sides=6,rad=f=>r*(f>.985?0:f>.80?.82+.75*sin((f-.80)/.185*PI)*.9:1-.24*f)
+   for(let i=0;i<nu;i++)for(let j=0;j<sides;j++)for(const [x,y] of quad){const fs=[0,.22,.45,.65,.80,.89,.96,1],f=fs[i+x],a=(j+y)/sides*TAU,k=u.map((c,m)=>c*cos(a)+v[m]*sin(a)),w=rad(f);this.put(b.map((c,m)=>c+d[m]*l*f+k[m]*w+(m===1?.10*l*f*f:0)),k,[f,id,0])}}}}
+ const an=shape(),weed=shape(),tube=shape(),clam=shape()
+ an.grid(10,28,(u,v)=>{const a=v*TAU,r=.52+.42*u*u;return [r*cos(a),-.25+.67*u,r*sin(a)]},()=>[.2,0,2]);an.grid(6,28,(u,v)=>{const a=v*TAU,r=.94*u;return [r*cos(a),.42-.10*(1-u*u),r*sin(a)]},()=>[0,0,0])
+ for(let i=0;i<460;i++){const f=sqrt((i+.5)/460),a=i*2.39996,r=.92*f,o=.15+1.05*f*f;an.finger([r*cos(a),.33+.09*f*f,r*sin(a)],unit3([o*cos(a)+.35*(R()-.5),1.05-1.35*f*f*f,o*sin(a)+.35*(R()-.5)]),.34+.24*R(),.026+.007*R(),i/460)}
+ // Weed and sea grass: ribbons with a midrib, some long, some short.
+ for(let i=0;i<34;i++){const a=R()*TAU,r=.30*sqrt(R()),l=.7+.8*R(),w=.028+.030*R(),o=.10+.35*R(),b=R()*TAU;weed.grid(9,2,(u,v)=>{const x=(v-.5)*2*w*(1-pow(u,3))*(1+.18*sin(u*22+i)),q=u*l,tw=b+u*1.6;return [r*cos(a)+o*u*u*cos(a)+x*cos(tw),q*(1-.12*u),r*sin(a)+o*u*u*sin(a)+x*sin(tw)]},(u,v)=>[u,i/34,(v-.5)*2])}
+ for(let i=0;i<7;i++){const a=i/7*TAU+R(),r=.26*sqrt(R()),h=.55+.75*R(),k=.095+.05*R(),lx=.18*(R()-.5),lz=.18*(R()-.5);tube.grid(9,16,(u,v)=>{const b=v*TAU,w=k*(1+.16*sin(u*7+i)+.10*u);return [r*cos(a)+lx*u+w*cos(b),h*u,r*sin(a)+lz*u+w*sin(b)]},(u)=>[u,0,0]);tube.grid(4,16,(u,v)=>{const b=v*TAU,w=k*1.05*(1-.30*u);return [r*cos(a)+lx+w*cos(b),h-.30*u,r*sin(a)+lz+w*sin(b)]},()=>[1,0,1])}
+ for(const d of [1,-1]){const lip=v=>.15+.10*cos(v*PI*5);clam.grid(12,44,(u,v)=>{const x=(v-.5)*2,e=sqrt(max(0,1-x*x));return [x*(.55+.45*u),u*(.62*e+.12)*(1+.10*sin(v*PI*10)),d*(.08+.42*sin(u*PI*.62)*e+.05*cos(v*PI*10)*u)]},(u,v)=>[u,v,0])
+  clam.grid(7,60,(u,v)=>{const x=(v-.5)*1.86,e=sqrt(max(0,1-x*x)),w=lip(v);return [x,.60*e+.12+.05*sin(u*PI)-.06*u,d*(.02+(.34*e+w*.35)*u+.03*sin(v*70+u*3)*u)]},(u,v)=>[u,v,1])}
+ return {6:an,7:weed,8:tube,9:clam}
+}
+// Three outcrops are kept on the card, for the place the viewer is in, the one ahead and the one behind; the shapes are sent once and an outcrop only fills in where they stand.
+const outcrops=[]
+function shapeBuffers(m){return m.held??=[[m.P,0],[m.N,1],[m.Q,2]].map(([d])=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b})}
+function outcropOf(sc){const key=driftSeed+':'+sc.grow;let o=outcrops.find(x=>x.key===key);if(o)return o
+ if(outcrops.length<3)outcrops.push(o={sets:{}});else o=outcrops.reduce((a,b)=>abs(a.no-sc.grow)>abs(b.no-sc.grow)?a:b)
+ o.key=key;o.no=sc.grow;o.plan=outcropPlan(sc);o.draw=[];for(const s of Object.values(o.sets))s.n=0
+ o.plan.sets.forEach(([data,n],kind)=>{const big=[],small=[];for(let i=0;i<n;i++){const d=data.slice(i*8,i*8+8);(kind<6&&d[3]<.42?small:big).push(...d)}
+  // A small colony is drawn from the reef's own lighter shape.
+  for(const [list,m,tag] of [[big,kind<6?reef.shapes[kind]:reef.near[kind],'b'],[small,reef.lite[kind],'s']]){if(!list.length)continue;let s=o.sets[tag+kind]
+   if(!s){s=o.sets[tag+kind]={vao:gl.createVertexArray(),at:gl.createBuffer(),count:m.P.length/3,kind};const held=shapeBuffers(m);gl.bindVertexArray(s.vao);held.forEach((b,i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)})
+    gl.bindBuffer(gl.ARRAY_BUFFER,s.at);for(let k=0;k<2;k++){gl.enableVertexAttribArray(3+k);gl.vertexAttribPointer(3+k,4,gl.FLOAT,false,32,16*k);gl.vertexAttribDivisor(3+k,1)}}
+   gl.bindBuffer(gl.ARRAY_BUFFER,s.at);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list),gl.DYNAMIC_DRAW);s.n=list.length/8;o.draw.push(s)}})
+ return o}
+// The outcrop's own animals, placed about its anemones and branches.
+function gardenLife(G,o,t,alarm){const out=[];const hosts=G.hosts,bush=G.bush
+ hosts.forEach((h,k)=>{const n=k?3:5;for(let i=0;i<n;i++){const q=i*2.3+k*4.1+G.g,big=i===0?1:.55+.25*chance(i,k+5),f=s=>{const w=.55+.16*i,dart=pow(.5+.5*sin(s*.63+q*2),9);return [o[0]+h[0]+h[3]*(.62+.22*(i%3))*sin(s*w+q)*(1-.4*alarm),o[1]+h[1]+h[3]*(.70+.17*(i%3)+.42*dart+.14*sin(s*w*1.7+q))*(1-.35*alarm),o[2]+h[2]+h[3]*(.42+.46*cos(s*w*.83+q*1.3))]}
+  const p=poseOn(f,t,.15),fy=max(-.35,min(.35,p.fwd[1])),l=Math.hypot(p.fwd[0],p.fwd[2])||1;out.push({id:'clownfish',size:.115*big*1.25,beat:t*13+q*5,amp:.75+.5*sin(t*1.1+q),turn:max(-.6,min(.6,p.turn)),seed:[chance(i,k+31),chance(i,k+32),0],at:p.at,fwd:unit3([p.fwd[0]/l*sqrt(1-fy*fy),fy,p.fwd[2]/l*sqrt(1-fy*fy)]),up:p.up,sd:p.sd})}})
+ bush.slice(0,4).forEach((b,k)=>{for(let i=0;i<8;i++){const q=i*1.9+k*3.7+G.g*1.3,r=.35+.75*chance(i,k+41),y=(.55+.95*chance(i,k+42))*(1-.55*alarm),f=s=>[o[0]+b[0]+b[3]*r*sin(q*3+.35*sin(s*.7+q)+s*.10),o[1]+b[1]+b[3]*(y+.14*sin(s*.9+q*2)),o[2]+b[2]+b[3]*r*cos(q*3+.35*sin(s*.6+q)+s*.10)*.8]
+  const p=poseOn(f,t,.1),a=q*2.1+.5*sin(t*.31+q),fw=unit3([p.fwd[0]*.7+cos(a),p.fwd[1]*.15,p.fwd[2]*.7+sin(a)*.6]);out.push({id:'chromis',size:.085+.03*chance(i,k+43),beat:t*11+q*7,amp:.5+.4*sin(t*.8+q),turn:0,seed:[chance(i,k+44),chance(i,k+45),0],at:p.at,fwd:fw,up:[0,1,0]})}})
+ // The moray looks out of the slope between two mounds, breathing, and draws back when something large passes.
+ if(G.flat<=0){const u=1.2+1.6*(chance(G.g,51)-.5),v=1.15,y=gardenHeight(u,v,G.g,G.flat),pull=.10*sin(t*.23)+.05*sin(t*.61)-.28*alarm,d=unit3([.42*sin(t*.17)-.25,.34+.08*sin(t*.29),.86]),L=1.35;out.push({id:'moray',size:L,beat:t*.8,amp:.8,turn:.25*sin(t*.21),seed:[.5,.5,0],at:[0,1,2].map(i=>o[i]+[u,y-.02,v][i]-d[i]*L*(.42-.33-pull*.3)),fwd:d,up:[0,1,0]})}
+ return out}
+function drawGarden(cam,q,VIEW,LIT,day,place,alarm){const {s:sc,ox}=place,t=cam.t;if(!sc.outcrop||abs(ox-cam.eye[0])>SIGHT+9)return []
+ if(!reef)needReef(cam,q);if(!reef.near)reef.near=makeGardenShapes()
+ outcropSheet??=makeOutcropSheet();const kept=outcropOf(sc),G=kept.plan
+ const o=[ox,sc.top,sc.z],com={...reefSet(cam,q,day),origin:o},head=HEAD+WATER+VIEW+REEF,frag=HEAD+NOISE+WATER+LIT
+ use(castProgram('water','gland',head+GLAND_VS,frag+REEF+'in vec3 W;'+REEFLIGHT+SKIN+GLAND_FS),{...com,shape:[G.g,G.flat,0],wide:WIDE[sc.outcrop]});gl.bindVertexArray(outcropSheet.vao);gl.drawElements(gl.TRIANGLES,outcropSheet.count,gl.UNSIGNED_INT,0)
+ gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+ const near=castProgram('water','placed',head+PLACED_VS,frag+'in vec3 W;'+REEFLIGHT+PLACED_FS),far=castProgram('water','placedcoral',head+PLACED_VS,frag+'in vec3 W;'+REEFLIGHT+CORAL_FS)
+ for(const m of kept.draw){const kind=m.kind;use(kind<6?far:near,{...com,kind,grassy:G.flat>0?1:0});gl.bindVertexArray(m.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,m.n)}
+ gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+ return abs(ox-cam.eye[0])<30?gardenLife(G,o,t,alarm):[]}
+// ---- The green turtle, built again from photographs and from measured strokes of wild animals (4.2 s in five stages: down 20 %, sweep in under the
+// shell 19 %, recover 19 %, up 28 %, turn over 14 %; the blade twisted 72 degrees nose down on the way down and 28 up on the way back).
+const TSHELL={S:[0,.03,.09,.18,.30,.42,.54,.66,.78,.88,.95,1],W:[.095,.165,.245,.312,.352,.368,.362,.330,.268,.190,.105,.018],T:[.040,.066,.098,.132,.158,.168,.164,.146,.114,.076,.044,.018],B:[.034,.050,.062,.070,.074,.076,.074,.068,.056,.040,.024,.010]}
+const crv=(X,Y,s)=>{let i=0;while(i<X.length-2&&s>X[i+1])i++;const f=max(0,min(1,(s-X[i])/(X[i+1]-X[i]))),a=Y[max(0,i-1)],b=Y[i],c=Y[i+1],d=Y[min(Y.length-1,i+2)];return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))}
+function makeTurtleCast(){
+ const P=[],N=[],K=[],Q=[],quad=[[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]],put=(p,n,k,q)=>{P.push(...p);N.push(...n);K.push(k);Q.push(...q)}
+ const grid=(nu,nv,k,f,out,uv)=>{const e=2e-3,pts=[];for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const u=i/nu,v=j/nv,p=f(u,v),a=f(min(1,u+e),v),b=f(max(0,u-e),v),c=f(u,min(1,v+e)),d=f(u,max(0,v-e)),x=a.map((q,m)=>q-b[m]),y=c.map((q,m)=>q-d[m]);let n=unit3([x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]]);const o=out(u,v,p);if(n[0]*o[0]+n[1]*o[1]+n[2]*o[2]<0)n=n.map(q=>-q);pts.push([p,n,uv(u,v,p)])}
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)for(const [x,y] of quad){const g=pts[(i+x)*(nv+1)+j+y];put(g[0],g[1],k,g[2])}}
+ const {S,W,T,B}=TSHELL,lat=v=>sin((2*v-1)*PI/2),half=s=>max(.004,crv(S,W,s)*(1+.016*ease01(.55,.8,s)*sin(s*62)))
+ const x0=s=>.47-.94*s
+ // Shell: domed with a faint keel, the edge plates flared out into a thin rim, a little serrated behind.
+ grid(84,64,0,(s,v)=>{const z=lat(v),a=abs(z),w=half(s),d=pow(max(0,1-pow(a/.93,2.25)),.66),rim=ease01(.80,1,a);return [x0(s),crv(S,T,s)*(a<.93?d:0)+.010*exp(-pow(z/.05,2))*sin(PI*s)+.012*rim*(1-rim)*4*.6-.004,w*z]},()=>[0,1,0],(s,v)=>[s,lat(v)])
+ grid(48,36,1,(s,v)=>{const z=lat(v),w=half(s);return [x0(s),-crv(S,B,s)*pow(max(0,1-pow(abs(z),3.4)),.55)-.004,w*z*.998]},()=>[0,-1,0],(s,v)=>[s,lat(v)])
+ // Neck and head: thick folded neck, a small rounded head, cheeks, a blunt horn beak that hooks over the lower jaw.
+ const HS=[0,.10,.22,.34,.44,.53,.62,.71,.80,.88,.94,.98,1],HT=[.052,.060,.063,.062,.068,.079,.084,.079,.066,.049,.034,.020,.006],HB=[.050,.058,.062,.062,.060,.063,.065,.062,.055,.046,.036,.022,.006],HW=[.070,.076,.074,.066,.068,.079,.083,.077,.062,.043,.029,.016,.004],HY=[-.012,-.014,-.014,-.004,.004,.008,.008,.004,-.002,-.008,-.013,-.018,-.021]
+ grid(56,44,2,(u,v)=>{const a=v*TAU,c=cos(a),s=sin(a),w=crv(HS,HW,u),E=2.25,k=pow(pow(abs(c),E)+pow(abs(s),E),-1/E),cheek=1+.05*exp(-pow((u-.60)/.09,2))*(c<0?1:.2);return [.285+.455*u,crv(HS,HY,u)+(c>0?crv(HS,HT,u):crv(HS,HB,u))*c*k,w*s*k*cheek]},(u,v)=>[0,cos(v*TAU),sin(v*TAU)],(u,v)=>[u,v])
+ for(const d of [1,-1])grid(10,20,6,(u,v)=>{const r=.0185*sin(u*1.4),a=v*TAU;return [0.285+.455*.665+r*1.12*cos(a),.036+r*.92*sin(a),d*(.0655+.0120*cos(u*1.4))]},()=>[0,0,d],(u,v)=>[sin(u*1.4)*cos(v*TAU),sin(u*1.4)*sin(v*TAU)])
+ // Shoulders and hips: the soft skin the limbs grow from, under the shell.
+ for(const d of [1,-1]){grid(14,20,7,(u,v)=>{const a=u*PI,b=v*TAU;return [.245+.100*cos(a),-.018+.030*sin(a)*cos(b),d*(.190+.085*sin(a)*sin(b))]},(u,v,p)=>[p[0]-.255,p[1]+.030,p[2]-d*.205],(u,v)=>[u,v])
+  grid(12,16,7,(u,v)=>{const a=u*PI,b=v*TAU;return [-.340+.080*cos(a),-.020+.024*sin(a)*cos(b),d*(.140+.062*sin(a)*sin(b))]},(u,v,p)=>[p[0]+.345,p[1]+.032,p[2]-d*.150],(u,v)=>[u,v])}
+ for(const sg of [1,-1])for(const face of [1,-1]){grid(38,16,3*sg,(u,v)=>[face,u,v],()=>[1,0,0],(u,v)=>[1-pow(1-u,1.7),v]);grid(24,12,4*sg,(u,v)=>[face,u,v],()=>[1,0,0],(u,v)=>[1-pow(1-u,1.7),v])}
+ grid(10,14,5,(u,v)=>{const a=v*TAU,r=.036*pow(1-u,.8)+.002;return [-.45-.15*u,-.026-.018*u+r*cos(a),r*sin(a)]},(u,v)=>[0,cos(v*TAU),sin(v*TAU)],(u,v)=>[u,v])
+ return mesh([[P,3],[N,3],[K,1],[Q,2]])
+}
+const TURTLE_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec2 q;
+ uniform vec3 at,fwd,upv;uniform float size,stroke,glide,steer;out vec3 W,M,L;out float K;out vec2 Q;
+ // The front flipper's pose at a phase of its stroke: how high, how far back, how twisted.
+ vec3 key(float p){p=fract(p);const float T[6]=float[6](0.,.197,.387,.577,.857,1.);const vec3 V[6]=vec3[6](vec3(.72,.02,-1.10),vec3(-.62,.30,-1.18),vec3(-1.02,.98,-.05),vec3(-.62,.86,.46),vec3(.62,.30,.48),vec3(.72,.02,-1.10));
+  for(int i=0;i<5;i++)if(p<=T[i+1]){float f=(p-T[i])/(T[i+1]-T[i]);f=f*f*(3.-2.*f);return mix(V[i],V[i+1],f);}return V[0];}
+ // A flipper: a long blade that bends back at the wrist, thick along its leading edge, thin and supple behind.
+ vec3 front(float u,float v,float sg,float face){vec3 k=mix(key(stroke-.085*u*u),vec3(.05,.62,-.10),glide);float el=k.x*mix(.22,1.,smoothstep(.04,.50,u)),sw=k.y,tw=k.z*(.10+.90*smoothstep(0.,.75,u));
+  float le=.066*(1.-u*.35)+.028*sin(PI*min(1.,u*1.35))-.30*pow(max(0.,u-.34),1.55),ch=(.125+.060*sin(PI*pow(min(1.,u*1.12),.75))-.050*u)*pow(max(0.,1.-pow(u,4.2)),.62),r=.66*(u-.05*u*u)-.045;
+  float w=v*v*.35+v*.65,th=(.034*(1.-u)*(1.-u)+.0125*(1.-u)+.0028)*(2.6*sqrt(w)*(1.-w)+.12*(1.-w));
+  vec3 p=vec3(le-ch*w,face*th*(face>0.?1.:.75)-.020*u*w,r);
+  p.xy=vec2(p.x*cos(tw)-p.y*sin(tw),p.x*sin(tw)+p.y*cos(tw));p.xz=vec2(p.x*cos(sw)-p.z*sin(sw),p.x*sin(sw)+p.z*cos(sw));p.yz=vec2(p.y*cos(el)+p.z*sin(el),-p.y*sin(el)+p.z*cos(el));
+  return vec3(.255+p.x,-.034+p.y,sg*(.215+p.z));}
+ // The hind ones are kept tucked and pointing back; they trail and steer.
+ vec3 hind(float u,float v,float sg,float face){float ch=(.070+.085*sin(PI*pow(u,.80)*.92))*pow(max(0.,1.-pow(u,4.)),.6),r=.33*u-.03,w=v,th=(.018*(1.-u)+.0030)*(2.6*sqrt(w)*(1.-w)+.1*(1.-w));vec3 p=vec3(.055-ch*w,face*th,r);
+  float sw=1.18+.10*sin(stroke*6.2832+sg)+steer*sg*.35,el=-.10+.07*sin(stroke*6.2832+1.),tw=.12+.10*sin(stroke*6.2832+.5);p.xy=vec2(p.x*cos(tw)-p.y*sin(tw),p.x*sin(tw)+p.y*cos(tw));p.xz=vec2(p.x*cos(sw)-p.z*sin(sw),p.x*sin(sw)+p.z*cos(sw));p.yz=vec2(p.y*cos(el)+p.z*sin(el),-p.y*sin(el)+p.z*cos(el));
+  return vec3(-.340+p.x,-.030+p.y,sg*(.135+p.z));}
+ vec3 limb(float k,float u,float v,float sg,float f){return k<3.5?front(u,v,sg,f):hind(u,v,sg,f);}
+ void main(){vec3 p=a,m=n;float k=abs(part),sg=sign(part);
+  if(k>2.5&&k<4.5){float e=.012,u=q.x,v=q.y,f=a.x;p=limb(k,u,v,sg,f);float u0=clamp(u,.02,.96),v0=clamp(v,.03,.97);m=normalize(cross(limb(k,u0+e,v0,sg,f)-limb(k,u0-e,v0,sg,f),limb(k,u0,v0+e,sg,f)-limb(k,u0,v0-e,sg,f)))*-sg*f;}
+  else if(k>1.5&&k<2.5||k>5.5&&k<6.5){float s=(a.x-.285)/.455,w=smoothstep(.02,.45,s),yaw=w*(.20*sin(t*.23)+.10*sin(t*.51)+.45*steer),nod=w*(.05*sin(stroke*6.2832-.6)+.08*sin(t*.19)+.05);vec3 d=p-vec3(.38,-.01,0.);
+   d.xz=vec2(d.x*cos(yaw)-d.z*sin(yaw),d.x*sin(yaw)+d.z*cos(yaw));d.xy=vec2(d.x*cos(nod)-d.y*sin(nod),d.x*sin(nod)+d.y*cos(nod));p=d+vec3(.38,-.01,0.);m.xz=vec2(m.x*cos(yaw)-m.z*sin(yaw),m.x*sin(yaw)+m.z*cos(yaw));m.xy=vec2(m.x*cos(nod)-m.y*sin(nod),m.x*sin(nod)+m.y*cos(nod));}
+  p.y+=.018*sin((stroke-.12)*6.2832)*(1.-glide);
+  vec3 fw=fwd,sd=normalize(cross(fw,upv)),up=cross(sd,fw);W=at+size*(fw*p.x+up*p.y+sd*p.z);M=fw*m.x+up*m.y+sd*m.z;L=k>2.5&&k<4.5?vec3(a.x,q):a;K=k;Q=q;gl_Position=view(W);}`
+const TURTLE_FS=`in vec3 W,M,L;in float K;in vec2 Q;out vec4 o;uniform vec3 day;uniform float night;
+ // Five plates down the middle, four a side, and a ring of edge plates: nearest plate, how near a seam, and the point it grew from.
+ vec4 plates(vec2 p){float b=9.,s=9.,id=0.;vec2 at=vec2(0);for(int i=0;i<13;i++){float f=float(i);vec2 c;if(i<5)c=vec2(i==0?.095:i==1?.255:i==2?.430:i==3?.600:.765,0.);else{float r=floor((f-5.)*.5),z=r<.5?.190:r<1.5?.232:r<2.5?.224:.165;c=vec2(r<.5?.170:r<1.5?.345:r<2.5?.520:.688,mod(f-5.,2.)<.5?z:-z);}
+   float w=i<5?1.32:1.,d=length((p-c)*vec2(1.,i<5?1.22:.86))*w;if(d<b){s=b;b=d;id=f;at=c;}else if(d<s)s=d;}return vec4(id,s-b,at);}
+ // Scales: cells of an uneven net. x how near an edge, y the scale's own number, z the way to its middle.
+ vec3 cells(vec2 p,float jit){vec2 i=floor(p),f=fract(p);float b=9.,id=0.;vec2 mr=vec2(0),mg=vec2(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),r=g+.5+jit*(vec2(h1(i+g+11.),h1(i+g+47.))-.5)-f;float d=dot(r,r);if(d<b){b=d;mr=r;mg=g;id=h1(i+g+83.);}}
+  float e=9.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=mg+vec2(x,y),r=g+.5+jit*(vec2(h1(i+g+11.),h1(i+g+47.))-.5)-f;if(dot(mr-r,mr-r)>1e-5)e=min(e,dot(.5*(mr+r),normalize(r-mr)));}return vec3(e,id,sqrt(b));}
+ void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye),gloss=.3,ao=1.,px=max(fwidth(Q.x),fwidth(Q.y));vec3 alb;vec3 cream=vec3(.70,.62,.42),glow=vec3(0);if(K>2.5&&K<4.5&&dot(n,V)>0.)n=-n;
+  float mott=fbm(vec2(L.x*14.+30.,L.z*14.+L.y*9.+30.));
+  if(K<.5){
+   vec2 p=vec2(.47-L.x,L.z);float a=abs(Q.y),s=Q.x,ends=.10*smoothstep(.93,1.,s)+.13*(1.-smoothstep(.0,.045,s)),edge=a+ends,ring=smoothstep(.868,.882,edge);
+   vec4 pl=plates(p);float cnt=floor(s*12.6+.2),fx=fract(s*12.6+.2),gap=mix(pl.y,min(min(fx,1.-fx)*.075,abs(edge-.875)*.35),ring);
+   // Each plate grew from a point near its rear edge: rays of amber, honey and black fan forward and out from there.
+   vec2 g=pl.zw+vec2(.052,pl.x<4.5?0.:-sign(pl.w)*.030),d=p-g;float r=length(d*vec2(1.,.9)),an=atan(d.y,-d.x)+pl.x*2.1;if(ring>.5){vec2 m=vec2((fx-.86)*.075,(1.02-edge)*.36);r=length(m)*1.25;an=atan(m.y,-m.x)*1.4+cnt*1.7;}
+   float blot=fbm(p*13.+pl.x*5.+cnt*ring*3.),fan=fbm(vec2(an*1.7+pl.x*7.,r*8.+3.+blot*1.5)),fine=fbm(vec2(an*6.+pl.x*3.,r*22.+9.+blot*3.)),stre=smoothstep(.40,.64,fan*.40+fine*.24+blot*.36+.05*(.5-r*4.));
+   vec3 dark=vec3(.050,.031,.016),olive=vec3(.205,.128,.050),amber=vec3(.56,.265,.060),honey=vec3(.78,.50,.17);
+   alb=mix(dark,olive,smoothstep(.30,.60,blot*.6+fan*.4));alb=mix(alb,amber,stre*(1.-smoothstep(.040,.150,r)*.86)*.88);alb=mix(alb,honey,smoothstep(.56,.74,fine)*stre*(1.-smoothstep(.02,.085,r))*.60);alb=mix(alb,dark,smoothstep(.54,.68,fbm(vec2(an*4.+50.,r*26.+blot*4.)))*smoothstep(.02,.07,r)*.50);
+   alb*=.88+.24*h1(vec2(pl.x+cnt*ring,3.));alb*=.94+.10*sin(gap*620.)*(1.-smoothstep(.0,.030,gap));
+   // Seams: a thin dark line in a slightly sunken, paler margin; the plates are gently cushioned between them.
+   float seam=1.-smoothstep(.0020,.0062,gap),marg=1.-smoothstep(.005,.020,gap);alb=mix(alb,vec3(.46,.36,.18),marg*.50);alb=mix(alb,vec3(.018,.013,.008),seam*.88);
+   vec2 bd=vec2(dFdx(gap),dFdy(gap));vec3 tx=dFdx(W),ty=dFdy(W);float cush=(1.-smoothstep(.0,.030,gap));vec3 gr=cross(ty,n)*bd.x+cross(n,tx)*bd.y;n=normalize(n-gr/max(1e-9,abs(dot(tx,cross(ty,n))))*0.0016*.35*cush);
+   // Old shells carry a film of algae and a few pale barnacles.
+   alb=mix(alb,vec3(.15,.17,.075),smoothstep(.52,.72,mott)*.38);vec3 b=cells(p*17.+3.,.9);float bn=step(.955,b.y)*(1.-smoothstep(.07,.12,b.z));alb=mix(alb,vec3(.50,.47,.38),bn);gloss=.20*(1.-seam)*(1.-bn)*(.5+mott);}
+  else if(K<1.5){
+   vec2 p=vec2(Q.x,abs(Q.y));float rows=Q.x<.2?.0:floor((Q.x-.14)*7.),sx=abs(fract((Q.x-.14)*7.)-.5),seam=max(1.-smoothstep(.0,.018,.5-sx),max(1.-smoothstep(.0,.012,p.y),1.-smoothstep(.0,.014,abs(p.y-.56))));seam=max(seam,1.-smoothstep(.0,.014,abs(p.y-.72)));
+   alb=mix(vec3(.80,.73,.52),vec3(.88,.84,.70),mott)*(.93+.1*h1(vec2(rows,5.)));alb=mix(alb,vec3(.44,.36,.20),seam*.65);alb=mix(alb,vec3(.20,.14,.06),smoothstep(.80,.92,p.y));gloss=.25;}
+  else if(K<2.5){
+   // Head: one pair of long plates between the eyes, big plates on the crown and cheek, each brown to rust with a cream border; soft pleated neck; horn beak.
+   float u=Q.x,v=Q.y,w=min(v,1.-v)*2.,sidev=v<.5?0.:1.;float hd=smoothstep(.36,.43,u);
+   vec3 ce=cells(vec2(u*17.+sidev*31.,w*8.2+u*1.5),.62);float cr=1.-smoothstep(.0,.022,abs(w-.0))*1.;float lim=.105;
+   float seam=1.-smoothstep(lim*.45,lim*1.05,ce.x);if(w<.16&&u>.72&&u<.87){seam=max(1.-smoothstep(.006,.018,w),max(1.-smoothstep(.0,.012,abs(w-.15)),max(1.-smoothstep(.0,.008,abs(u-.725)),1.-smoothstep(.0,.008,abs(u-.865)))));ce.yz=vec2(.55,.2);}
+   vec3 plate=mix(vec3(.085,.046,.020),vec3(.34,.155,.050),ce.y)*(1.15-.55*smoothstep(.05,.5,ce.z))*(.8+.45*mott);vec3 head=mix(plate,cream*(.85+.3*mott),seam*.92);
+   float under=smoothstep(.62,.74,w);head=mix(head,mix(vec3(.80,.72,.50),vec3(.62,.50,.28),mott),under);
+   float fold=.5+.5*sin(u*150.+4.*sin(w*9.)+3.*mott),nk=cells(vec2(u*46.,w*15.),.9).x;vec3 neck=mix(mix(vec3(.17,.115,.055),vec3(.40,.31,.16),mott),cream,smoothstep(.45,.75,w)*.75);neck*=.62+.45*fold*(.6+.4*smoothstep(.02,.2,nk));
+   alb=mix(neck,head,hd);float beak=smoothstep(.865,.90,u+.03*w);alb=mix(alb,mix(vec3(.60,.47,.24),vec3(.30,.21,.10),smoothstep(.3,.8,fbm(vec2(u*70.,w*30.)))),beak);
+   float my=w-(.515+.10*smoothstep(.72,.98,u)-.10*smoothstep(.93,1.,u));alb*=1.-.85*(1.-smoothstep(.004,.013,abs(my)))*smoothstep(.665,.70,u);alb*=1.-.8*(1.-smoothstep(.006,.012,length(vec2((u-.955)*1.4,w-.20))));
+   // The eye sits in a ring of small dark scales with a heavy lid.
+   vec2 ep=vec2(L.x-(.285+.455*.665),L.y-.036);float er=length(ep/vec2(1.12,.92))/.0185;alb=mix(alb,vec3(.055,.035,.020),(1.-smoothstep(1.15,1.55,er))*.9);alb=mix(alb,cream*.9,(1.-smoothstep(.0,.16,abs(er-1.75)))*.7);gloss=mix(.22,.6,beak);ao=mix(.55,1.,smoothstep(.0,.30,u));}
+  else if(K<4.5){
+   // Flippers: large dark plates along the leading edge that shrink towards the rear, in a net of cream; cream beneath, with dark scales gathering to the tip.
+   bool fr=K<3.5;float u=Q.x,v=Q.y,g=pow(v,.62);vec2 p=fr?vec2(u*17.+g*2.6,g*5.4+7.):vec2(u*8.+g*1.6,g*4.6+20.);float rear=smoothstep(.55,.95,v);
+   vec3 c1=cells(p,.55),c2=cells(p*vec2(2.1,1.9)+40.,.7);float se1=1.-smoothstep(.050,.125,c1.x),se2=1.-smoothstep(.05,.15,c2.x),seam=mix(se1,se2,rear);float idc=mix(c1.y,c2.y,rear),mid=mix(c1.z,c2.z,rear);
+   vec3 plate=mix(vec3(.060,.036,.018),vec3(.270,.140,.052),idc*idc)*(1.2-.6*smoothstep(.05,.5,mid))*(.8+.4*mott);float fade=1.-smoothstep(.10,.30,px*9.);
+   vec3 up=mix(plate,cream*(.90+.25*mott),mix(.24,seam*.95,fade));float lower=step(L.x,0.);vec3 dn=mix(vec3(.60,.55,.41)*(.85+.3*mott),plate*1.5,smoothstep(.40,.95,u+.35*rear+.35*(idc-.5))*mix(.45,1.-seam,fade)*.92);
+   alb=mix(up,dn,lower);alb=mix(alb,cream*.85,smoothstep(.95,1.,v)*.6);alb=mix(alb,vec3(.42,.32,.16)*(.7+.5*mott),(1.-smoothstep(.02,.16,u))*.6);
+   n=normalize(n+(vec3(c1.z,.3,c1.x)-.35)*.12*fade);gloss=.32;ao=mix(.6,1.,smoothstep(.0,.2,u));float th=pow(max(dot(V,sun),0.),2.);glow=alb*sunlight(W)*day*.28*th*smoothstep(.3,1.,v);}
+  else if(K>5.5&&K<6.5){float er=length(Q);alb=mix(vec3(.004,.004,.005),vec3(.060,.042,.022),smoothstep(.62,.90,er));alb=mix(alb,vec3(.07,.045,.025),smoothstep(.20,.42,Q.y+.10*Q.x)*smoothstep(.2,.7,er));gloss=3.;glow=vec3(.6,.8,.9)*(1.-smoothstep(.06,.17,length(Q-vec2(.18,.12))))*.45;}
+  else{float f=.5+.5*sin(L.x*170.+6.*mott+L.y*60.);vec3 ce=cells(vec2(L.x*34.,L.y*30.+L.z*22.+40.),.8);alb=mix(mix(vec3(.24,.16,.075),vec3(.66,.57,.37),smoothstep(.25,.7,mott)),vec3(.76,.68,.47),.6*(1.-smoothstep(.03,.12,ce.x)));alb*=.85+.2*f;ao=.85;}
+  // Light: the net of sunlight on the back, soft water light all round, a wet edge.
+  vec3 S=sunlight(W)*day;S*=mix(.50,2.0,smoothstep(.35,1.6,focus(W,.2)));float nl=max(dot(n,sun),0.),up2=.5+.5*n.y,nv=max(0.,-dot(n,V));
+  vec3 round=mix(vec3(.050,.105,.125),vec3(.265,.440,.470),up2*up2)*day+vec3(.52,.58,.60)*(.02+.21*pow(nv,1.6))*day;
+  vec3 c=alb*ao*(S*(nl*1.45+.08)+round)+glow;vec3 rf=reflect(V,n);c+=S*gloss*(.55*pow(max(dot(rf,sun),0.),30.))+ambient(normalize(vec3(rf.x,abs(rf.y)+.1,rf.z)))*day*gloss*(.10+.9*pow(max(0.,1.-nv),4.));
+  if(night>.01){float gl=pow(max(0.,sin(vn(L.xy*vec2(9.,11.)+vec2(60.-t*.5,L.z*6.+40.))*7.+t*1.5)),3.);c+=vec3(.012,.20,.40)*night*(.50*pow(max(0.,1.-max(0.,-dot(n,V))),2.2)+.34*gl*smoothstep(.1,.9,abs(L.x)+.3));}
+  vec3 haze=ambient(V)*day+texture(shafts,gl_FragCoord.xy/res).rgb*mix(.55,1.,smoothstep(40.,60.,length(W-eye)));o=vec4(mix(haze,c*1.14,exp(-x*vec3(.070,.042,.036))*(1.-smoothstep(46.,62.,x))),1);}`
+const TURTLEBEAT=4.2
+// It swims a few strokes, then glides; it comes by at the eye's own height, tilts to show its shell, and wanders off.
+function turtleCast(age,t,dir,vary){const f=s=>{const q=(s-62)/50;return [dir*(17.5*q+1.2*sin(s*.12)),-11.5+1.0*cos(q*2.1)+.22*sin(s*.31)+(vary-.5)*1.2,-6.2-4.6*(1-1/(1+q*q))-1.0*vary]},p=poseOn(f,age,.35)
+ const cyc=t/TURTLEBEAT,rest=ease01(.35,.8,sin(t*.20+vary*6)),tilt=(.40+.20*sin(t*.23+vary*9))*dir;return {...rolled(p,tilt),stroke:cyc,glide:rest,steer:p.turn,reach:1.35}}
+// ---- The reef manta: white, shining belly with its own dark spots, five long gill slits a side, wings that beat every three seconds or so.
+const MANTA_VS=`layout(location=0)in vec3 a;uniform float size,beat;uniform vec3 at,fwd,upv;out vec3 W,M,L;
+ // A reef manta's outline: long pointed wings swept back, a hollow trailing edge, a thick body in the middle, a straight mouth between two head fins.
+ // The wings beat as a wave that runs out to the tips, which trail and curl, and the animal glides between beats.
+ vec3 body(float u,float v,float k){float s=abs(u),sg=u<0.?-1.:1.;
+  if(k>2.5){float g=k>3.5?1.:-1.,r=.054*(1.-.60*v)*(1.-.5*v*v*v),an=u*PI,roll=.10*sin(beat*.5+g);return vec3(.340+.20*v,-.020-.050*v*v+r*cos(an)+roll*v*.05,g*(.150-.085*v*v)+r*.45*sin(an));}
+  if(k>1.5){float r=.013*(1.-v)+.0015,an=u*PI;return vec3(-.36-.80*v,.02+r*cos(an)+.035*v*sin(beat*.8-v*3.),r*sin(an)+.05*v*v*sin(beat*.5-v*2.));}
+  float su=(s-.17)/.06,le=.40-.60*pow(s,1.55)-.07*pow(s,5.)+.05*exp(-su*su)-.030*(1.-smoothstep(.05,.14,s)),te=-.42+.11*s+.17*sin(PI*pow(s,.8));te=mix(te,le,smoothstep(.70,1.,s)*.95);te=min(te,le-.004);
+  float x=mix(le,te,v),prof=pow(max(0.,4.*v*(1.-v)),.6)*(1.25-.6*v);
+  float th=(.100*pow(max(0.,1.-s),1.5)+.004*(1.-s))*prof+(k>0.?.085:.040)*exp(-s*s/.050)*prof*(1.-.35*v);
+  float b=beat-2.0*pow(s,1.3),glide=.62+.38*sin(beat*.21+1.);
+  float bb=b+.28*sin(b),y=.46*glide*pow(s,1.55)*sin(bb)+.07*s+.11*glide*s*(v-.35)*cos(b)+.13*glide*pow(s,3.5)*sin(bb-1.15)+.006*sin(beat*2.-s*9.+v*5.)*smoothstep(.6,1.,v)*s;
+  float z=s*(1.-.09*s*s*(1.+sin(b)));return vec3(x,y+k*th,sg*z);}
+ void main(){float k=a.z;vec3 p=body(a.x,a.y,k);float e=.008;vec3 du=body(min(1.,a.x+e),a.y,k)-body(max(-1.,a.x-e),a.y,k),dv=body(a.x,min(1.,a.y+e),k)-body(a.x,max(0.,a.y-e),k);
+  vec3 n=normalize(cross(du,dv)+vec3(0,1e-6,0));if(abs(k)<1.5&&n.y*k<0.)n=-n;
+  vec3 f=fwd,up=upv,sd=normalize(cross(f,up));up=cross(sd,f);
+  W=at+size*(f*p.x+up*p.y+sd*p.z);M=f*n.x+up*n.y+sd*n.z;L=vec3(a.xy,k);gl_Position=view(W);}`
+const MANTA_FS=`in vec3 W,M,L;out vec4 o;uniform vec3 day;uniform float night;uniform float own;
+ float gillAt(float s,float v,float i){float c=.112+.0155*i,gy=v-.215-.058*i-1.9*(s-c)*(s-c);return (1.-smoothstep(.0045,.0115,abs(gy)))*(1.-smoothstep(.044-.003*i,.060-.003*i,abs(s-c)));}
+ float patch_(vec2 p,vec2 r,float a){p=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a))/r;p+=.22*(vec2(vn(p*2.3+own*9.),vn(p*2.3+40.))-.5);return 1.-smoothstep(.72,1.,length(p));}
+ void main(){vec3 V=normalize(W-eye),n=normalize(M),UP=vec3(0,1,0);float x=length(W-eye),s=abs(L.x),v=L.y,k=L.z,sg=sign(L.x);if(abs(k)>1.5&&dot(n,V)>0.)n=-n;
+  vec3 S=sunlight(W)*day,alb;float gloss=.4,nv=max(0.,-dot(n,V)),soft=fbm(vec2(L.x*9.+20.,v*9.+3.)),grain=fbm(vec2(L.x*70.+90.,v*64.+7.)),thin=0.;
+  if(k>2.5)alb=mix(vec3(.030,.038,.048),vec3(.88,.90,.90),smoothstep(-.25,.30,sin(L.x*PI+(k>3.5?-1.2:1.2))));
+  else if(k>1.5)alb=vec3(.030,.038,.048);
+  else if(k>0.){
+   // Back: charcoal with the two pale shoulder patches, a pale rear edge, scratches.
+   float bar=exp(-pow((v-.17-.30*s+.07*soft)/.075,2.))*smoothstep(.06,.15,s)*(1.-smoothstep(.36,.60,s+.10*soft));alb=mix(vec3(.026,.032,.040),vec3(.52,.56,.58),bar*.9);alb=mix(alb,vec3(.20,.22,.24),smoothstep(.90,1.,v)*.7);alb*=.75+.5*soft;alb+=.05*smoothstep(.70,.86,grain);gloss=.7;}
+  else{
+   // Belly: bright white; smoke grey along the rear of the wings and at the tips; the spots every manta is known by.
+   float rear=smoothstep(.52,.93,v+.12*(soft-.5)+.12*smoothstep(.25,.9,s))*smoothstep(.10,.34,s),tip=smoothstep(.80,.99,s+.06*(soft-.5));alb=mix(vec3(.93,.94,.93),vec3(.11,.13,.15),max(rear*.88,tip*.9));alb*=.95+.07*grain;
+   vec2 p=vec2(L.x,v);float sp=0.;for(int i=0;i<15;i++){float f=float(i),a=h1(vec2(f,own*97.+3.)),b=h1(vec2(f,own*97.+13.)),c=h1(vec2(f,own*97.+29.));vec2 at=i<6?vec2((a-.5)*.150,.44+.12*b):vec2((a-.5)*.44,.58+.22*b);sp=max(sp,patch_(p-at,(i<6?vec2(.0150,.040):vec2(.0110,.020))*(.6+.9*c),(b-.5)*1.2));}
+   for(int i=0;i<2;i++){float fq=i==0?30.:54.;vec2 g=vec2(L.x*fq+60.+own*30.,v*fq*.9+float(i)*13.),c=floor(g);vec2 j=.6*(vec2(h1(c+19.),h1(c+31.))-.5);float r=.13+.15*h1(c+53.);sp=max(sp,(1.-smoothstep(r*.6,r,length(fract(g)-.5-j)))*step(.80,h1(c+7.))*smoothstep(.50,.62,v)*(1.-smoothstep(.84,.96,v))*(1.-smoothstep(.34,.52,s)));}
+   alb=mix(alb,vec3(.045,.055,.066),sp*.92);
+   float gill=0.,lip=0.;for(int i=0;i<5;i++){gill=max(gill,gillAt(s,v,float(i)));lip=max(lip,gillAt(s,v-.013,float(i)));}alb=mix(alb,vec3(.055,.065,.075),gill*.92);alb*=1.-.22*lip*(1.-gill);
+   // The wide mouth, open a little, dark inside its white lip.
+   alb=mix(alb,vec3(.012,.018,.024),(1.-smoothstep(.018,.034,v))*(1.-smoothstep(.115,.150,s)));alb*=.80+.20*smoothstep(.10,.28,s)+.12*exp(-s*s/.004);thin=1.;}
+  float nl=max(dot(n,sun),0.),up=.5+.5*n.y;vec3 round=mix(vec3(.070,.160,.195),vec3(.215,.450,.500),up)*day+vec3(.44,.62,.68)*(.015+.200*pow(nv,2.2))*day;alb*=.86+.22*fbm(vec2(L.x*26.+9.,v*7.+30.));
+  // Light comes through the thin outer wing.
+  float through=thin*smoothstep(.22,.75,s)*(.25+pow(max(dot(V,sun),0.),2.));
+  vec3 c=alb*(S*(nl*1.25+.10+.34*through)+round);vec3 rf=reflect(V,n);c+=S*gloss*.30*pow(max(dot(rf,sun),0.),20.)+ambient(normalize(rf))*day*.7*pow(max(0.,1.-nv),4.);
+  if(k>0.&&k<1.5)c+=alb*S*nl*.9*smoothstep(.5,1.5,focus(W,.2));
+  if(night>.01){float gl=pow(max(0.,sin(vn(L.xy*vec2(9.,11.)+vec2(60.-t*.5,L.z*6.+40.))*7.+t*1.5)),3.);c+=vec3(.012,.20,.40)*night*(.50*pow(max(0.,1.-max(0.,-dot(n,V))),2.2)+.34*gl*smoothstep(.1,.9,abs(L.x)+.3));}
+  vec3 haze=ambient(V)*day+texture(shafts,gl_FragCoord.xy/res).rgb*mix(.55,1.,smoothstep(40.,60.,length(W-eye)));if(abs(k)<1.5)c=mix(c,haze,.20*smoothstep(.88,1.,v)*smoothstep(.2,.6,s));o=vec4(mix(haze,c*1.12,exp(-x*vec3(.074,.043,.036))*(1.-smoothstep(46.,62.,x))),1);}`
+function mantaCast(age,t,dir,vary){const out=[];for(let i=0;i<(vary>.55?2:1);i++){const back=false,s0=age,d=dir,f=s=>[d*(-21+.98*(s-i*4.5)),-7.4-1.0*sin(s*.075)-(i?1.3:0)+(back?.8:0),-10.2-2.6*i-2.2*cos(s*.07)],p=poseOn(f,s0,.45),beat=t*1.95+i*1.7;const at=[...p.at];at[1]-=.12*sin(beat);out.push({...rolled(p,-d*(.62+.18*sin(t*.21+i))),at,beat,reach:1.9,own:chance(i,31)*.9})}return out}
+// ---- Drawing the cast.
+const castPrograms={}
+// The page keeps its program names: every source here is a second one under a name that exists. tag tells two sources of one name apart, and a source that does not compile is said aloud.
+function castProgram(id,tag,vs,fs){const key=id+'~'+tag;if(!castPrograms[key]||castPrograms[key].gl!==programs){const keep=programs[id];delete programs[id];let p;try{p=program(id,vs,fs)}catch(e){throw Error(tag+' '+e.message)}delete programs[id];if(keep)programs[id]=keep;castPrograms[key]={gl:programs,p}}return castPrograms[key].p}
+const castOf=id=>(castMesh??={})[id]??=mesh(makeCast(CAST[id]))
+const schoolOf={}
+function drawOne(cam,q,VIEW,LIT,m,day){const D=CAST[m.id],f=castProgram('fish','one',HEAD+WATER+VIEW+SINGLE_VS,HEAD+NOISE+WATER+LIT+CAST_FS),g=castOf(m.id)
+ use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,at:m.at,fwd:m.fwd,upv:m.up,seed:m.seed,size:m.size,beat:m.beat,ampl:m.amp,turn:m.turn||0,wv:D.wave,mode:D.mode||0,openp:1,sail:m.sail??1,dark:m.dark??0,sp:D.sp,eyeAt:[D.eye[0],D.eye[1],D.eye[2]],day});gl.bindVertexArray(g.vao);gl.drawArrays(gl.TRIANGLES,0,g.count)}
+function drawSchool(cam,q,PATH,VIEW,LIT,id,sc,si,shy,ox,day,ball){const stay=[cam.t-60,120,1,0];const D=CAST[id],key=id+si,extra=si==='ball'?9:si;let g=(castMesh??={})[key];if(!g){g=castMesh[key]=mesh(makeCast(D),kindSeeds(sc.n,D.sp*97+extra*31+5))}
+ const f=castProgram('fish','school',HEAD+WATER+PATH+VIEW+SCHOOL_VS,HEAD+NOISE+WATER+LIT+CAST_FS)
+ use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane:sc.lane,span:sc.span,form:[sc.L,sc.beat,1,sc.amp||1],crowd:sc.crowd,swim:[.32,.045,1],shy,stay,ox,ball:ball||[0,0,0,0],wv:D.wave,mode:0,openp:1,sail:1,dark:0,sp:D.sp,eyeAt:[D.eye[0],D.eye[1],D.eye[2]],day});gl.bindVertexArray(g.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,g.count,sc.n)}
+let castSlow=null
+// Breath: a dolphin lets a burst go now and then; the bubbles wobble up and spread, and stay behind it.
+const BUBBLE_VS=`layout(location=0)in vec4 a;uniform vec2 res;out float f;void main(){vec4 v=view(a.xyz);gl_Position=v;float s=res.y*a.w/v.w/lens.y;f=min(1.,s*s/2.2);gl_PointSize=clamp(s,1.5,60.);}`
+const BUBBLE_FS=`in float f;out vec4 o;uniform vec3 day;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;float rim=smoothstep(.55,.95,r)*(1.-smoothstep(.95,1.,r)),top=(1.-smoothstep(.0,.35,length(p-vec2(-.25,-.45))));o=vec4((vec3(.30,.62,.68)*rim*.55+vec3(.9,1.,1.)*top*.9+vec3(.05,.12,.14))*min(vec3(1),day)*f,1);}`
+let bubbles=null,plankton=new Float32Array(48)
+function drawBubbles(cam,q,VIEW,list){if(!list.length)return;if(!bubbles){bubbles={vao:gl.createVertexArray(),buf:gl.createBuffer()};gl.bindVertexArray(bubbles.vao);gl.bindBuffer(gl.ARRAY_BUFFER,bubbles.buf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)}
+ gl.bindVertexArray(bubbles.vao);gl.bindBuffer(gl.ARRAY_BUFFER,bubbles.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list),gl.DYNAMIC_DRAW)
+ gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);use(castProgram('snow','bubble',HEAD+WATER+VIEW+BUBBLE_VS,HEAD+BUBBLE_FS),{...cam,waves:sea.tex});gl.drawArrays(gl.POINTS,0,list.length/4);gl.disable(gl.BLEND);gl.depthMask(true)}
+function dolphinBreath(g,age,t,ox){const out=[]
+ for(let i=0;i<5;i++){const P=9+2.3*i;for(let j=0;j<70;j++){const h=k=>chance(i*100+j,k+80),born=.9*h(1),n=floor((age-born-3)/P),since=age-born-3-n*P;if(since>6.5)continue
+  const a0=age-since,p=VISITS.dolphin(a0,g.dir,g.vary,t-since)[i];const rise=.34*since+.05*since*h(2),w=.10*sin(since*(4+3*h(3))+h(4)*9),sp=.05+.10*since;const y=p.at[1]+.22+rise+p.up[1]*.1;if(y>-.15)continue
+  out.push(ox+p.at[0]+p.fwd[0]*.75+(h(5)-.5)*sp*2+w,y,p.at[2]+p.fwd[2]*.75+(h(6)-.5)*sp*2,(.006+.022*h(7)*h(7))*(1+.06*since))}}
+ return out}
+// The middle of a visit falls in the middle of the viewer's stay, a little late, so that the visitor comes in while the viewer settles.
+const HEYDAY={reefshark:27,hammerhead:38,whaleshark:36,dolphin:24,mola:42,humpback:36,baitball:44,manta:20,turtle:60,jellyfish:90}
+// Where a canyon's or a wall's nearness moves the lanes the animals keep.
+// In a canyon everything keeps to the water between the walls; before a high wall it keeps in front of it.
+const KEEP={canyon:z=>z*.30,wall:z=>z*.25-5}
+const NOBODY=new Float32Array(48),placeAfter=s=>sceneOf(s.k+1)
+function drawCast(cam,q,PATH,VIEW,LIT){
+ const t=cam.t,day=cam.day,com={...cam,waves:sea.tex,shafts:q.blur.tex,day};castSlow??={ray:makeRayLive(),turtle:makeTurtleCast(),jelly:makeJellyLive()}
+ const places=inSight(cam,t),stirs=[],near=p=>Math.hypot(p[0]-cam.eye[0],p[1]-cam.eye[1],p[2]-cam.eye[2]);let alarmNear=0
+ for(const pl of places){const {s:sc,ox,age}=pl,keep=KEEP[sc.habitat]||(z=>z),tight=sc.habitat==='canyon',put=m=>({...m,at:[m.at[0]+ox,m.at[1],keep(m.at[2])]});pl.put=put
+  pl.guests=sc.guest?VISITS[sc.guest.kind](age+HEYDAY[sc.guest.kind],sc.guest.dir,sc.guest.vary,t):[];pl.mantas=[];pl.turtles=[];pl.lanes=[]
+  for(const r of sc.homes){const x=sc.guest&&sc.guest.kind===r.kind;if(x)continue;if(r.kind==='manta')pl.mantas.push(...mantaCast(age+HEYDAY.manta+8*r.vary,t,r.dir,r.vary));else if(r.kind==='turtle')pl.turtles.push(turtleCast(age+HEYDAY.turtle+10*(r.vary-.5),t,r.dir,r.vary))
+   else if(SCHOOLS[r.kind])SCHOOLS[r.kind].forEach((c,si)=>{if(sc.habitat!=='blue'&&KEEP[sc.habitat]&&c.lane[2]<-20)return;pl.lanes.push({kind:r.kind,si,ox,c:{...c,lane:[c.lane[0]*r.dir,c.lane[1]+(r.vary-.5)*1.4,tight?.6*(r.vary-.5):sc.habitat==='wall'?-7.6-1.2*r.vary:c.lane[2]-2.2*(r.vary-.4),tight||sc.habitat==='wall'?1.6:c.lane[3]],span:[c.span[0],c.span[1],0,c.span[3]+sc.h(240)*TAU],crowd:tight?[c.crowd[0],c.crowd[1]*.8,c.crowd[2]*.8,c.crowd[3]]:c.crowd}})})}
+  if(sc.way){const w=sc.way,c=SCHOOLS[w.kind][SCHOOLS[w.kind].length-1];pl.lanes.push({kind:w.kind,si:SCHOOLS[w.kind].length-1,ox:ox+(placeAfter(sc).x-sc.x)/2,c:{...c,lane:[9*w.dir,-10.2+1.6*w.vary,-6.4,1.4],span:[c.span[0]*1.5,c.span[1]*.7,0,w.vary*TAU]}})}
+  // What the schools give way to, in the metres of the place: up to twelve round reaches.
+  const L=m=>{const p=put(m).at;return [p[0]-ox,p[1],p[2]]},shy=[];for(const m of [...pl.mantas,...pl.turtles])shy.push([...L(m),m.reach]);if(pl.guests.spheres)for(const b of pl.guests.spheres)shy.push([...L({at:b}),b[3]]);for(const m of pl.guests)if(m.reach)shy.push([...L(m),m.reach])
+  pl.pack=new Float32Array(48);shy.slice(0,12).forEach((b,i)=>pl.pack.set(b,i*4));pl.wide=pl.pack.slice();if(pl.guests.ball)pl.wide.set([...BALLAT.slice(0,3),4.2],44)
+  for(const b of shy)stirs.push([b[0]+ox,b[1],b[2],b[3]*1.25]);for(const m of pl.guests)if(!m.reach&&m.size>1.2){const p=put(m).at;for(const f of m.size>4?[.35,0,-.35]:[0])stirs.push([p[0]+m.fwd[0]*m.size*f,p[1]+m.fwd[1]*m.size*f,p[2]+m.fwd[2]*m.size*f,max(.9,m.size*.32)])}
+  for(const l of pl.lanes)if(!l.si){const a=l.c,v=t-3.5;stirs.push([l.ox+a.lane[0]*sin(v*a.span[0]+a.span[3]),a.lane[1]+a.span[1]*sin(v*a.span[0]*1.37+a.span[3]*2.1),a.lane[2]+a.lane[3]*sin(v*a.span[0]*.73+a.span[3]*1.7),2.4])}
+  pl.alarm=.8*ease01(-26,-12,-min(99,...pl.guests.filter(m=>m.size>1.2).map(m=>{const p=put(m).at;return Math.hypot(p[0]-cam.eye[0],p[2]+14)})));alarmNear=max(alarmNear,pl.alarm)}
+ const lit=new Float32Array(48);stirs.sort((a,b)=>near(a)-near(b)).slice(0,12).forEach((b,i)=>lit.set(b,i*4));plankton=lit
+ drawReef(cam,q,VIEW,LIT,day,alarmNear)
+ for(const pl of places){const {s:sc,ox,age,put}=pl,seen=m=>near(m.at)<SIGHT+m.size*.6,small=drawGarden(cam,q,VIEW,LIT,day,pl,pl.alarm)
+  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+  for(const m of small)drawOne(cam,q,VIEW,LIT,m,day)
+  for(const l of pl.lanes)if(abs(l.ox-cam.eye[0])<SIGHT+abs(l.c.lane[0])+4)drawSchool(cam,q,PATH,VIEW,LIT,l.kind,l.c,l.si,l.ox===ox?pl.wide:NOBODY,l.ox,day)
+  if(pl.guests.ball)drawSchool(cam,q,PATH,VIEW,LIT,'sardine',{...SCHOOLS.sardine[0],n:1700,L:.26,beat:19},'ball',pl.pack,ox,day,BALLAT)
+  for(const m of pl.guests){const p=put(m);if(seen(p))drawOne(cam,q,VIEW,LIT,p,day)}
+  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+  for(const n of pl.mantas){const m=put(n);if(near(m.at)>SIGHT+2)continue;use(castProgram('manta','cast',HEAD+WATER+VIEW+MANTA_VS,HEAD+NOISE+WATER+LIT+MANTA_FS),{...com,at:m.at,fwd:m.fwd,upv:m.up,beat:m.beat,size:1.75,own:m.own});gl.bindVertexArray(castSlow.ray.vao);gl.drawArrays(gl.TRIANGLES,0,castSlow.ray.count)}
+  for(const n of pl.turtles){const m=put(n);if(near(m.at)>SIGHT)continue;use(castProgram('turtle','cast',HEAD+WATER+VIEW+TURTLE_VS,HEAD+NOISE+WATER+LIT+TURTLE_FS),{...com,at:m.at,fwd:m.fwd,upv:m.up,stroke:m.stroke,glide:m.glide,steer:m.steer,size:1.25});gl.bindVertexArray(castSlow.turtle.vao);gl.drawArrays(gl.TRIANGLES,0,castSlow.turtle.count)}}
+ for(const pl of places)for(const r of pl.s.homes)if(r.kind==='jellyfish'){gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);const j=castProgram('jelly','cast',HEAD+WATER+VIEW+JELLY_VS,HEAD+NOISE+WATER+LIT+JELLY_FS);gl.bindVertexArray(castSlow.jelly.vao)
+  const pods=[[-3.4,-8.6,-8.4,0.,1.00],[2.6,-9.4,-10.2,2.1,.80],[.2,-7.2,-12.8,4.2,1.15],[5.6,-7.9,-13.5,1.2,.95],[-7.5,-10.1,-14.5,3.1,.9],[-1.2,-5.9,-16.5,5.2,1.0]];pods.forEach((pod,i)=>{const p=[pod[0]*r.dir*(.8+.5*pl.s.h(310+i)),pod[1]+1.6*(pl.s.h(320+i)-.5),pod[2],pod[3]+pl.s.h(330)*6,pod[4]],m=jellyPose(p,90,t,.80);use(j,{...com,basePos:[m.base[0]+pl.ox,m.base[1],m.base[2]],beat:m.beat,phase:m.phase,size:m.size});gl.drawArrays(gl.TRIANGLES,0,castSlow.jelly.count)});gl.disable(gl.BLEND);gl.depthMask(true)}
+ const air=[];for(const pl of places)if(pl.s.guest?.kind==='dolphin'&&abs(pl.ox-cam.eye[0])<50)air.push(...dolphinBreath(pl.s.guest,pl.age+HEYDAY.dolphin,t,pl.ox));drawBubbles(cam,q,VIEW,air)
+}
+// ---- The dive's own water: clouds in the bright window overhead, light that follows them, and specks that burn blue at night near anything that swims.
+const DIVE_WATER_FS=`in vec2 uv;out vec4 o;uniform sampler2D shafts;uniform vec2 res;uniform vec3 day,sunTone;
+ vec3 sky(vec3 d){float s=max(dot(d,sunAir),0.);vec2 cp=d.xz/(d.y+.12)*.85+vec2(t*.010+7.,t*.004+3.);float cl=smoothstep(.56,.80,fbm(cp)+.10*(1.-day.g)+.16*(1.-min(1.,sunTone.g)));return mix(mix(vec3(.50,.74,.86),vec3(.07,.28,.56),pow(clamp(d.y,0.,1.),.6))*.50,vec3(.72,.80,.84)*.62,cl*.75)*mix(vec3(1),sunTone,.5)+sunTone*(1.-.45*cl)*vec3(1.,.97,.86)*(30.*pow(s,500.)+3.6*pow(s,60.)+.5*pow(s,9.));}
+ vec3 soft(vec2 u){vec2 px=3./res;vec3 c=vec3(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=texture(shafts,u+vec2(x,y)*px).rgb*float((2-abs(x))*(2-abs(y)))/16.;return c;}
+ void main(){vec3 d=look(uv),base=ambient(d),c=base*day;
+ if(d.y>.015){float x=-eye.y/d.y;vec2 p=eye.xz+d.xz*x;vec2 q2=mat2(.80,.60,-.60,.80)*p;
+  vec2 g1=wave(p+vec2(.25,.1)*t).xy+.62*(wave(q2*2.7+vec2(t*.5,3.)).xy*mat2(.80,.60,-.60,.80))+.55*(wave(q2*.30).xy*mat2(.80,.60,-.60,.80))+.34*wave(p.yx*6.3-vec2(t*.9,0.)).yx;
+  vec3 n=normalize(vec3(g1.x,-1.,g1.y));float ci=-dot(d,n);if(ci<.02){n=normalize(n-d*(ci+.02)*-1.);ci=max(.02,-dot(d,n));}
+  float k=1.-1.7769*(1.-ci*ci);vec3 rl=reflect(d,n);rl.y=-abs(rl.y);vec3 under=ambient(rl)*1.15+vec3(.0,.035,.05)*max(0.,g1.x+g1.y);vec3 s=under;
+  {float ct=sqrt(max(k,0.)),open=smoothstep(-.10,.34,k);float rs=(1.333*ci-ct)/(1.333*ci+ct),rp=(ci-1.333*ct)/(ci+1.333*ct),f=.5*(rs*rs+rp*rp);s=mix(under,min(sky(normalize(1.333*d+(1.333*ci-ct)*n)),vec3(22.)),open*(1.-f*step(0.,k)));}
+  vec3 T=exp(-x*ABS);c=mix(base*day,s*day,T*smoothstep(.015,.10,d.y));}
+ o=vec4(c+soft(uv),1);}`
+const DIVE_SHAFTS_FS=`in vec2 uv;out vec4 o;uniform vec3 day,rayTone;void main(){vec3 d=look(uv);float end=d.y>.01?min(38.,-eye.y/d.y):38.,n=38.,ds=end/n,x=ds*ign(gl_FragCoord.xy),s=0.;
+ for(int i=0;i<38;i++){vec3 p=eye+d*x;float c=focus(p,1.6);float depth=-p.y;s+=pow(max(c-.34,0.),1.55)*exp(-(x*.075+depth*.085))*smoothstep(0.,1.2,depth+.3)*ds;x+=ds;}
+ float m=max(dot(d,sun),0.);float ph=.035+.30*pow(m,4.)+.78*pow(m,18.);o=vec4(vec3(.10,.66,.80)*s*ph*.085*rayTone*pow(day,vec3(1.4)),1);}`
+const DIVE_SPECKS_VS=`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 res;uniform vec3 day,sunTone;uniform vec4 stir[12];uniform float night,salt;out float a;out vec3 c;
+ void main(){vec3 B=vec3(22.5,15,18),C=eye+camF*7.5-.5*B,p=fract(r.xyz+salt*vec3(.37,.61,.23))*B+vec3(.09*t+.5*sin(t*.11+e.x*9.),-.05*t*(.4+e.y),.04*t);p=mod(p-C,B)+C;
+  vec4 v=view(p);gl_Position=v;float x=length(p-eye),s=res.y*(.0028+.006*pow(e.z,5.))/x*2.2;gl_PointSize=clamp(s,1.6,res.y*.012);
+  a=min(1.,s*s/2.56)*smoothstep(1.,2.4,x)*exp(-x*.16)*(.4+.6*e.w);c=vec3(.28,.62,.68)*(.10+.5*focus(p,1.)*exp(p.y*.09))*day*sunTone*step(salt,1.5);if(p.y>-.1)a=0.;if(night>.01){float g=0.;for(int i=0;i<12;i++){vec4 b=stir[i];if(b.w>0.)g+=1.-smoothstep(b.w*.45,b.w*1.25,length((p-b.xyz)*vec3(.62,1.,1.)));}float tw=pow(max(0.,sin(t*(1.1+1.7*e.x)+e.y*40.+salt*3.)),3.);g=min(1.,g)+.10*step(.86,e.w);c+=vec3(.010,.26,.78)*min(1.,g)*tw*night*7.;a=max(a,min(1.,g)*tw*night*exp(-length(p-eye)*.028));gl_PointSize=max(gl_PointSize,clamp(res.y*.056/max(1.,length(p-eye)),res.y*.0042,res.y*.014)*step(.01,g*night*tw));}}`
+// The light on everything in the dive: the page's own, times the mood's sunlight.
+const DIVE_LIT=`uniform sampler2D shafts;uniform vec2 res;
+ vec3 fog(vec3 c,vec3 p){vec3 v=p-eye;float x=length(v);vec3 d=v/x;return mix(ambient(d),c,exp(-x*ABS*1.15))+texture(shafts,gl_FragCoord.xy/res).rgb*(1.-exp(-x*.06));}
+ uniform vec3 sunTone;
+ vec3 sunlight(vec3 p){return sunTone*vec3(.62,.95,1.)*exp(p.y/sun.y*ABS)*(.25+.85*focus(p,.8));}`
 function drift(t){
  present((w,h)=>{
  const q=pool(w,h),aspect=w/h,fov=.60
- const yaw=.20*sin(t*.037)+.07*sin(t*.083),pitch=.335+.035*sin(t*.051+1),eye=[0,-12+.4*sin(t*.19),0]
- const az=-.30,sunW=(()=>{const e=.80;return [sin(az)*cos(e),sin(e),-cos(az)*cos(e)]})()
+ const dive=driftLive&&HDR?diveCam(t):null,yaw=dive?dive.yaw:.20*sin(t*.037)+.07*sin(t*.083),pitch=dive?dive.pitch:.335+.035*sin(t*.051+1),eye=dive?dive.eye:[0,-12+.4*sin(t*.19),0]
+ const tone=dive?toneAt(t):null,az=-.30,sunW=(()=>{const e=tone?tone.high:.80;return [sin(az)*cos(e),sin(e),-cos(az)*cos(e)]})()
  const sunA=(()=>{const hx=Math.hypot(sunW[0],sunW[2]),s=min(.999,hx*1.333);return [sunW[0]/hx*s,sqrt(1-s*s),sunW[2]/hx*s]})()
  const cp=cos(pitch),sp=sin(pitch),cw=cos(yaw),sw=sin(yaw)
  const F=[sw*cp,sp,-cw*cp],R=[cw,0,sw],U=[-sw*sp,cp,cw*sp]
- const cam={eye,camF:F,camR:R,camU:U,lens:[fov*aspect,fov],t,sun:sunW,sunAir:sunA,res:[w,h]}
+ if(dive){const c=cos(dive.roll),k=sin(dive.roll);for(let i=0;i<3;i++){const a=R[i],b=U[i];R[i]=a*c-b*k;U[i]=b*c+a*k}}
+ const cam={eye,camF:F,camR:R,camU:U,lens:[fov*aspect,fov],t,sun:sunW,sunAir:sunA,res:[w,h],...(tone||{})}
+ if(dive){cam.base=dive.base;cam.chapter=dive.chapter;cam.forms=formsAt(cam)}
  seaMap(t)
  // Shafts: march the water and ask, at each point, how brightly the surface above focused the sun there.
  into(q.soft)
  const RAY=`uniform vec3 camF,camR,camU;uniform vec2 lens;vec3 look(vec2 u){u=u*2.-1.;return normalize(camF+camR*u.x*lens.x+camU*u.y*lens.y);}`
- use(program('shafts',FULL,HEAD+NOISE+WATER+RAY+`in vec2 uv;out vec4 o;void main(){vec3 d=look(uv);float end=d.y>.01?min(38.,-eye.y/d.y):38.,n=30.,ds=end/n,x=ds*ign(gl_FragCoord.xy),s=0.;
+ use(dive?castProgram('shafts','dive',FULL,HEAD+NOISE+WATER+RAY+DIVE_SHAFTS_FS):program('shafts',FULL,HEAD+NOISE+WATER+RAY+`in vec2 uv;out vec4 o;void main(){vec3 d=look(uv);float end=d.y>.01?min(38.,-eye.y/d.y):38.,n=30.,ds=end/n,x=ds*ign(gl_FragCoord.xy),s=0.;
  for(int i=0;i<30;i++){vec3 p=eye+d*x;float c=focus(p,1.6);float depth=-p.y;s+=pow(max(c-.34,0.),1.55)*exp(-(x*.075+depth*.085))*smoothstep(0.,1.2,depth+.3)*ds;x+=ds;}
  float m=max(dot(d,sun),0.);float ph=.035+.30*pow(m,4.)+.8*pow(m,18.);o=vec4(vec3(.10,.66,.80)*s*ph*.085,1);}`),{...cam,waves:sea.tex});full()
  into(q.blur)
  use(program('blur',FULL,HEAD+`in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 px;void main(){vec3 c=vec3(0);float n=0.;
  for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){float k=exp(-float(x*x+y*y)*.16);c+=k*texture(src,uv+vec2(x,y)*px).rgb;n+=k;}o=vec4(c/n,1);}`),{src:q.soft.tex,px:[1/q.soft.w,1/q.soft.h]});full()
  gl.bindFramebuffer(gl.FRAMEBUFFER,q.msaa.fb);gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT)
- use(program('water',FULL,HEAD+NOISE+WATER+RAY+`in vec2 uv;out vec4 o;uniform sampler2D shafts;uniform vec2 res;
+ use(dive?castProgram('water','dive',FULL,HEAD+NOISE+WATER+RAY+DIVE_WATER_FS):program('water',FULL,HEAD+NOISE+WATER+RAY+`in vec2 uv;out vec4 o;uniform sampler2D shafts;uniform vec2 res;
  vec3 sky(vec3 d){float s=max(dot(d,sunAir),0.);return mix(vec3(.50,.74,.86),vec3(.07,.28,.56),pow(clamp(d.y,0.,1.),.6))*.50+vec3(1.,.97,.86)*(30.*pow(s,500.)+3.6*pow(s,60.)+.5*pow(s,9.));}
  vec3 soft(vec2 u){vec2 px=3./res;vec3 c=vec3(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=texture(shafts,u+vec2(x,y)*px).rgb*float((2-abs(x))*(2-abs(y)))/16.;return c;}
  void main(){vec3 d=look(uv),base=ambient(d),c=base;
@@ -1338,10 +1948,10 @@ function drift(t){
   vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c*1.22,exp(-x*vec3(.080,.046,.038))),alpha);}`)
  const company=chooseCompany(t)
  const sm01=(e0,e1,v)=>{const x=max(0,min(1,(v-e0)/(e1-e0)));return x*x*(3-2*x)}
- if(driftLive)drawLiveFish(cam,q,company,PATH,VIEW,LIT,liveReaches(company,t))
+ if(dive)drawCast(cam,q,PATH,VIEW,DIVE_LIT)
  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
  for(const {kind:k,age} of company){
-  if(k.mode!=='fish'||driftLive)continue
+  if(k.mode!=='fish'||dive)continue
   // Smooth off-screen vertical entry/exit below the viewport over the 180 s window (zero mid-screen popping at minute boundaries).
   const vis=sm01(0,12,age)*(1-sm01(168,180,age))
   const sinkY=26*(1-vis)
@@ -1355,7 +1965,7 @@ function drift(t){
  }
  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
  // Slow swimmers in the active company: manta (age-gated smooth crossing), rowing sea turtle, and pulsing rising jellyfish.
- if(driftLive)drawLiveSlow(cam,q,company,VIEW,LIT);else for(const {kind:k,age} of company){
+ if(!dive)for(const {kind:k,age} of company){
   if(k.mode==='manta'){
    const pass=(age-16)/38
    if(pass>=0&&pass<=1){
@@ -1435,12 +2045,14 @@ function drift(t){
   }
  }
  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
- use(program('snow',HEAD+WATER+VIEW+`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 res;out float a;out vec3 c;
+ const SPECK_FS=HEAD+`in float a;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*a*(1.-smoothstep(.15,1.,d))*.55,1);}`
+ use(dive?castProgram('snow','dive',HEAD+WATER+VIEW+DIVE_SPECKS_VS,SPECK_FS):program('snow',HEAD+WATER+VIEW+`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 res;out float a;out vec3 c;
  void main(){vec3 B=vec3(22,12,15),p=r.xyz*B+vec3(.09*t+.5*sin(t*.11+e.x*9.),-.05*t*(.4+e.y),.04*t);p=mod(p,B)-vec3(11,17.5,15.6);
   vec4 v=view(p);gl_Position=v;float x=length(p-eye),s=res.y*(.0028+.006*pow(e.z,5.))/x*2.2;gl_PointSize=clamp(s,1.6,res.y*.012);
   a=min(1.,s*s/2.56)*smoothstep(1.,2.4,x)*exp(-x*.16)*(.4+.6*e.w);c=vec3(.28,.62,.68)*(.10+.5*focus(p,1.)*exp(p.y*.09));}`,
- HEAD+`in float a;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*a*(1.-smoothstep(.15,1.,d))*.55,1);}`),{...cam,waves:sea.tex})
+ SPECK_FS),{...cam,waves:sea.tex,...(dive?{salt:0,stir:plankton}:{})})
  gl.bindVertexArray(snowMesh.vao);gl.drawArraysInstanced(gl.POINTS,0,1,700)
+ if(dive)for(let i=1;i<(cam.night>.01?26:2);i++){use(castPrograms['snow~dive'].p,{...cam,waves:sea.tex,salt:i,stir:plankton});gl.drawArraysInstanced(gl.POINTS,0,1,700)}
  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
  resolve(q);finish(q,w,h,.22,1.25)
  })
