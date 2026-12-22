@@ -10,7 +10,7 @@ title: "TODO-03 -- Living scenes"
 
 > **Goal:** Each saver moves because something causes it: fish that see and avoid each other, cloth in moving air, a night with a course.
 
-> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth. The same day he accepted Glyphfall's living rain, which is the planner's own work on a saver he had approved: it is in the page behind `glyphLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §37 to §39 prove and build it, and §10 still holds the shared run of signs, which is not designed. He accepted the living clock the same day, the last of the six and also the planner's own work on a saver he had approved: it is in the page behind `clockLive` and in `design/SPEC.md`, drawn so far only by the planner's stand-in for a browser's 2D drawing, §40 proves it in a browser, starting with the cause of the rough rim in the approved frames, and §41 makes the living painter that §11 landed draw it.
+> **Current state:** Measured 2026-12-17. In the design every motion is a formula of time. Drift's fish follow set paths and can pass through one another. The operator asked on 2026-12-17 for collision detection, proper physics, realistic light and movement in Drift, and for improvements of this kind to all six; then for clouds less like cotton, more kinds of fish, schools that behave like real ones, and realistic mountains. §12 to §14 change the design page before anything is ported, so each picture is built once. On 2026-12-20 the operator began a round of fixes and improvements, one saver at a time, each shown as a video before it is imported: the living Silk is in the page behind `silkLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, and §17 to §20 and §7 prove and build it. He said of Aurora that "the mountains are pixelated and look unrealistic": the winter land is in the page behind `auroraLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §21 to §23 prove and build it, and §24 is its snow up close. On 2026-12-21 he accepted Drift's living sea life after a second pass on four points of his (fins, skin, likeness to the real animal, the manta and the turtle): it is in the page behind `driftLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §25 to §27 prove and build it, and §28 to §31 hold what is still short of each point. The same day he set the rule of detail and movement passes for all six savers: §32. Also on 2026-12-21 he accepted Starfield's living star clouds, asked for as "realistic clouds that don't look like cotton": they are in the page behind `starLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §33 to §35 prove and build them and time them on his card, and §36 holds the clouds that pass near, which still look smooth. The same day he accepted Glyphfall's living rain, which is the planner's own work on a saver he had approved: it is in the page behind `glyphLive` and in `design/SPEC.md`, drawn so far only by Mesa llvmpipe, §37 to §39 prove and build it, and §10 still holds the shared run of signs, which is not designed. He accepted the living clock the same day, the last of the six and also the planner's own work on a saver he had approved: it is in the page behind `clockLive` and in `design/SPEC.md`, drawn so far only by the planner's stand-in for a browser's 2D drawing, §40 proves it in a browser, starting with the cause of the rough rim in the approved frames, and §41 makes the living painter that §11 landed draw it. On 2026-12-22 the operator accepted a second look on top of the living Silk, Aurora, Drift, Starfield and Clock, after two corrections of Drift: it is in the page behind `secondLook` and in `design/SPEC.md`, §42 proves it and §43 to §51 build it. Glyphfall has none.
 
 ## Inputs
 
@@ -74,6 +74,16 @@ title: "TODO-03 -- Living scenes"
 | 39 | §39 | Living rain on the GPU | §37, T02 §5 | [ ] |
 | 40 | §40 | Living clock proved in the design page | §17 | [ ] |
 | 41 | §41 | The made clock in the CPU painter | §40, T01 §7 | [ ] |
+| 42 | §42 | The second look proved in the design page | §17, §21, §25, §33, §40 | [ ] |
+| 43 | §43 | Folds and one light on Silk on the CPU | §20, §42 | [ ] |
+| 44 | §44 | Folds and one light on Silk on the GPU | §7, §42 | [ ] |
+| 45 | §45 | Aurora's rays, mist and boat on the CPU | §22, §42 | [ ] |
+| 46 | §46 | Aurora's rays, mist and boat on the GPU | §23, §42 | [ ] |
+| 47 | §47 | Drift's eye, flippers and swim on the CPU | §4, §26, §42 | [ ] |
+| 48 | §48 | Drift's eye, flippers and swim on the GPU | §27, §47 | [ ] |
+| 49 | §49 | Star points and a Milky Way on the CPU | §34, §42 | [ ] |
+| 50 | §50 | Star points and a Milky Way on the GPU | §35, §42 | [ ] |
+| 51 | §51 | Clock's hour, moon and night glow | §41, §42 | [ ] |
 
 ## 1. A simulated school
 > **Started:** 2026-12-20T15:57Z
@@ -1161,7 +1171,7 @@ What is wrong in the page today:
 - Manta: the tail is a stiff needle, and the wings' leading edge has no thickness.
 - Manta: it is far off, about 11 from the eye, and the water takes most of its contrast.
 - Turtle: the head's and flippers' scale lines read as a net drawn on the skin, not as plates with pale skin between them.
-- Turtle: the hind flippers are flat pale wedges and the tail a plain cone.
+- Turtle: the hind flippers are flat pale wedges and the tail a plain cone. (The second look of 2026-12-22 joins all four flippers to the body and stops their glow, in `limb`; this section starts from it, and §42 holds it.)
 - Turtle: the head is a smooth lump: no beak edge, no pair of scales between the eyes, no neck folds worth the name.
 - Turtle: the shell is smooth between its grooves and its rim is plain. In the animal the edge plates are distinct and the rear rim is a little scalloped.
 - Turtle: its colours are one blue green, where the animal's shell, skin and underside differ.
@@ -1591,6 +1601,302 @@ When Clock's CPU picture first matches the frames of §40, Clock goes through th
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, `tools/check_clock.py` and `tools/check_clock_light.py`, run as their first lines say, still pass, and the new tests in `tests/clock_tests.c` fail when the living dial falls back to the approved one.
 
+## 42. The second look proved in the design page
+
+The operator asked on 2026-12-22 to be shown each saver improved over the plan, saw all six beside the living ones, and accepted the second look of Silk, Aurora, Drift, Starfield and Clock with these corrections: "I do not like the corel reef and the turtle has strange glowing flippers", "do not add the shapes" (Glyphfall, which has no second look), "what does the moon show and why does it never change", and "The movement of the fish in drift are not realistic and the turtle's flippers seems detached and moving throug hthe turtle". It is in `design/screensavers.html` behind `secondLook`, and `design/SPEC.md` "The second look" is its contract. This section writes its reference frames and the checks that hold the corrections.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "The second look" and "Pixel acceptance", `design/frames/`, `docs/design-log/second-look/`.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the software renderer of headless Chromium on Linux, WSL and Windows; `secondLook` draws only with the living strengths at 1, and both stay set between states drawn by one page, so each state sets both; Clock reads the wall clock for the hour, the moon and the glow and the time zone for which way up the moon is, so its states pin all of them; derivatives in Silk's folds differ between renderers; frames are written whole or not at all.
+
+**Build order:**
+
+1. Draw the page at `secondLook` 0 and 1 in `design/check_preview.py`. Done when: 0 changes nothing and 1 draws without an error.
+2. Write the second frames. Done when: the check passes and catches every planted difference.
+3. Hold the operator's corrections in tests. Done when: each test fails with its cause put back.
+
+- [ ] Prove in `tests/test_second_look.py` that `secondLook` 0 changes nothing. Done when: one 640 x 360 frame of each of the six savers with the living strengths at 1 equals, with no channel different, the frame of the page of commit `ea2d477`, and `python3 design/check_preview.py` passes its 22 states with `LIMITS` unchanged. Cheaper substitute: the approved states alone.
+- [ ] Add a `SECOND` set beside `LIVING` in `design/check_preview.py`, read with `--second` and kept in `design/frames/second/`: Silk, Aurora and Starfield at 3, 38 and 140 seconds, Drift at 38, 140, 330 and 385, and Clock at 38 seconds at 10:08, 18:40 and 22:30. Done when: `--second --write` writes these sixteen and no other file, `STATES` and `LIVING` are unchanged, and `--second` passes with every planted difference caught. Cheaper substitute: more entries in `LIVING`.
+- [ ] Pin the date and the time zone of Clock's states in `design/check_preview.py`. Done when: the three Clock states are equal on machines set to Johannesburg, London and Auckland. Cheaper substitute: whatever the machine has.
+- [ ] Prove in `tests/test_second_look.py` that Clock's moon changes and is right. Done when: on 30 following days no two days have the same moon, the lit share is under 3 percent on the new moon and over 97 percent on the full moon of January 2027, it grows between them, and Johannesburg's picture is London's turned half round. Cheaper substitute: one picture.
+- [ ] Prove in `tests/test_second_look.py` that no flipper of Drift's turtle leaves the body or enters it. Done when: at 24 stages of the stroke the root of each of the four flippers lies inside the shell's outline, no point past a quarter of the front flipper's length lies inside the shell, and the test fails with `limb` replaced by the living `flip`. Cheaper substitute: a look at four pictures.
+- [ ] Prove in `tests/test_second_look.py` that no flipper glows. Done when: at 24 stages of the stroke and three distances no pixel of the outer third of a hind flipper is brighter than 110 of 255, and the test fails when the skin's direction is read at the tip again. Cheaper substitute: one frame.
+- [ ] Prove in `tests/test_second_look.py` how the fish swim, from positions read back from `LIVEFISH_VS`. Done when: for all six kinds over 60 seconds no fish moves against its own heading, none climbs steeper than 0.36 of its forward speed, the distance swum in one beat of the tail is between 0.5 and 0.9 of its length for eight in ten, and each number fails at `secondLook` 0. Cheaper substitute: a copy of the formulas in the test.
+- [ ] Prove in `tests/test_second_look.py` that Drift's eye is calm. Done when: over 1,080 seconds, sampled ten times a second, it turns by at most 4 degrees a second and moves by at most 0.7 of a unit a second, with no jump when an animal comes or goes. Cheaper substitute: one crossing.
+- [ ] Record the frame's cost in `docs/design-log.md`, for each saver at 1920 x 1080 beside its living frame in the same session. Done when: the five pairs are in the entry "The second look" with the browser and its renderer named. Cheaper substitute: the numbers at 640 x 360.
+- [ ] Commit: `design: the second look proved in the page`
+
+**Test checkpoint:** `python3 design/check_preview.py`, `--living` and `--second` exit 0, and `python3 -m unittest tests.test_second_look` passes and fails when `secondLook` is forced to 0.
+
+## 43. Folds and one light on Silk on the CPU
+
+The living Silk of §18 to §20 is smooth cloth. `design/SPEC.md` "The second look", "Silk" gives it folds that crowd together where a ribbon narrows, one light that crosses in front of it and soft edges on the ribbons behind. The approved and the living painter stay as they are, and a strength chooses between them.
+
+When Silk's CPU picture first matches the frames of §42, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Silk", "The living Silk", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; a run lasts for days, so every phase is taken from the time modulo its period and never from a growing sum; folds finer than a pixel shimmer, and there are no screen derivatives here, so the painter computes each fold's width in pixels itself; the light's line is narrow and must not band.
+
+**Build order:**
+
+1. Compute the lean of the cloth. Done when: it agrees with a double-precision copy.
+2. Light it. Done when: the frames of §42 pass.
+
+- [ ] Compute the folds' `lean` in `engine/silk.c` from `tight`, the three sizes of fold and the depth. Done when: at 10,000 seeded points it is within 1/256 of a double-precision copy of the page in `tests/silk_probe.c`. Cheaper substitute: one size of fold.
+- [ ] Fade each size of fold by its width in pixels in `engine/silk.c`. Done when: at 320 x 180 and 3840 x 2160 no fold narrower than two pixels is drawn, and following frames a sixtieth of a second apart differ by at most 6 of 255 at any pixel. Cheaper substitute: a fixed number of folds.
+- [ ] Draw the crossing light, the sheen, the pool and the valleys in `engine/silk.c`. Done when: the brightest place follows `0.5 + 0.46 sin(0.052 t)` within a twentieth of the width at 20 moments, and a slow ramp shows no band wider than the living painter's. Cheaper substitute: a second gradient.
+- [ ] Soften the upper edge of the three ribbons behind in `engine/silk.c`. Done when: their edge spreads over 0.16 of the breadth as the page's, and the front ribbon's edge is unchanged. Cheaper substitute: a blur of the whole picture.
+- [ ] Hold the second frames in `tools/check_silk.py`. Done when: the CPU's states pass §42's frames inside `LIMITS["silk"]`, and the approved and the living states still pass. Cheaper substitute: the second states alone.
+- [ ] Commit: `silk: folds and one light on the CPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/silk_tests.c` fail when the folds are switched off.
+
+## 44. Folds and one light on Silk on the GPU
+
+The same folds and light as §43, ported from the page's `secondLook` branch to `src/gpu/silk.hlsl`, on top of the living Silk of §7.
+
+When Silk's GPU picture first matches the frames of §42, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Silk", "The living Silk", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the folds' fade reads screen derivatives inside a loop over the ribbons, which differ between cards at a ribbon's edge.
+
+**Build order:**
+
+1. Port the branch. Done when: `python3 tools/build_shaders.py --shader silk` compiles it.
+2. Hold the three pictures. Done when: approved, living and second frames pass.
+
+- [ ] Port the folds, the light and the soft edges to `src/gpu/silk.hlsl` behind the strength. Done when: it compiles for `ps_5_0` and no derivative is taken inside a branch that depends on the pixel. Cheaper substitute: the living shader.
+- [ ] Pass the strength in the constants of the Silk draw in `src/gpu/silk.hlsl`. Done when: changing it changes no buffer, texture or program. Cheaper substitute: a second program.
+- [ ] Hold the second frames in the GPU's frame check, `tools/check_silk.py`. Done when: the GPU's states pass §42's frames inside `LIMITS["silk"]`, and the approved and the living states still pass. Cheaper substitute: the second states alone.
+- [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the living and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both. Cheaper substitute: the software renderer.
+- [ ] Commit: `silk: folds and one light on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
+
+## 45. Aurora's rays, mist and boat on the CPU
+
+`design/SPEC.md` "The second look", "Aurora": rays in bundles with red above and violet at the foot, land that takes a little more of the sky's light, mist at the foot of the far ranges and one rowing boat with a lantern. It is drawn on the winter land of §22 in `engine/aurora.c`. §8 owns the course of the night; this section owns what a ray and the shore look like.
+
+When Aurora's CPU picture first matches the frames of §42, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora", "The winter land", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; a run lasts for days, so every phase is taken from the time modulo its period and never from a growing sum; the boat is 0.027 of the picture's height long and falls under a pixel at small sizes, where it must fade and never flicker; the lantern is the one warm light and its flicker stays under the flash rule of D01 T04 §3; the mist reads the land's depth, which the baked table must hold.
+
+**Build order:**
+
+1. Draw the rays. Done when: they agree with a double-precision copy.
+2. Draw mist and boat over the winter land and in the water. Done when: the frames of §42 pass.
+
+- [ ] Bundle the rays and colour them by height in `engine/aurora.c`. Done when: at 5,000 seeded points the light is within 3 of 255 of a double-precision copy of the page in `tests/aurora_probe.c`, and red is found only above the green. Cheaper substitute: a tint over the picture.
+- [ ] Light the land by 1.75 and 1.65 times the sky's light in `engine/aurora.c`. Done when: the land's mean light stays under a quarter of the sky's in every second frame. Cheaper substitute: a brighter table.
+- [ ] Lay the mist at the foot of the ranges in `engine/aurora.c` from the land's depth. Done when: at 5,000 seeded points it is within 3 of 255 of the copy, it is thicker on far land than on near, and none lies below the waterline. Cheaper substitute: one flat strip.
+- [ ] Draw the boat, its rower, its lantern and the broken reflection in `engine/aurora.c`. Done when: it crosses once in 420 seconds, never touches the land, moves by less than a pixel between frames, and fades out where its hull is thinner than half a pixel. Cheaper substitute: a dot of light.
+- [ ] Hold the second frames in `tools/check_aurora.py`. Done when: the CPU's states pass §42's frames inside `LIMITS["aurora"]`, and the approved and the winter states still pass. Cheaper substitute: the second states alone.
+- [ ] Record the cost with `tools/measure_aurora.c` in `docs/design-log.md`. Done when: the frame is at most 1.4 times the winter one at 1920 x 1080 or the reason is recorded. Cheaper substitute: a sentence.
+- [ ] Commit: `aurora: bundled rays, mist and a boat on the CPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/aurora_tests.c` fail when mist and boat are switched off.
+
+## 46. Aurora's rays, mist and boat on the GPU
+
+The same as §45, ported from the page's `curtains` and `shore` to `src/gpu/curtains.hlsl` and `src/gpu/shore.hlsl`, on top of the winter land of §23.
+
+When Aurora's GPU picture first matches the frames of §42, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Aurora", "The winter land", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the mist and the boat are drawn again for each of the water's slopes, so their cost is multiplied; the lantern's light is far above white and must not spill into the blur as a block.
+
+**Build order:**
+
+1. Port both sources. Done when: `python3 tools/build_shaders.py --shader curtains shore` compiles them.
+2. Hold the three pictures. Done when: approved, winter and second frames pass.
+
+- [ ] Port the bundles, the red and the violet to `src/gpu/curtains.hlsl` behind the strength. Done when: it compiles, and strength 0 gives the living curtains with no channel different. Cheaper substitute: a tint in the grade.
+- [ ] Port `mist` and `boat` to `src/gpu/shore.hlsl` behind the strength. Done when: the boat's and the mist's boxes of the 38 second state are inside `LIMITS["aurora"]` of §42's frame. Cheaper substitute: the winter shore.
+- [ ] Hold the second frames in the GPU's frame check, `tools/check_aurora.py`. Done when: the GPU's states pass §42's frames, and the approved and the winter states still pass. Cheaper substitute: the second states alone.
+- [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the winter and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both. Cheaper substitute: the software renderer.
+- [ ] Commit: `aurora: bundled rays, mist and a boat on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
+
+## 47. Drift's eye, flippers and swim on the CPU
+
+The operator on 2026-12-22: "The movement of the fish in drift are not realistic and the turtle's flippers seems detached and moving throug hthe turtle", and of the light on them, "the glowing tips of the back flippers". `design/SPEC.md` "The second look" answers it in the page. The simulation of §1 to §4 gives the fish their places here, so this section does not port the page's course: it ports the gear between beat and distance, the arrival out of the distance, the turtle's limbs and the eye. There is no reef.
+
+When Drift's CPU picture first matches the frames of §42, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; a run lasts for days, so every phase is taken from the time modulo its period and never from a growing sum; the turtle's limb is followed in 12 steps for every point of the mesh, in every frame; the eye reads where the animals are, so a late step must not make it jump; a school that arrives must be in the simulation before it is seen, and its fish must not be created in view.
+
+**Build order:**
+
+1. Join the turtle's flippers. Done when: they pass the measures of §42.
+2. Gear the fish to the water. Done when: the measures of §42 hold in the simulation.
+3. Move the eye. Done when: it is as calm as the page's.
+
+- [ ] Follow the turtle's four limbs in `engine/fish.c` as `limb` does, with the skin's direction read on the blade. Done when: at 24 stages of the stroke each point is within 1/512 of its place in a double-precision copy, and no flipper enters the shell by §42's measure. Cheaper substitute: the living flippers turned down.
+- [ ] Shade the turtle's flippers in `engine/fish.c` with dark scales, dull seams, shade at the root and no gloss. Done when: no pixel of the outer third of a hind flipper is brighter than 110 of 255 at any of the 24 stages. Cheaper substitute: a darker colour alone.
+- [ ] Gear the tail's beat to the distance swum in `engine/swim.c`. Done when: over ten minutes eight in ten fish of every kind swim 0.5 to 0.9 of their length in one beat, the beat's phase never jumps, and the ratio of beat, swing and speed stays in the range of §3. Cheaper substitute: a beat by the clock.
+- [ ] Bring schools out of the distance and back into it in `engine/school_events.c`. Done when: over an hour no school rises from below or appears in view, each takes at least 20 seconds to come near, and no two fish overlap by the check of §2. Cheaper substitute: a fade.
+- [ ] Turn and drift the eye in `engine/drift.c` towards the manta, the turtle or the jellyfish. Done when: over an hour it turns by at most 4 degrees a second and moves by at most 0.7 of a unit a second, and the same time always gives the same eye. Cheaper substitute: a fixed eye.
+- [ ] Draw the near specks in `engine/drift.c`. Done when: a few soft specks lie within 4.2 of the glass in every frame, none brighter than 20 of 255 above the water behind it. Cheaper substitute: more far specks.
+- [ ] Hold the second frames in `tools/check_drift.py`, with the places of the fish taken from the page. Done when: the CPU's four states pass §42's frames inside `LIMITS["drift"]`, and the approved and the living states still pass. Cheaper substitute: the turtle's state alone.
+- [ ] Commit: `drift: the eye, joined flippers and geared fish on the CPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/drift_tests.c` and `tests/school_tests.c` fail when the living flippers or the clocked beat are put back.
+
+## 48. Drift's eye, flippers and swim on the GPU
+
+The same as §47 on top of the living sea life of §27: the turtle's limbs and shading in `src/gpu/turtle.hlsl`, the beat in `src/gpu/fish.hlsl`, the specks in `src/gpu/snow.hlsl`. Places, beats and the eye come from the engine, so both painters show one sea.
+
+When Drift's GPU picture first matches the frames of §42, Drift goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Drift", "The living sea life", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the turtle's points are each followed five times over to read the skin's direction, 12 steps each time; beat and place come from the engine and may be a step old.
+
+**Build order:**
+
+1. Port the turtle. Done when: `python3 tools/build_shaders.py --shader turtle fish snow` compiles all three.
+2. Hold the three pictures. Done when: approved, living and second frames pass.
+
+- [ ] Port `limb` and the flippers' shading to `src/gpu/turtle.hlsl`. Done when: the turtle's box of the 385 second state is inside `LIMITS["drift"]` of §42's frame, and no hind flipper's tip is brighter than 110 of 255 at 24 stages. Cheaper substitute: the living turtle.
+- [ ] Take each fish's beat and push from the engine in `src/gpu/fish.hlsl`. Done when: at 100 moments the tail's phase of every fish equals the engine's within a hundredth of a turn. Cheaper substitute: a beat in the shader.
+- [ ] Port the near specks to `src/gpu/snow.hlsl`. Done when: the specks of the 38 second state are at the CPU painter's places within a pixel. Cheaper substitute: the far specks.
+- [ ] Hold the second frames in the GPU's frame check, `tools/check_drift.py`. Done when: the GPU's four states pass §42's frames, and the approved and the living states still pass. Cheaper substitute: the turtle's state alone.
+- [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the living and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both. Cheaper substitute: the software renderer.
+- [ ] Commit: `drift: the eye, joined flippers and geared fish on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
+
+## 49. Star points and a Milky Way on the CPU
+
+`design/SPEC.md` "The second look", "Starfield": stars are points until warp, the far band is made of small stars with dark lanes, and the clouds run from deep colour to a pale heart. It is drawn on the living star clouds of §34 in `engine/starfield.c` and `engine/clouds.c`. Stars lead: no cloud grows, comes nearer or is added.
+
+When Starfield's CPU picture first matches the frames of §42, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield", "The living star clouds", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; a run lasts for days, so every phase is taken from the time modulo its period and never from a growing sum; a star smaller than a pixel twinkles as it moves, so its light is spread and its sum kept; the band has three grids of small stars at every pixel of the sky, in every frame.
+
+**Build order:**
+
+1. Draw points and streaks. Done when: they agree with a double-precision copy.
+2. Draw the band and grade the clouds. Done when: the frames of §42 pass.
+
+- [ ] Scale the streaks by speed in `engine/starfield.c`. Done when: at cruise no star is longer than twice its breadth, in warp streaks are 1.35 times the living ones, and the change over a start of warp shows no jump. Cheaper substitute: shorter streaks everywhere.
+- [ ] Draw the band's three grids of stars and its dark lanes in `engine/starfield.c`. Done when: at 5,000 seeded points the light is within 3 of 255 of a double-precision copy, and the band's stars hold still against the sky between frames. Cheaper substitute: a picture of a band.
+- [ ] Grade the clouds from deep to pale in `engine/clouds.c`. Done when: at 5,000 seeded points the colour is within 3 of 255 of the copy, and the share of sky under a cloud is that of the living frame within 1 percent. Cheaper substitute: a filter over the frame.
+- [ ] Hold the second frames in `tools/check_starfield.py`, in tile mode. Done when: the CPU's states pass §42's frames, and the approved and the living states still pass. Cheaper substitute: the second states alone.
+- [ ] Record the cost with `tools/measure_starfield.c` in `docs/design-log.md`. Done when: the frame is at most 1.5 times the living one at 1920 x 1080 or the reason is recorded. Cheaper substitute: a sentence.
+- [ ] Commit: `starfield: points and a Milky Way on the CPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/starfield_tests.c` fail when the band is switched off.
+
+## 50. Star points and a Milky Way on the GPU
+
+The same as §49, ported from the page's second `cloudmix` and `star` sources to `src/gpu/cloudmix.hlsl` and `src/gpu/star.hlsl`, on top of the living star clouds of §35. In software the frame took 1.44 times the living one, which is itself the heaviest saver, so its cost on the operator's card is required work here.
+
+When Starfield's GPU picture first matches the frames of §42, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** windows-host, display-session, sdk-gpu
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Starfield", "The living star clouds", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** any Direct3D 11.0 card or none; the device can be lost at any call; sizes up to 7680 x 4320 and every shape from 1 x 4320 to 7680 x 1; no shader compiler on the machine; the band adds twelve lookups of a star to every pixel of the sky; cards differ in how a hash of large numbers rounds, which would move stars.
+
+**Build order:**
+
+1. Port both sources. Done when: `python3 tools/build_shaders.py --shader cloudmix star` compiles them.
+2. Hold the picture and the time. Done when: frames and cost pass.
+
+- [ ] Port the points and streaks to `src/gpu/star.hlsl`. Done when: it compiles, and strength 0 gives the living stars with no channel different. Cheaper substitute: shorter streaks everywhere.
+- [ ] Port the band and the grade to `src/gpu/cloudmix.hlsl`. Done when: the band's stars stand at the CPU painter's places within a pixel on the operator's card and on the software renderer. Cheaper substitute: a picture of a band.
+- [ ] Hold the second frames in the GPU's frame check, `tools/check_starfield.py`. Done when: the GPU's states pass §42's frames, and the approved and the living states still pass. Cheaper substitute: the second states alone.
+- [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the living and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both, tuned by fewer grids in the band before anything else. Cheaper substitute: the software renderer.
+- [ ] Commit: `starfield: points and a Milky Way on the GPU`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
+
+## 51. Clock's hour, moon and night glow
+
+The operator on 2026-12-22: "what does the moon show and why does it never change", and then to keep it. `design/SPEC.md` "The second look", "Clock": the dial and the wall take their colour from the hour, a small window shows tonight's moon, and the marks and hands glow after dusk. It is drawn on the made clock of §41 in `engine/clock.c`, which is Clock's only painter.
+
+When Clock's picture first matches the frames of §42, Clock goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+
+**Phase:** 4
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md` "Clock", "The living clock", "The second look" and "Pixel acceptance", `design/frames/` and the second frames of §42.
+**Job:** rest the eyes, and go away at a touch.
+**Treatment:** the saver is its own picture, drawn by its painter and by nothing else.
+**Chrome:** none while running.
+**Threat model:** the engine runs in a program and in a kernel: no system call, no floating point, no unbounded loop; sizes from 1 x 1 to 7680 x 4320 in every shape; seeds and settings are any bytes; a run lasts for days, so every phase is taken from the time modulo its period and never from a growing sum; the wall clock's date, hour and time zone are any values, valid or not, and may jump at any moment; the moon needs a day count without floating point and without a year limit under 2100; the engine cannot ask where it is, so the host gives the hemisphere from the time zone and north is the answer when it cannot; the glow is a blur and is kept for each size, so a cache keyed by nothing but size must not hold its strength.
+
+**Build order:**
+
+1. Count the hour and the moon. Done when: both agree with a double-precision copy.
+2. Paint them. Done when: the frames of §42 pass.
+3. Tell the engine the hemisphere. Done when: the window turns over in a southern time zone.
+
+- [ ] Compute the hour's colours in `engine/clock_light.c` from the nine times of `HOURS`. Done when: at every minute of a day each channel is within 1 of 255 of a double-precision copy, and no minute changes any channel by more than 3. Cheaper substitute: four fixed dials.
+- [ ] Compute the moon's age in `engine/clock_light.c` from the date and the time in UTC. Done when: it is within a hundredth of a month of the page's on every day from 2026 to 2100, and within a day of 24 published new and full moons named with their source in `tests/clock_tests.c`. Cheaper substitute: a table of one year.
+- [ ] Draw the moon's window in `engine/clock.c`: rim, sky, disc, lit part and seas. Done when: at 2,000 seeded pixels inside it at eight ages the light is within 3 of 255 of the copy, and 30 following days give 30 different pictures. Cheaper substitute: eight fixed pictures.
+- [ ] Give the engine the hemisphere from the host in `src/saver.c` and `engine/saver.h`. Done when: Johannesburg, Sydney and Santiago turn the moon over, London and New York do not, an unknown zone counts as north, and no setting is added. Cheaper substitute: north everywhere.
+- [ ] Draw the glow of marks, hands and second dot in `engine/clock.c`. Done when: it is 0 from 07:00 to 18:12, brightest at dusk, never under 0.62 of that in the dark, readable at 22:30 under the night's half light, and moves no step a frame that the eye can see. Cheaper substitute: brighter marks.
+- [ ] Hold the second frames in `tools/check_clock.py`. Done when: the painter's three states pass §42's frames inside `LIMITS["clock"]`, the four approved states pass byte for byte and the six living ones still pass. Cheaper substitute: the second states alone.
+- [ ] Commit: `clock: the hour, tonight's moon and a night glow`
+
+**Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/clock_tests.c` fail when the date is held still.
+
 ## Verification
 
 - `python3 tools/soak.py --engine drift` runs ten hours with no overlap.
@@ -1606,5 +1912,6 @@ When Clock's CPU picture first matches the frames of §40, Clock goes through th
 - At strength 1 every cell has the same sign, the same run and the same length in both Glyphfall painters (§39).
 - Clock's six living states of `design/frames/living/` pass on the Clock painter inside `LIMITS["clock"]`, and its four approved states still pass byte for byte on `clock_ops`.
 - The cause of the rough rim in the browser's approved Clock frames is recorded in `docs/design-log.md` (§40).
+- The second states of `design/frames/second/` pass on every painter of Silk, Aurora, Drift, Starfield and Clock, and the living and approved states still pass (§42 to §51).
 - `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for every saver and painter.
 - `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.

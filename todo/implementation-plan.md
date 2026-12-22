@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 17 | Checklist items: 190
+Sections: 18 | Checklist items: 200
 
 | Status | Reference   | Deliverable                                  | Needs | Items |
 | ------ | ----------- | -------------------------------------------- | ----- | ----- |
@@ -29,6 +29,7 @@ Sections: 17 | Checklist items: 190
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page        | none  | 16    |
 | [ ]    | D01 T03 §40 | Living clock proved in the design page       | none  | 16    |
+| [ ]    | D01 T03 §42 | The second look proved in the design page    | none  | 10    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -84,7 +85,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 26 | Checklist items: 240
+Sections: 35 | Checklist items: 295
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -114,6 +115,15 @@ Sections: 26 | Checklist items: 240
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 16    |
+| [ ]    | D01 T03 §43 | Folds and one light on Silk on the CPU     | none                                   | 6     |
+| [ ]    | D01 T03 §44 | Folds and one light on Silk on the GPU     | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T03 §45 | Aurora's rays, mist and boat on the CPU    | none                                   | 7     |
+| [ ]    | D01 T03 §46 | Aurora's rays, mist and boat on the GPU    | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T03 §47 | Drift's eye, flippers and swim on the CPU  | none                                   | 8     |
+| [ ]    | D01 T03 §48 | Drift's eye, flippers and swim on the GPU  | windows-host, display-session, sdk-gpu | 6     |
+| [ ]    | D01 T03 §49 | Star points and a Milky Way on the CPU     | none                                   | 6     |
+| [ ]    | D01 T03 §50 | Star points and a Milky Way on the GPU     | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 7     |
 
 ### Phase 5: Release and Impossible OS
 
@@ -134,6 +144,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/79 verified sections, 5 ready to run now.
+Progress: 17/89 verified sections, 5 ready to run now.
 
-Checklist: 140/637 items completed (includes Commit items).
+Checklist: 140/702 items completed (includes Commit items).
