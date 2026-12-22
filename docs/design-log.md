@@ -314,3 +314,36 @@ What was tried and dropped on the way, so that it is not tried again: the sunray
 Not done: nothing was drawn in a browser, by the CPU painter or on a graphics card. The cause of the rough rim is not found. The cost is not timed. The date is English only in the page, and §11's work on the system's language is parked on the SDK.
 
 Assets: the living clock uses no picture and no file that is not already here. Everything is drawn: the page draws with its two embedded faces of Selenium, which are in the page, and the CPU painter with `engine/clock_type.h` (regenerated as the first lines of `tools/make_clock_type.py` say, from a host build) and `engine/clock_tables.h` (made by `tools/clock_tables.py`). No new letter is used, so `engine/clock_type.h` is unchanged. If the CPU painter wants tables for the conic gradients, the blurs or the rays, they are better made by the tool that implements §41, in `tools/clock_tables.py`, because their steps and lengths depend on how it computes angles and blurs in fixed point, which is its choice; §41 holds each part to a double-precision copy of the page instead. The stand-in that drew these mockups is not in the repo: it is the planner's scratch, it is not a browser, and §40 replaces it with one.
+
+## 2026-12-22: The second look (`D01 T03 §42`)
+
+Operator words (2026-12-22): "Take each screensaver 1 by 1 and then show me how you would imporve it over the current plan." The operator was shown all six beside the living savers, live in one page, and accepted Silk, Aurora, Drift, Starfield and Clock. Glyphfall was refused ("do not add the shapes") and stays as it was. Drift was corrected twice before it was accepted: "I do not like the corel reef and the turtle has strange glowing flippers", then "It looks like there is gloing lights at the bottom flippers of the turtle and the reef looks bad. The movement of the fish in drift are not realistic and the turtle's flippers seems detached and moving throug hthe turtle", and "the glowing tips of the back flippers". Of Clock: "what does the moon show and why does it never change", and then to keep the moon.
+
+Added to `design/screensavers.html` behind the strength `secondLook` (0 in the page, 1 with `#second` or the S key), on top of the living strengths. `design/SPEC.md` "The second look" is the contract. No stamped section is reopened. §42 proves it and §43 to §51 of `todo/01-savers/TODO-03-living-scenes.md` build it.
+
+| State at 960 x 540 | Picture |
+| --- | --- |
+| Silk, 38 s, living | ![Before](design-log/second-look/silk-38-before.png) |
+| Silk, 38 s, second look | ![Second look](design-log/second-look/silk-38-second.png) |
+| Aurora, 38 s, living | ![Before](design-log/second-look/aurora-38-before.png) |
+| Aurora, 38 s, second look | ![Second look](design-log/second-look/aurora-38-second.png) |
+| Drift, 38 s, living | ![Before](design-log/second-look/drift-38-before.png) |
+| Drift, 38 s, second look | ![Second look](design-log/second-look/drift-38-second.png) |
+| Drift, 330 s, living | ![Before](design-log/second-look/drift-330-before.png) |
+| Drift, 330 s, second look | ![Second look](design-log/second-look/drift-330-second.png) |
+| Drift, 385 s, living | ![Before](design-log/second-look/drift-385-before.png) |
+| Drift, 385 s, second look | ![Second look](design-log/second-look/drift-385-second.png) |
+| Starfield, 38 s, living | ![Before](design-log/second-look/starfield-38-before.png) |
+| Starfield, 38 s, second look | ![Second look](design-log/second-look/starfield-38-second.png) |
+| Clock, 38 s at 10:08, living | ![Before](design-log/second-look/clock-38-before.png) |
+| Clock, 38 s at 10:08, second look | ![Second look](design-log/second-look/clock-38-second.png) |
+| Clock at 22:30 on 24 December | ![Second look](design-log/second-look/clock-night-second.png) |
+| The turtle at six stages of its stroke, from the side and from behind | ![Second look](design-log/second-look/drift-turtle-stroke-second.png) |
+
+These pictures are mockups drawn in headless Chromium over Mesa's Vulkan software renderer, not reference frames: §42 writes those.
+
+What was wrong in Drift, and its cause. The flippers were flat paddles hung under the shell, turned as one piece about a point outside the body, so they stood off it and cut into it on the upstroke. The hind tips glowed because the skin's direction was read at the tip, where the two skins meet and there is none, and such a point caught the sun: the brightest pixel of a hind flipper's outer third was 160 of 255 and is 104. The fish were placed in a frame that turned with their course, so 2 to 4 percent of the time a fish inside a turn moved backwards (now 0), up to 15 percent of the time one was carried up or down more steeply than its body pointed (now 0), and the tail beat by the clock: hunters swam 0.43 to 0.54 of a length a beat and schools 0.94 to 1.07, where all now swim 0.67 to 0.70. Measured over 60 seconds with 60 fish of each kind at most.
+
+What was tried and dropped, so that it is not tried again: a coral reef under Drift, and pictures or shapes in Glyphfall's rain. The operator refused both.
+
+Not done: no graphics card has timed it. Some fish still touch in passing in the page (over that minute, looked at once a second, 47 to 152 touching pairs in each of the three schooling kinds, one among jacks, none among tuna and barracuda), which §2's simulation ends in the painters. The moon is right to about half a day.

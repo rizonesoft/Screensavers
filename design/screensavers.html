@@ -264,10 +264,14 @@ const seeds=n=>Array.from({length:n*8},rand)
 // ---------------------------------------------------------------- Silk: the approved picture, per pixel on the GPU, and the air that moves it
 // silkLive is the strength of the living Silk: 0 draws the approved picture alone, 1 adds gusts of air, shade between the ribbons and light on their
 // slopes. It is 0 until the painters draw it (todo/01-savers/TODO-03-living-scenes.md). Open this page with #living, or press L, to see it at 1.
-let silkLive=/living/.test(location.hash)?1:0
+// The second look on top of the living savers, accepted 2026-12-22 (design/SPEC.md "The second look"): folds in Silk, a boat, mist and bundled rays in
+// Aurora, an eye that follows the large animals in Drift, a Milky Way in Starfield, the hour, the moon and a glow in Clock. Glyphfall has none.
+// It is drawn only with the living strengths at 1. Off by default: at 0 no pixel changes. Open this page with #second, or press S, to see it.
+let secondLook=/second/.test(location.hash)?1:0
+let silkLive=/living|second/.test(location.hash)?1:0
 function silk(t){present((w,h)=>{
  screen(w,h)
- use(program('silk',FULL,HEAD+NOISE+`in vec2 uv;out vec4 o;uniform vec2 res;uniform float t,live;
+ use(program('silk',FULL,HEAD+NOISE+`in vec2 uv;out vec4 o;uniform vec2 res;uniform float t,live,secondLook;
  const float G=29.;
  // The air at bx for ribbon f: x is the gust's strength, y its ripple, z the sag after it has passed. Time is cut into slots of G seconds with at most one gust each.
  vec3 slotAir(float k,float bx,float f,float hw){
@@ -318,8 +322,26 @@ function silk(t){present((w,h)=>{
    // A nearer ribbon shades this one a little below itself, a slope turned to the upper left is lighter, and a gust lifts the sheen and runs its ripples along the cloth as bands of light.
    for(int n=m+1;n<4;n++){float vs=(by-.014-top(rb[n],U))/wide(rb[n],U);sh*=1.-live*.17*smoothstep(0.,.10,vs)*(1.-smoothstep(1.7,2.3,vs));}
    v1*=sh*(1.-live*.22*clamp(sl[m]*1.6,-1.,1.))*(1.+live*(.10*ge[m].x+.20*ge[m].y));}
-  if(v>=0.&&v<=2.3)c=c*(1.-aa*(front?.72:.58)*exp(-u*1.9))+v1*vec3(24.+78.*shine,front?184.:82.+61.*shine,286);c=min(c,255.);}
- o=vec4((c+ign(gl_FragCoord.xy)-.5)/255.,1);}`),{res:[w,h],t,live:silkLive})
+  if(secondLook>0.){
+   // The cloth has a fixed breadth: where the ribbon narrows it must fold, and the folds crowd together.
+   float w0=rb[m].y*rb[m].w,tight=smoothstep(.17,.05,w0),wa=.55*sin(bx*3.3+fm*2.1+t*.060)+.30*sin(bx*7.1-t*.085+fm*1.3)+.10*sin(bx*15.7+t*.11);
+   float s0=u+wa*(.34+.10*fm)+.07*sin(u*5.3+fm*2.+bx*1.9)+.03*sin(u*11.7-bx*3.1+fm),nf=2.1+.55*fm,q1=s0*nf*6.2831853,q2=q1*2.37+wa*5.+1.7,q3=q1*5.3-wa*9.;
+   float f1=1.-smoothstep(.5,2.2,fwidth(q1)),f2=1.-smoothstep(.5,2.2,fwidth(q2)),f3=1.-smoothstep(.5,2.2,fwidth(q3));
+   float deep=mix(.34,1.,tight)*smoothstep(0.,.10,v)*(1.-smoothstep(1.5,2.25,v));
+   // How far the cloth leans at this point: three sizes of fold, each with its own sharp crest.
+   float lean=deep*(.95*cos(q1+.6*sin(q1))*f1+.42*cos(q2+.5*sin(q2))*f2*(.60+.40*sin(s0*5.1+bx*2.7+fm*2.))+.13*cos(q3)*f3);
+   // One light crosses in front of the cloth in about two minutes. Threads run along the ribbon, so the sheen is a line along each fold.
+   float lx=.5+.46*sin(t*.052),far=(bx-lx),aim=clamp(far*1.5+.35*sl[m],-1.2,1.2),k=lean-aim,wide2=exp(-far*far*3.2);
+   float sheen=exp(-k*k*5.)*.62+exp(-k*k*45.)*.50;
+   float pool=.62+.62*wide2;
+   v1*=pool*(1.+.50*lean*(1.-.4*wide2));
+   v1+=aa*sheen*wide2*(front?.24:.15)*min(1.,(2.3-u)*.94)*exp(-u*.45)*(.5+.5*deep);
+   // The valley between two folds keeps the light out.
+   v1*=1.-.30*deep*smoothstep(-.2,-1.25,lean);
+   // The ribbons behind are out of focus: their upper edge is soft.
+   v1*=mix(1.,smoothstep(0.,.16,v),front?0.:(3.-fm)*.30);}
+  if(v>=0.&&v<=2.3)c=c*(1.-aa*(front?.72:.58)*exp(-u*1.9)*(secondLook>0.?mix(1.,smoothstep(0.,.16,v),front?0.:(3.-fm)*.30):1.))+v1*vec3(24.+78.*shine,front?184.:82.+61.*shine,286);c=min(c,255.);}
+ o=vec4((c+ign(gl_FragCoord.xy)-.5)/255.,1);}`),{res:[w,h],t,live:silkLive,secondLook})
  full()
 })}
 
@@ -351,7 +373,7 @@ function makeCloudNoise(){
 }
 // ---- The living Starfield (starLive): the same flight, between clouds drawn as gas and dust lit by the stars inside them. 0 draws the approved clouds
 // alone and is the page's value until the painters draw the living ones (todo/01-savers/TODO-03-living-scenes.md). Open this page with #living, or press L, to see it at 1.
-let starLive=/living/.test(location.hash)?1:0,nebulaNoise=null
+let starLive=/living|second/.test(location.hash)?1:0,nebulaNoise=null
 // A tiling 128 x 128 x 128 volume of gradient noise: R, G, B three unlike turbulent fields (four octaves), A ridged filaments.
 function makeNebulaNoise(){
  const n=128,tex=gl.createTexture(),fb=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,tex);gl.texStorage3D(gl.TEXTURE_3D,8,gl.RGBA8,n,n,n)
@@ -438,27 +460,41 @@ void main(){vec2 s=(uv*2.-1.)*vec2(aspect,1)-heading;vec3 rd=normalize(vec3(s*.6
   x+=ds;if(x>24.)break;}
  sum+=T*dot(open*step(tl,vec4(24.)),gw)*vec3(.80,.90,1.);
  o=vec4(sum,T);}`
-const NEBMIX_FS=`in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 px,heading;uniform float aspect,roll;void main(){vec4 c=vec4(0);
+const NEBMIX_FS=`in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 px,heading;uniform float aspect,roll,secondLook,rowsH,t;
+ // Stars too far to move: a grid of places, each with a star of its own brightness, thicker where the band is.
+ vec3 dust(vec2 p,float n,float dens,float gain){vec2 q=p*n,i=floor(q);vec3 s=vec3(0);for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){vec2 c=i+vec2(x,y)-step(fract(q),vec2(.5));float a=h1(c+211.),b=h1(c+vec2(57.,911.)),m=h1(c+vec2(431.,77.)),k=h1(c+vec2(7.,1303.));if(m>dens)continue;
+  vec2 at=c+.5+(vec2(a,b)-.5)*.8;float r=max(1.45/rowsH,.0007)*n*1.0,d=length(q-at);float mag=pow(m/max(dens,.001),7.);
+  s+=exp(-d*d/(r*r))*(.16+3.2*mag)*(k<.22?vec3(1.,.70,.46):k<.55?vec3(1.,.93,.84):vec3(.70,.83,1.));}return s*gain*.72;}
+ // Light through dust: thin gas is deep and coloured, the bright heart is pale and warm, and neither is one flat hue.
+ vec3 grade(vec3 c){float l=dot(c,vec3(.35,.45,.20)),warm=smoothstep(-.10,.45,(c.r-c.b)/(c.r+c.b+1e-4));l=max(l,0.);
+  vec3 red=mix(vec3(.60,.10,.13),mix(vec3(.98,.36,.27),vec3(1.20,.98,.74),smoothstep(.10,.55,l)),smoothstep(.004,.16,l));
+  vec3 blu=mix(vec3(.09,.17,.42),mix(vec3(.26,.56,.86),vec3(.86,1.02,1.12),smoothstep(.10,.55,l)),smoothstep(.004,.16,l));
+  vec3 k=mix(blu,red,warm);k/=dot(k,vec3(.35,.45,.20));float con=l*mix(.55,1.55,smoothstep(.02,.30,l));return k*con;}
+ void main(){vec4 c=vec4(0);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=textureLod(src,uv+vec2(x,y)*px*.75,0.)*float((2-abs(x))*(2-abs(y)))/16.;
  vec2 p=(uv*2.-1.)*vec2(aspect,1)-heading;float cr=cos(roll),sr=sin(roll);p=mat2(cr,sr,-sr,cr)*p;float ba=(p.y+.34*p.x)*1.2;float band=exp(-(ba*ba));
  float along=p.x-.34*p.y,rift=1.-.72*smoothstep(.34,.62,fbm(vec2(along*1.1,ba*2.6+3.)+7.))*exp(-ba*ba*2.2);
  float knots=fbm(vec2(along,ba)*3.1+11.),grain=fbm(p*9.+3.);
  vec3 sky=vec3(.0007,.0010,.0034)+band*rift*(vec3(.0060,.0058,.0075)*(.30+knots*1.1)+vec3(.0050,.0042,.0036)*grain*knots);
+ if(secondLook>0.){float lane=1.-rift,glowB=exp(-ba*ba*1.7)*(.35+1.1*knots)*rift,dens=.05+.60*exp(-ba*ba*1.5)*rift*smoothstep(.25,.62,knots+.25*grain);
+  sky=vec3(.0006,.0009,.0026)+glowB*mix(vec3(.0105,.0098,.0118),vec3(.0190,.0140,.0100),exp(-ba*ba*5.))*(.55+.9*grain)+vec3(.0040,.0012,.0008)*exp(-ba*ba*3.)*lane;
+  sky+=dust(p,150.,dens*.75,.050)+dust(p+3.7,86.,dens*.60,.085)+dust(p+9.1,34.,.18+.25*dens,.16);
+  c.rgb=grade(c.rgb);}
  o=vec4(c.rgb+c.a*sky,1);}`
 const LIVESTAR_VS=`layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;
- uniform float aspect,dist,roll,far,speed,gain;uniform vec2 res,heading;out vec2 l;out float len,rad,lum,deep;out vec3 tint;
+ uniform float aspect,dist,roll,far,speed,gain,secondLook;uniform vec2 res,heading;out vec2 l;out float len,rad,lum,deep;out vec3 tint;
  vec2 proj(vec3 p){return p.xy/(p.z*.6);}
  void main(){float z=far*(1.-fract(a.z+dist/far))+.12;vec3 p=vec3((a.xy-.5)*2.*far*.64*vec2(aspect,1)*1.15,z);
   float cr=cos(roll),sr=sin(roll);p.xy=mat2(cr,-sr,sr,cr)*p.xy;
-  deep=smoothstep(2.,14.,z);float px=res.y*.5,mag=pow(b.x,11.);vec2 h=(proj(p)+heading)*px,e=(proj(p+vec3(0,0,speed*(.08+.07*b.w)))+heading)*px;
+  deep=smoothstep(2.,14.,z);float px=res.y*.5,mag=pow(b.x,11.);vec2 h=(proj(p)+heading)*px,e=(proj(p+vec3(0,0,speed*(.08+.07*b.w)*mix(1.,.10+1.25*smoothstep(3.6,7.4,speed),secondLook)))+heading)*px;
   vec2 d=h-e;len=length(d);vec2 ax=len>.001?d/len:vec2(1,0);
-  float unit=res.y/1080.;rad=unit*(.62+.5*mag+min(2.4,(.5+2.2*mag)/z));
+  float unit=res.y/1080.;rad=unit*mix(.62+.5*mag+min(2.4,(.5+2.2*mag)/z),.60+.62*mag+min(1.3,(.25+1.1*mag)/z),secondLook);
   float fade=(1.-smoothstep(far*.72,far,z))*smoothstep(.12,.7,z);
   lum=gain*1.25*fade*(.05+.42*b.x*b.x*b.x+9.*mag)*min(9.,1.+16./(z*z))/(1.+.055*len/rad);
   float k=b.y;tint=k<.16?vec3(1.,.56,.28):k<.34?vec3(1.,.84,.64):k<.66?vec3(.86,.92,1.):vec3(.46,.66,1.);
   float m=rad*3.;l=vec2(mix(-m,len+m,q.x),q.y*m);vec2 at=e+ax*l.x+vec2(-ax.y,ax.x)*l.y;
-  gl_Position=vec4(at/px/vec2(aspect,1),0,1);if(fade<=0.)gl_Position=vec4(2,2,0,1);}`,LIVESTAR_FS=`in vec2 l;in float len,rad,lum,deep;in vec3 tint;out vec4 o;uniform sampler2D veil;uniform vec2 res;void main(){
-  float x=clamp(l.x,0.,len),d=length(l-vec2(x,0)),k=len>.01?x/len:1.;float r=rad*mix(.45,1.,k);
+  gl_Position=vec4(at/px/vec2(aspect,1),0,1);if(fade<=0.)gl_Position=vec4(2,2,0,1);}`,LIVESTAR_FS=`in vec2 l;uniform float secondLook;in float len,rad,lum,deep;in vec3 tint;out vec4 o;uniform sampler2D veil;uniform vec2 res;void main(){
+  float x=clamp(l.x,0.,len),d=length(l-vec2(x,0)),k=len>.01?x/len:1.;k=mix(k,1.,secondLook*(1.-smoothstep(1.,5.,len/rad)));float r=rad*mix(mix(.45,1.,k),mix(.80,1.,k),secondLook);
   float core=exp(-d*d/(r*r)),tail=mix(1.,k*k*(.35+.65*k),smoothstep(1.,6.,len/rad));
   vec3 c=mix(tint,vec3(1),.55*core*k*k);float T=mix(1.,textureLod(veil,gl_FragCoord.xy/res,0.).a,deep);o=vec4(c*core*tail*lum*T*vec3(1.,mix(.72,1.,T),mix(.45,1.,T)),1);}`
 function starfieldLive(q,w,h,t,aspect,speed,dist,roll,cx,cy){
@@ -469,13 +505,13 @@ function starfieldLive(q,w,h,t,aspect,speed,dist,roll,cx,cy){
  const cl=variant('clouds',FULL,HEAD+NOISE+NEBULA_FS)
  use(cl,{aspect,dist,roll,rows:neb.h,heading:[cx*aspect,cy]});gl.uniform1i(cl.u('vol'),6);full();gl.activeTexture(gl.TEXTURE0)
  into(q.hdr)
- use(variant('cloudmix',FULL,HEAD+NOISE+NEBMIX_FS),{src:neb.tex,px:[1/neb.w,1/neb.h],aspect,roll,heading:[cx*aspect,cy]});full()
+ use(variant('cloudmix',FULL,HEAD+NOISE+NEBMIX_FS),{src:neb.tex,px:[1/neb.w,1/neb.h],aspect,roll,secondLook,rowsH:h,t,heading:[cx*aspect,cy]});full()
  starMesh??=mesh([[[0,-1,1,-1,0,1,0,1,1,-1,1,1],2]],starSeeds)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
  const s=variant('star',HEAD+LIVESTAR_VS,HEAD+LIVESTAR_FS)
  gl.bindVertexArray(starMesh.vao)
  for(const [far,n,gain] of [[70,7000,.7],[26,3000,1],[11,1700,1.2]]){
-  use(s,{veil:neb.tex,aspect,dist,roll,far,speed:speed,gain,res:[w,h],heading:[cx*aspect,cy]})
+  use(s,{secondLook,veil:neb.tex,aspect,dist,roll,far,speed:speed,gain,res:[w,h],heading:[cx*aspect,cy]})
   gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)
  }
  gl.disable(gl.BLEND)
@@ -762,7 +798,7 @@ uniform vec4 lane;uniform vec4 span;
 vec3 path(float s){return vec3(lane.x*sin(s*span.x+span.w),lane.y+span.y*sin(s*span.x*1.37+span.w*2.1),lane.z+lane.w*sin(s*span.x*.73+span.w*1.7));}
 `
 // ---- The living Drift (driftLive): the same nine kinds, drawn and moved as animals. 0 draws the approved sea life.
-let driftLive=/living/.test(location.hash)?1:0,liveFish=null
+let driftLive=/living|second/.test(location.hash)?1:0,liveFish=null
 // A second source for a program that exists: no new program, the painters branch on the strength.
 function variant(id,vs,fs){const key=id+'~live';if(!programs[key]){const keep=programs[id];delete programs[id];programs[key]=program(id,vs,fs);delete programs[id];if(keep)programs[id]=keep}return programs[key]}
 // Each living kind: the back's, the belly's and the flank's outline along the body (12 stations, snout to the tail's root, in body lengths),
@@ -834,7 +870,25 @@ const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layou
  // wanders about its place and surges along the way, so its neighbours keep changing.
  // A fish gives way to a big slow animal: inside the animal's reach it is moved out towards the reach's edge.
  vec3 dodge(vec3 p,vec4 o){vec3 d=p-o.xyz;float r=length(d),R=o.w;if(R<=0.||r>=R)return p;float k=1.-r/R;return o.xyz+d/max(r,.001)*(r+.55*R*k*k);}
- vec3 place(float tt){float s=tt-crowd.x*r.x;vec3 c=path(s),fw=normalize(path(s+.25)-path(s-.25)),sd=normalize(cross(fw,vec3(0,1,0)));
+ uniform float secondLook,age,hunter;
+ // The course: a long loop, near side one way and far side back, swum at an even speed.
+ vec3 loop_(float s,out float v){float A=lane.x,B=max(lane.w*1.2,A*.36),k=(B-A)/(2.*(A+B)),unit=.665*(A*(1.+2.*k)+B*(1.-2.*k));
+  v=abs(A*span.x)*mix(1.,1.5,hunter);float w=sign(span.x)*v/unit,f=s*w+span.w,g=f+k*sin(2.*f);
+  return vec3(A*sin(g),lane.y+span.y*.8*sin(s*span.x*1.1+span.w*2.1),lane.z+B*cos(g));}
+ // A school comes out of the blue and goes back into it; it does not rise from below.
+ float away(float tt){float a=age+tt-t;return 46.*(pow(clamp(1.-a/30.,0.,1.),2.)+pow(clamp((a-150.)/30.,0.,1.),2.));}
+ // Places spread evenly through the school, so that no two fish start in the same water.
+ vec3 seat(){float i=float(gl_InstanceID);return fract(.5+(i+1.)*vec3(.8191725,.6710436,.5497005)+.10*(e.xyz-.5));}
+ float pace(){return 6.2831853/(2.6+2.4*e.y+1.6*hunter);}
+ // Time along the course: a push with the tail, then a glide, and over minutes a slow change of place. Its rate never falls to nought.
+ float along(float tt,vec3 z){float w=pace();return tt-crowd.x*z.x+.20/w*sin(w*tt+e.z*40.)+.9*sin(tt*.055+e.x*40.);}
+ vec3 place2(float tt){vec3 z=seat();float v,s=along(tt,z);vec3 p=loop_(s,v);
+  float a=z.y*6.2831853,rad=sqrt(z.z)*(1.-.45*pow(abs(2.*z.x-1.),2.));vec2 q=vec2(cos(a),sin(a))*rad*(.92+.12*sin(tt*.13+z.x*3.));
+  // Neighbours drift together, each a little by itself.
+  q+=vec2(.16*sin(tt*.19+z.x*7.+e.x*1.6),.13*sin(tt*.23+z.x*6.+e.y*1.6+2.));
+  p+=vec3(.25*crowd.y*q.x,crowd.z*q.y,crowd.y*q.x);p.z-=away(tt);
+  return dodge(dodge(dodge(dodge(p,shy0),shy1),shy2),shy3);}
+ vec3 place(float tt){if(secondLook>0.)return place2(tt);float s=tt-crowd.x*r.x;vec3 c=path(s),fw=normalize(path(s+.25)-path(s-.25)),sd=normalize(cross(fw,vec3(0,1,0)));
   vec2 q=vec2(r.y+e.z,r.z+e.w)-1.;float w=(e.x-.5)*2.*swim.y*tt+e.w*6.2831853;q=mat2(cos(w),sin(w),-sin(w),cos(w))*q;
   vec2 off=q*crowd.yz*(.8+.3*sin(s*.21));
   off+=swim.x*form.x*vec2(sin(tt*.31+e.x*40.)+.6*sin(tt*.17+e.z*30.),.5*sin(tt*.27+e.y*40.)+.3*sin(tt*.13+e.w*20.));
@@ -844,7 +898,7 @@ const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layou
   vec3 c=place(t),p1=place(t+h),p0=place(t-h),vel=(p1-p0)/(2.*h),acc=(p1-2.*c+p0)/(h*h);float speed=length(vel);
   // The fish faces the way it is going, rolls into its turns and bends its body into them.
   // It never points far up or down, and where the school turns round it keeps a little of the school's way so that it never spins on the spot.
-  float s0=t-crowd.x*r.x;vec3 hv=vel+normalize(path(s0+.25)-path(s0-.25))*.10*size;float hl=length(hv.xz);hv.y=clamp(hv.y,-.26*hl,.26*hl);
+  float s0=t-crowd.x*r.x;vec3 hv=vel+(secondLook>0.?vec3(0):normalize(path(s0+.25)-path(s0-.25))*.10*size);float hl=length(hv.xz);hv.y=clamp(hv.y,-.26*hl,.26*hl);
   vec3 fw=normalize(hv),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
   float side=dot(acc,sd),turn=clamp(side*size/(speed*speed+.05)*1.4,-1.,1.),bank=clamp(side*.11,-.55,.55);
   up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
@@ -854,6 +908,10 @@ const LIVEFISH_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layou
   float gait=.40+.60*smoothstep(-.3,.5,sin(t*.43+e.z*40.)+.5*sin(t*.19+e.x*17.));
   float beat=t*form.y*(.85+.3*e.y)+e.z*60.+.9*sin(t*.31+e.y*20.),u=a.x,st=swim.w;
   float amp=(.011-.030*u+.112*pow(u,1.+st))*form.w*gait,dampdu=(-.030+.112*(1.+st)*pow(u,st))*form.w*gait,ph=beat-u*5.4/st;
+  if(secondLook>0.){// The wave is geared to the water passed: distance over two thirds of a length. It is strong in the push and nearly still in the glide.
+   vec3 z=seat();float v,sw=along(t,z);loop_(sw,v);float w=pace(),push=smoothstep(-.55,.75,cos(w*t+e.z*40.+.9)),far=max(speed,.05)/max(v,.05);
+   gait=mix(.30,1.05,push)*clamp(.75+.25*far,.75,1.5);gait=max(gait,.75*abs(turn));beat=6.2831853*(v*sw-away(t))/(.67*size)+e.z*60.;
+   amp=(.010-.030*u+.115*pow(u,1.+st))*form.w*gait;dampdu=(-.030+.115*(1.+st)*pow(u,st))*form.w*gait;ph=beat-u*5.4/st;}
   float bend=amp*sin(ph)+.16*turn*u*u,slope=dampdu*sin(ph)-5.4/st*amp*cos(ph)+.32*turn*u;
   fin=n.xy;vec3 nn=part>.5?vec3(0,0,1):n;
   vec3 q=vec3(.42-u,a.y*depthVar,a.z+bend);
@@ -959,10 +1017,10 @@ function drawLiveFish(cam,q,company,PATH,VIEW,LIT,shy){
   const vis=sm01(0,12,age)*(1-sm01(168,180,age)),sinkY=26*(1-vis),D=LIVE[k.id]
   for(let si=0;si<k.schools.length;si++){
    const sc=k.schools[si],fm=liveFish[k.id][si];gl.bindVertexArray(fm.vao)
-   const lane=[sc.lane[0],sc.lane[1]-sinkY,sc.lane[2],sc.lane[3]],deep=max(...D.top)
+   const lane=[sc.lane[0],sc.lane[1]-(secondLook?0:sinkY),sc.lane[2],sc.lane[3]],deep=max(...D.top)
    // Hunters keep more room between them than the approved rows gave: half as much again along the way, across it and in depth.
    const room=k.group==='hunter'?[sc.crowd[0]*1.5,sc.crowd[1]*1.5,sc.crowd[2]*1.5,sc.crowd[3]]:sc.crowd
-   use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane,span:sc.span,form:[sc.form[0],sc.form[1],1,sc.form[3]],crowd:room,swim:D.swim,mark:KINDS.indexOf(k),shy0:shy[0],shy1:shy[1],shy2:shy[2],shy3:shy[3],back:k.back,accent:k.accent,look:k.look,shape:[deep,0,0],eyeAt:D.eye})
+   use(f,{...cam,secondLook,age,hunter:k.group==='hunter'?1:0,waves:sea.tex,shafts:q.blur.tex,lane,span:sc.span,form:[sc.form[0],sc.form[1],1,sc.form[3]],crowd:room,swim:D.swim,mark:KINDS.indexOf(k),shy0:shy[0],shy1:shy[1],shy2:shy[2],shy3:shy[3],back:k.back,accent:k.accent,look:k.look,shape:[deep,0,0],eyeAt:D.eye})
    gl.drawArraysInstanced(gl.TRIANGLES,0,fm.count,sc.n)
   }
  }
@@ -1088,10 +1146,24 @@ const MANTA_FS=`in vec3 W,M,L;out vec4 o;
   if(abs(k)<1.5)c=mix(c,haze,.22*smoothstep(.86,1.,v)*smoothstep(.2,.6,s));
   o=vec4(mix(haze,c*1.12,exp(-x*vec3(.085,.044,.036))),1);}`
 const TURTLE_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec2 q;
- uniform vec3 at,fwd;uniform float size,stroke;out vec3 W,M,L;out float K;out vec2 Q;
+ uniform vec3 at,fwd;uniform float size,stroke,secondLook;out vec3 W,M,L;out float K;out vec2 Q;
+ // The limb is followed from inside the body outwards in short steps, each with its own lift and sweep, so it bends like flesh over bone.
+ vec3 limb(float u,float v,float sg,float front,float face){
+  vec3 p,d=vec3(0,0,1);float lift=0.,sweep=0.,len=front>.5?.70:.30,ds=u*len/12.;p=front>.5?vec3(.235,-.012,.150):vec3(-.360,-.002,.070);
+  for(int i=0;i<12;i++){float s=(float(i)+.5)/12.*u;
+   if(front>.5){float out_=smoothstep(.22,.70,s),ph=stroke-1.0*s;lift=-.03-.16*smoothstep(.24,.5,s)+(.03+.60*out_)*sin(ph);sweep=-.02+1.00*smoothstep(.15,.85,s)-(.04+.24*out_)*sin(ph-.6);}
+   else{float o2=smoothstep(.15,.6,s);lift=-.04-.16*o2+.10*o2*sin(stroke-1.2);sweep=.60+.55*o2+o2*(.14*sin(t*.37+sg*1.3)+.08*sin(stroke+2.));}
+   d=vec3(-sin(sweep)*cos(lift),sin(lift),cos(sweep)*cos(lift));p+=d*ds;}
+  // Breadth and thickness: a round arm at the shoulder, a broad blade, a narrow tip that ends in a point.
+  float c,th,tw=0.;if(front>.5){c=mix(.062,.108,smoothstep(.18,.46,u))*(1.-.80*smoothstep(.46,1.,u))*sqrt(max(0.,1.-pow(u,9.)));th=mix(.034,.013,smoothstep(.12,.55,u))*(1.-.75*u)+.002;tw=-.50*cos(stroke-1.0*u)*smoothstep(.25,.9,u);}
+  else{c=mix(.036,.064,smoothstep(.15,.60,u))*sqrt(max(0.,1.-pow(u,5.)));th=mix(.014,.007,smoothstep(.1,.7,u));}
+  float x=1.-2.*v;th*=sqrt(max(0.,1.-x*x))*(1.+.35*x);
+  vec3 f=normalize(vec3(cos(sweep),0.,sin(sweep))),n0=normalize(cross(d,f));if(n0.y<0.)n0=-n0;
+  vec3 f2=f*cos(tw)+n0*sin(tw),n2=n0*cos(tw)-f*sin(tw);p+=f2*x*c+n2*face*th;p.z*=sg;return p;}
  // A flipper point; face is 1 on the upper skin and -1 on the lower. Front: a long blade with a bend at the wrist that beats down and back
  // with its leading edge turned down, then comes up and forward feathered. Hind: a short paddle that trails and steers.
  vec3 flip(float u,float v,float sg,float front,float face){
+  if(secondLook>0.)return limb(u,v,sg,front,face);
   if(front>.5){float ph=stroke-.60*u,el=-.10+.62*sin(ph),sw=.50-.30*sin(ph-.5),tw=-.55*cos(ph)*(.3+.7*u);
    float r=.57*u,c=.104*pow(sin(PI*pow(u,.50)),.60)*(1.-.22*u)+.036*(1.-u)*(1.-u),thick=(.030*(1.-u)*(1.-u)+.010*(1.-u)+.002)*pow(max(0.,4.*v*(1.-v)),.55)*(1.25-.5*v);
    vec3 p=vec3(-.07*u-.27*pow(max(0.,u-.30),1.35)+(.5-v)*2.*c,face*thick,r);
@@ -1105,6 +1177,7 @@ const TURTLE_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(
   return vec3(-.40+p.x,-.035+p.y-.05*u,sg*(.15+p.z));}
  void main(){vec3 p=a,nn=n;float k=abs(part),sg=sign(part);
   if(k>2.5&&k<4.5){float fr=k<3.5?1.:0.,e=.02,face=a.x;p=flip(q.x,q.y,sg,fr,face);
+   if(secondLook>0.){float u=min(q.x,.86),v=clamp(q.y,.16,.84),b=.03;nn=normalize(cross(flip(u+b,v,sg,fr,face)-flip(max(0.,u-b),v,sg,fr,face),flip(u,v+b,sg,fr,face)-flip(u,v-b,sg,fr,face)))*-sg*face;}else
    nn=normalize(cross(flip(min(1.,q.x+e),q.y,sg,fr,face)-flip(max(0.,q.x-e),q.y,sg,fr,face),flip(q.x,min(1.,q.y+e),sg,fr,face)-flip(q.x,max(0.,q.y-e),sg,fr,face)))*-sg*face;}
   else if(k>1.5&&k<2.5){
    // The head looks about a little and nods with the stroke.
@@ -1113,7 +1186,7 @@ const TURTLE_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(
    nn.xz=vec2(nn.x*cos(yaw)-nn.z*sin(yaw),nn.x*sin(yaw)+nn.z*cos(yaw));}
   vec3 fw=fwd,sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);float bank=.38+.07*sin(t*.31);up=up*cos(bank)+sd*sin(bank);sd=cross(fw,up);
   W=at+size*(fw*p.x+up*p.y+sd*p.z);M=fw*nn.x+up*nn.y+sd*nn.z;L=a;K=k;Q=q;gl_Position=view(W);}`
-const TURTLE_FS=`in vec3 W,M,L;in float K;in vec2 Q;out vec4 o;
+const TURTLE_FS=`in vec3 W,M,L;in float K;in vec2 Q;out vec4 o;uniform float secondLook;
  // The shell's plates, as a green turtle's: five down the middle, four on each side, and a ring round the edge.
  // x is the nearest plate's number, y how close a seam is, z the distance from the plate's middle.
  vec3 plates(vec2 p){float best=9.,next=9.,idn=0.;vec2 at=vec2(0);
@@ -1145,13 +1218,13 @@ const TURTLE_FS=`in vec3 W,M,L;in float K;in vec2 Q;out vec4 o;
    // Head and neck: large dark scales with pale seams above, a cream throat, a horn beak, a dark eye in a pale ring.
    vec3 ce=cells(vec2(Q.x*11.,Q.y*13.));float seam=(1.-smoothstep(.02,.13,ce.x))*(1.-smoothstep(.35,.95,fwidth(Q.x*11.)+fwidth(Q.y*13.)));
    // Each scale is a dark brown plate, paler at its middle, set in cream skin.
-   vec3 dark=vec3(.170,.105,.045)*(.70+.6*ce.y)*(1.15-.45*smoothstep(.10,.45,ce.z)),pale=vec3(.40,.34,.19);alb=mix(dark,pale,seam*.75);
+   vec3 dark=vec3(.170,.105,.045)*(.70+.6*ce.y)*(1.15-.45*smoothstep(.10,.45,ce.z)),pale=vec3(.40,.34,.19);alb=mix(dark,pale,seam*(secondLook>0.?.38:.75));
    float under=1.-smoothstep(.12,.21,abs(Q.y-.5)),neck=1.-smoothstep(.10,.30,Q.x);
    alb=mix(alb,vec3(.58,.50,.30)*(.85+.3*fbm(vec2(Q.x*40.,Q.y*30.))),max(under*.85,neck*.35));
    alb*=1.-.22*neck*smoothstep(.3,.9,sin(Q.x*150.+3.*sin(Q.y*40.)));
    alb=mix(alb,vec3(.62,.52,.30),smoothstep(.84,.96,Q.x)*.8);
    vec2 ep=vec2((Q.x-.585)/.045,(Q.y<.5?Q.y-.205:Q.y-.795)/.034);float er=length(ep);
-   alb=mix(alb,vec3(.62,.52,.30),(1.-smoothstep(1.,1.55,er))*.85);alb=mix(alb,vec3(.006,.008,.010),1.-smoothstep(.72,.95,er));gloss=mix(gloss,1.8,1.-smoothstep(.72,.95,er));
+   alb=mix(alb,vec3(.62,.52,.30)*(secondLook>0.?.55:1.),(1.-smoothstep(1.,1.55,er))*.85);alb=mix(alb,vec3(.006,.008,.010),1.-smoothstep(.72,.95,er));gloss=mix(gloss,1.8,1.-smoothstep(.72,.95,er));
    float mouth=(1.-smoothstep(.0,.012,abs((Q.y<.5?Q.y-.33:.67-Q.y)-.03*(Q.x-.7))))*smoothstep(.62,.70,Q.x);alb*=1.-.6*mouth;}
   else{
    // Flippers and tail: rows of dark scales with pale edges, large along the leading edge and small behind it, cream underneath.
@@ -1162,14 +1235,21 @@ const TURTLE_FS=`in vec3 W,M,L;in float K;in vec2 Q;out vec4 o;
    float lower=K<4.5?step(L.x,0.):0.,gather=smoothstep(.30,.95,u+.35*v+.25*(ce.y-.5));
    vec3 under=mix(vec3(.56,.48,.29)*(.85+.25*ce.y),dark*1.3,gather*(1.-seam)*.85);alb=mix(alb,under,lower);
    alb=mix(alb,pale,smoothstep(.90,1.,v)*.40*(1.-lower));if(K>4.5)alb=vec3(.17,.11,.05)*(.8+.4*fbm(Q*30.));
-   gloss=.35;}
+ gloss=.35;
+   if(secondLook>0.){// Small scales, larger along the leading edge; a seam is only a little paler than the scale it parts.
+    vec2 g=vec2(u*(front?26.:13.)+rowv*3.,rowv*(front?8.:5.)+20.);vec3 s2=cells(g);float sm=(1.-smoothstep(.01,.10,s2.x))*(1.-smoothstep(.35,.9,fwidth(g.x)+fwidth(g.y)));
+    vec3 hide=mix(vec3(.105,.080,.045),vec3(.165,.120,.060),s2.y)*(.80+.4*fbm(vec2(u*9.+3.,v*5.+30.)));
+    alb=K>4.5?hide:mix(hide,vec3(.200,.165,.095),sm*.55);alb=mix(alb,mix(vec3(.225,.190,.115),hide,.35+.65*gather),lower*.8);gloss=.10;}}
+  if(secondLook>0.&&K>2.5&&K<4.5){
+   // Folds and shade where the limb leaves the body.
+   alb*=mix(.45,1.,smoothstep(.20,.42,Q.x));gloss=0.;}
   // A flipper is thin: whichever skin shows, it faces the eye.
   if(K>2.5&&dot(n,V)>0.)n=-n;
   float nl=max(dot(n,sun),0.),nv=max(0.,-dot(n,V));
   vec3 fill=vec3(.30,.62,.76)*(.035+.30*pow(nv,1.5));
   vec3 skyL=ambient(UP)*(.5+.5*n.y)*1.7+ambient(-UP)*(.5-.5*n.y)*2.2;
   // Sunlight reaches it as the moving dapple the waves focus, the same light that falls in shafts around it.
-  float dap=smoothstep(.50,1.15,focus(W,3.2));S*=mix(.55,2.3,dap);
+  float dap=smoothstep(.50,1.15,focus(W,3.2));S*=mix(.55,secondLook>0.&&K>2.5?1.35:2.3,dap);if(secondLook>0.&&K>2.5){fill*=.45;nl*=.42;}
   vec3 c=alb*(S*(nl*1.9+.16)+fill*.55+skyL*.80);
   vec3 rf=reflect(V,n);c+=S*gloss*(.26*pow(max(dot(rf,sun),0.),24.)+(K<.5?.05:.012)*pow(max(0.,1.-nv),3.))+ambient(normalize(rf))*gloss*(K<.5?.9:.18)*pow(max(0.,1.-nv),4.);
   vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c*1.15,exp(-x*vec3(.082,.045,.036))),1);}`
@@ -1229,7 +1309,7 @@ function drawLiveSlow(cam,q,company,VIEW,LIT){
    use(variant('manta',HEAD+WATER+VIEW+MANTA_VS,HEAD+NOISE+WATER+LIT+MANTA_FS),{...com,at:m.at,fwd:m.fwd,beat:m.beat,size:k.size})
    gl.bindVertexArray(liveSlow.ray.vao);gl.drawArrays(gl.TRIANGLES,0,liveSlow.ray.count)
   }else if(k.mode==='turtle'){const m=turtlePose(age,t);if(!m)continue
-   use(variant('turtle',HEAD+WATER+VIEW+TURTLE_VS,HEAD+NOISE+WATER+LIT+TURTLE_FS),{...com,at:m.at,fwd:m.fwd,stroke:m.stroke,size:k.size})
+   use(variant('turtle',HEAD+WATER+VIEW+TURTLE_VS,HEAD+NOISE+WATER+LIT+TURTLE_FS),{...com,at:m.at,fwd:m.fwd,stroke:m.stroke,size:k.size,secondLook})
    gl.bindVertexArray(liveSlow.turtle.vao);gl.drawArrays(gl.TRIANGLES,0,liveSlow.turtle.count)
   }else if(k.mode==='jelly'){
    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -1242,12 +1322,23 @@ function drawLiveSlow(cam,q,company,VIEW,LIT){
 function drift(t){
  present((w,h)=>{
  const q=pool(w,h),aspect=w/h,fov=.60
- const yaw=.20*sin(t*.037)+.07*sin(t*.083),pitch=.335+.035*sin(t*.051+1),eye=[0,-12+.4*sin(t*.19),0]
+ let yaw=.20*sin(t*.037)+.07*sin(t*.083),pitch=.335+.035*sin(t*.051+1);const eye=[0,-12+.4*sin(t*.19),0]
+ if(secondLook){
+  // A diver hangs in the water and turns to whatever large animal comes past, a little late, and drifts towards it.
+  let sum=0,ty=0,tp=0,mv=[0,0,0];const base=yaw
+  const see=(at,w)=>{if(w<=0)return;const a=Math.atan2(at[0],-at[2]),b=Math.atan2(at[1]+12,Math.hypot(at[0],at[2]));sum+=w;ty+=w*max(-.55,min(.55,a-base));tp+=w*max(-.16,min(.16,b-.14-pitch));for(let i=0;i<3;i++)mv[i]+=w*(at[i]-[0,-12,0][i])}
+  for(const {kind:k,age} of chooseCompany(t)){
+   if(k.mode==='manta'){const m=mantaPose(age-1.2,t);if(m)see(m.at,ease01(17.3,31,age)*(1-ease01(41,54,age)))}
+   else if(k.mode==='turtle'){const m=turtlePose(age-1.2,t);if(m)see(m.at,ease01(41.3,68,age)*(1-ease01(112,140,age)))}
+   else if(k.mode==='jelly')see([-.1,-8.6,-11.2],.55*ease01(10,40,age)*(1-ease01(140,170,age)))}
+  const n=max(1,sum);yaw+=.72*ty/n;pitch+=.65*tp/n;for(let i=0;i<3;i++)eye[i]+=[.34,.30,.34][i]*mv[i]/n
+  eye[0]+=1.1*sin(t*.029);eye[2]+=-1.2+1.1*sin(t*.023+2)
+ }
  const az=-.30,sunW=(()=>{const e=.80;return [sin(az)*cos(e),sin(e),-cos(az)*cos(e)]})()
  const sunA=(()=>{const hx=Math.hypot(sunW[0],sunW[2]),s=min(.999,hx*1.333);return [sunW[0]/hx*s,sqrt(1-s*s),sunW[2]/hx*s]})()
  const cp=cos(pitch),sp=sin(pitch),cw=cos(yaw),sw=sin(yaw)
  const F=[sw*cp,sp,-cw*cp],R=[cw,0,sw],U=[-sw*sp,cp,cw*sp]
- const cam={eye,camF:F,camR:R,camU:U,lens:[fov*aspect,fov],t,sun:sunW,sunAir:sunA,res:[w,h]}
+ const cam={eye,camF:F,camR:R,camU:U,lens:[fov*aspect,fov],t,sun:sunW,sunAir:sunA,res:[w,h],secondLook}
  seaMap(t)
  // Shafts: march the water and ask, at each point, how brightly the surface above focused the sun there.
  into(q.soft)
@@ -1435,10 +1526,11 @@ function drift(t){
   }
  }
  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
- use(program('snow',HEAD+WATER+VIEW+`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 res;out float a;out vec3 c;
+ use(program('snow',HEAD+WATER+VIEW+`layout(location=1)in vec4 r;layout(location=2)in vec4 e;uniform vec2 res;uniform float secondLook;out float a;out vec3 c;
  void main(){vec3 B=vec3(22,12,15),p=r.xyz*B+vec3(.09*t+.5*sin(t*.11+e.x*9.),-.05*t*(.4+e.y),.04*t);p=mod(p,B)-vec3(11,17.5,15.6);
   vec4 v=view(p);gl_Position=v;float x=length(p-eye),s=res.y*(.0028+.006*pow(e.z,5.))/x*2.2;gl_PointSize=clamp(s,1.6,res.y*.012);
-  a=min(1.,s*s/2.56)*smoothstep(1.,2.4,x)*exp(-x*.16)*(.4+.6*e.w);c=vec3(.28,.62,.68)*(.10+.5*focus(p,1.)*exp(p.y*.09));}`,
+  a=min(1.,s*s/2.56)*smoothstep(1.,2.4,x)*exp(-x*.16)*(.4+.6*e.w);c=vec3(.28,.62,.68)*(.10+.5*focus(p,1.)*exp(p.y*.09));
+  if(secondLook>0.){float near=1.-smoothstep(1.2,4.2,x),big=res.y*(.010+.030*near*e.z);if(near>0.){gl_PointSize=max(gl_PointSize,big*near);a=mix(a,.055*smoothstep(.35,1.1,x),near);}else a*=1.35;}}`,
  HEAD+`in float a;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*a*(1.-smoothstep(.15,1.,d))*.55,1);}`),{...cam,waves:sea.tex})
  gl.bindVertexArray(snowMesh.vao);gl.drawArraysInstanced(gl.POINTS,0,1,700)
  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
@@ -1449,7 +1541,7 @@ function drift(t){
 // ---------------------------------------------------------------- Aurora: curtains in space, over a fjord that mirrors them
 let peaks,peaksBase,peaksData,skyMesh
 // auroraLive is the strength of the new mountains: 0 draws the approved land, 1 the smooth, softly lit winter land.
-let auroraLive=/living/.test(location.hash)?1:0
+let auroraLive=/living|second/.test(location.hash)?1:0
 function makePeaks(){
  const N=192
  if(!peaksData){
@@ -1559,7 +1651,7 @@ function makePeaks(){
  return tex
 }
 function aurora(t){present((w,h)=>{
- const q=pool(w,h),aspect=w/h,fov=.56,pitch=.235,cam={lens:[fov*aspect,fov],pitch,t}
+ const q=pool(w,h),aspect=w/h,fov=.56,pitch=.235,cam={lens:[fov*aspect,fov],pitch,t,secondLook}
  const RAY=`uniform vec2 lens;uniform float pitch,t;
  vec3 look(vec2 u){u=(u*2.-1.)*lens;float c=cos(pitch),s=sin(pitch);return normalize(vec3(u.x,s+c*u.y,c-s*u.y));}
  vec2 spot(vec3 d){float c=cos(pitch),s=sin(pitch),z=d.z*c+d.y*s;return vec2(d.x,d.y*c-d.z*s)/max(z,.05)/lens*.5+.5;}`
@@ -1731,7 +1823,7 @@ function aurora(t){present((w,h)=>{
  // Each curtain is a folded sheet standing on the sky. A ray finds where it crosses the sheet, so folds
  // overlap, brighten where seen edge on, and every streak follows a field line straight up.
  use(program('curtains',FULL,HEAD+NOISE+RAY+`in vec2 uv;out vec4 o;
- float n1(float x,float y){return vn(vec2(x,y));}
+ uniform float secondLook;float n1(float x,float y){return vn(vec2(x,y));}
  float Z(float x,float k){float s=t*(.030+.006*k);return 1.75+k*1.55+k*k*.42+(.55+.20*k)*sin(x*.62+k*2.3+s*1.7)+.30*sin(x*1.45-k*1.1-s*2.9+.8*sin(x*.5+s))+.105*sin(x*3.6+s*6.1+k)+.034*sin(x*8.3-s*9.7+1.3*sin(x*2.1));}
  uniform vec2 res;
  vec3 light(vec3 d){vec3 c=vec3(0);
@@ -1745,6 +1837,13 @@ function aurora(t){present((w,h)=>{
     float foot=smoothstep(-.012,.055,y),body=foot*exp(-max(y,0.)/Hh),high=foot*smoothstep(.05,.5,y)*exp(-max(y,0.)/(Hh*2.1))*(1.-smoothstep(1.2,2.6,y));
     float thick=.085/max(slope,.15)*smoothstep(.0,.16,slope)*(1.+.25*k)*(1.-smoothstep(7.,13.,q));
     float I=live*ray*thick*5.2;
+    if(secondLook>0.){
+     // Rays come in bundles with quiet sheet between them, and a bundle runs along the curtain.
+     float run=n1(x*1.7-t*.21,k*11.+t*.03),pack=smoothstep(.30,.78,run);I*=mix(.55,1.40,pack);Hh*=mix(.75,1.9,pack*fine);
+     body=foot*exp(-max(y,0.)/Hh);high=foot*smoothstep(.05,.5,y)*exp(-max(y,0.)/(Hh*2.1))*(1.-smoothstep(1.2,2.6,y));
+     // Oxygen glows red where the air is thinnest: above the green, only over the strong rays.
+     float red=foot*smoothstep(.28,1.05,y)*exp(-max(y-.55,0.)/.75)*(1.-smoothstep(1.6,3.2,y))*(.25+.75*pack);
+     c+=I*red*vec3(.190,.012,.045)+I*foot*exp(-pow(max(y,0.)/.06,2.))*pack*live*vec3(.13,.0,.12);}
     float fy=max(y,0.)/.045;
     c+=I*(body*vec3(.016,.62,.170)+foot*exp(-fy*fy)*live*fine*vec3(.30,.03,.16)+high*vec3(.060,.006,.125)+high*high*vec3(.13,.0,.05));}
    r=rn;g0=g1;}}
@@ -1776,19 +1875,38 @@ function aurora(t){present((w,h)=>{
   float depth=g.b/max(g.a,.001);
   vec3 haze=mix(vec3(.0024,.0095,.0185),vec3(.0055,.0175,.0380),depth)+.042*broad(vec2(u.x,.52));
   c=mix(c,haze*g.a,clamp(depth*.84+.24*exp(-max(y,0.)*38.),0.,1.));return vec4(c,g.a);}
- uniform float fine;
+ uniform float fine,secondLook;
+ // Cold air lies on the water at the foot of the land and in the gaps between the ranges. It takes the colour of the sky above it.
+ vec4 mist(vec2 u,vec4 g){vec3 d=look(u);if(d.y<-.002)return g;float x=u.x*lens.x/lens.y*2.,depth=g.a>.01?g.b*0.+texture(land,u).b/max(texture(land,u).a,.001):1.;
+  float n=fbm(vec2(x*1.7+t*.006,d.y*15.-t*.004)),m2=fbm(vec2(x*4.1-t*.010,d.y*34.+5.));
+  float bank=exp(-max(d.y-.030*n,0.)/(.014+.040*n))*smoothstep(.22,.58,n+.35*(m2-.5))*mix(.34,1.,smoothstep(.05,.6,depth));
+  float veil=exp(-pow((d.y-.075-.03*n)/.022,2.))*smoothstep(.46,.74,m2+.35*(n-.5))*smoothstep(.25,.7,depth)*.75;
+  float m=clamp(bank*.92+veil,0.,.90);vec3 s=.50*broad(vec2(u.x,.50))+.26*broad(vec2(.5,.62))+vec3(.0040,.0120,.0190);
+  return vec4(g.rgb*(1.-m)+s*m,g.a*(1.-m)+m);}
+ // A rowing boat with a lantern crosses the fjord in seven minutes: the one warm light, and the measure of the mountains.
+ vec3 boat(vec2 u,vec2 wob,out float hull){float hy=spot(vec3(0,0,1)).y,f=fract(t/420.+.36);vec2 at=vec2(mix(-.08,1.08,f),hy-.030+.0006*sin(t*.9)),p=(u-at)*vec2(lens.x/lens.y,1.);
+  float w=.0135,keel=.0036*(1.-pow(abs(p.x)/w,2.));float px=.5/res.y;
+  hull=(1.-smoothstep(-px,px,abs(p.x)-w))*smoothstep(-px,px,p.y+keel*.55)*(1.-smoothstep(-px,px,p.y-.0016-.0022*pow(abs(p.x)/w,3.)));
+  float man=1.-smoothstep(.7,1.15,length((p-vec2(-.0015,.0052))/vec2(.0019,.0046)));hull=max(hull,man);
+  vec2 lp=p-vec2(.0068,.0072);float d2=dot(lp,lp),fl=1.+.06*sin(t*7.1)+.05*sin(t*11.3+1.);
+  vec3 warm=vec3(1.,.50,.17),c=warm*fl*(1.9*exp(-d2/(1.5e-6+px*px*1.6))+.00000135/(d2+.0000105));
+  if(p.y<0.){float y=-p.y,xx=p.x-.0068+wob.x*y*1.6;float s=.0016+y*.085;c+=warm*fl*.30*exp(-xx*xx/(s*s))*exp(-y*9.)*smoothstep(0.,.004,y)*(.30+1.5*smoothstep(.35,.8,wob.y));}
+  return c;}
  vec4 ground2(vec2 u,vec3 l,vec3 r){vec4 g=texture(land,u);vec3 c=g.r*(l*.74+vec3(.0035,.009,.018))+g.g*r*.86;float y=look(u).y;float depth=g.b/max(g.a,.001);
   vec3 haze=mix(vec3(.0024,.0095,.0185),vec3(.0055,.0175,.0380),depth)+.042*broad(vec2(u.x,.52));
   c=mix(c,haze*g.a,clamp(depth*.84+.24*exp(-max(y,0.)*38.),0.,1.));return vec4(c,g.a);}
  void main(){vec3 d=look(uv);
  if(fine>.5){vec3 l=.55*broad(vec2(.28,.62))+.45*broad(vec2(.5,.5))+vec3(.004,.016,.018),r=.6*broad(vec2(.75,.58))+.3*broad(vec2(.6,.7))+vec3(.003,.008,.016);
-  if(d.y>-.0015){o=ground2(uv,l,r);return;}
+  float hull=0.;if(secondLook>0.){l*=1.75;r*=1.65;}
+  if(d.y>-.0015){o=ground2(uv,l,r);if(secondLook>0.){o=mist(uv,o);o.rgb+=boat(uv,vec2(0),hull)*.9;}return;}
   float x=min(.02/-d.y,14.);vec2 p=d.xz*x*1000.;float k=1./(1.+x*1.1);
   vec2 g1=(wave(p*.09+vec2(0,t*.05)).xy*.50+wave(p.yx*.027+3.).xy*.60+wave(p*.0071).xy*.35)*.17*mix(.45,1.,k);g1.x*=.45;
   vec3 sum=vec3(0);for(int i=0;i<13;i++){float j=(float(i)-6.+(ign(gl_FragCoord.xy)-.5))/6.;vec2 sl=g1+vec2(j*.004,j*.030);vec3 n=normalize(vec3(-sl.x,1.,-sl.y)),rr=reflect(d,n);rr.y=abs(rr.y)+.002;rr=normalize(rr);vec2 u=spot(rr);u.y=min(u.y,.995);
-   vec4 gr=ground2(u,l,r);sum+=(dome(rr)+textureLod(curtains,u,1.).rgb)*(1.-gr.a)+gr.rgb;}
+   vec4 gr=ground2(u,l,r);if(secondLook>0.)gr=mist(u,gr);sum+=(dome(rr)+textureLod(curtains,u,1.).rgb)*(1.-gr.a)+gr.rgb;}
   float F=.10+.90*pow(1.-clamp(-d.y+g1.y*.25,0.,1.),4.5);vec3 c=sum/13.*F*.92+vec3(.0006,.0032,.0052);
-  c=mix(c,vec3(.0030,.0115,.018)+.05*broad(vec2(uv.x,.52)),.55*exp(d.y*60.));o=vec4(c,1);return;}
+  c=mix(c,vec3(.0030,.0115,.018)+.05*broad(vec2(uv.x,.52)),.55*exp(d.y*60.));
+  if(secondLook>0.){vec2 wob=vec2(g1.y*2.2,vn(vec2(uv.x*90.,uv.y*res.y*.16-t*1.3))*.6+.4*(.5+3.*g1.y));vec3 b=boat(uv,wob,hull);c=mix(c,vec3(.0006,.0012,.0016),hull)+b;}
+  o=vec4(c,1);return;}
  if(d.y>-.0015){o=ground(uv);return;}
  float x=min(.02/-d.y,14.);vec2 p=d.xz*x*1000.;float k=1./(1.+x*1.1);
  vec2 g1=(wave(p*.09+vec2(0,t*.05)).xy*.50+wave(p.yx*.027+3.).xy*.60+wave(p*.0071).xy*.35)*.17*mix(.45,1.,k);g1.x*=.45;
@@ -1817,7 +1935,7 @@ function glyphAtlas(){
 }
 // ---------------------------------------------------------------- Glyphfall, living: the approved rain given depth, afterglow and weather
 // Off by default, so the approved rain is untouched. Key L or #living turns it on.
-let glyphLive=/living/.test(location.hash)?1:0
+let glyphLive=/living|second/.test(location.hash)?1:0
 const RAIN_FS=`in vec2 uv;out vec4 o;uniform sampler2D atlas;uniform vec2 res;uniform float unit,t;uniform vec3 rgb;
 uint mixer(uint n){n^=n>>15;n*=2246822519u;n^=n>>13;n*=3266489917u;n^=n>>16;return n;}
 vec4 h4(vec2 p){uvec2 q=uvec2(ivec2(p));uint n=mixer(q.x*1597334677u^mixer(q.y*3812015801u));return vec4(uvec4(n,mixer(n+1u),mixer(n+2u),mixer(n+3u))>>8)/16777216.;}
@@ -1892,8 +2010,42 @@ const grain=(()=>{const c=document.createElement('canvas');c.width=c.height=256;
 const skySeeds=seeds(2600),yellowlineSeeds=seeds(420),snowSeeds=seeds(700),starSeeds=seeds(7000)
 // ---------------------------------------------------------------- Clock, living: the approved clock as a made thing under one light that moves
 // Off by default, so the approved clock is untouched. Key L or #living turns it on.
-let clockLive=/living/.test(location.hash)?1:0
+let clockLive=/living|second/.test(location.hash)?1:0
 const rays=document.createElement('canvas')
+// The hour of the day as colour: face (four stops), and the two lights on the wall. Between two hours the colours blend.
+const HOURS=[
+ [0,  ['#0f1d33','#0a1424','#050a14','#02050b'],[26,30,64],[20,44,84]],
+ [5,  ['#1d2744','#121a31','#080d1a','#02050c'],[60,36,64],[30,48,96]],
+ [6.8,['#6e4a5c','#33304e','#121a30','#040812'],[176,84,58],[70,80,140]],
+ [9,  ['#2f6690','#173f60','#0a1d2e','#030a12'],[120,84,50],[52,110,160]],
+ [13, ['#3a7aa8','#1b4c72','#0b2336','#030c15'],[104,86,62],[62,128,178]],
+ [16.5,['#35628a','#1c3d5c','#0b1c2c','#030a12'],[150,82,38],[52,100,150]],
+ [18.6,['#8a4a34','#43283c','#161629','#050710'],[196,78,30],[74,52,110]],
+ [20.5,['#2a2c52','#171b38','#090d1d','#03050d'],[92,44,58],[34,46,104]],
+ [24, ['#0f1d33','#0a1424','#050a14','#02050b'],[26,30,64],[20,44,84]]]
+const lume={}
+const hexOf=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
+function hourLight(day){let i=0;while(day>=HOURS[i+1][0])i++;const a=HOURS[i],b=HOURS[i+1],k=(day-a[0])/(b[0]-a[0]),e=k*k*(3-2*k),m=(p,q)=>p.map((v,j)=>Math.round(v+(q[j]-v)*e))
+ return {face:a[1].map((c,j)=>'rgb('+m(hexOf(c),hexOf(b[1][j])).join(',')+')'),low:m(a[2],b[2]).join(','),high:m(a[3],b[3]).join(',')}}
+// 0 new, .5 full: from the new moon of 6 January 2000, 18:14 UTC, and the mean month. Right to within about half a day.
+const moonAge=d=>{const p=(d.getTime()/864e5-10962.7597)/29.530588853;return p-floor(p)}
+// South of the equator the moon is seen the other way up.
+const south=/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane)|Australia\/|Pacific\/Auckland|America\/(Sao_Paulo|Argentina|Santiago|Montevideo|Lima|La_Paz|Asuncion))/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
+function moonWindow(r,lam,dark){
+ const R=.150*r,y=.43*r,lx=cos(lam),ly=sin(lam),p=moonAge(now)
+ g.save();g.translate(0,y)
+ dot(0,0,R*1.16,'#0004');const rim=g.createConicGradient(lam,0,0);[[0,'#ffe8c4'],[.25,'#8d5232'],[.5,'#4a2416'],[.75,'#8d5232'],[1,'#ffe8c4']].forEach(([a,c])=>rim.addColorStop(a,c))
+ const sky=g.createRadialGradient(-lx*R*.3,-ly*R*.3,0,0,0,R);sky.addColorStop(0,'#101a38');sky.addColorStop(1,'#04070f');dot(0,0,R,sky)
+ g.save();g.beginPath();g.arc(0,0,R,0,TAU);g.clip()
+ for(let i=0;i<14;i++){const a=i*2.399,q=R*sqrt((i+.5)/14);g.globalAlpha=.35+.6*((i*7)%5)/5;dot(q*cos(a),q*sin(a),max(.45,r*.0022*(1+(i%3)*.5)),'#fdf1d8')}g.globalAlpha=1
+ const M=R*.70,full=g.createRadialGradient(-M*.3,-M*.3,0,0,0,M*1.1);full.addColorStop(0,'#fff6df');full.addColorStop(.7,'#ecd6ab');full.addColorStop(1,'#b8955f')
+ if(south)g.rotate(PI);
+ dot(0,0,M,'#1c2744')
+ // The lit part: half the disc, and the edge between day and night as half an ellipse.
+ const wax=p<.5,k=cos(TAU*p);g.beginPath();g.arc(0,0,M,-PI/2,PI/2,!wax);g.ellipse(0,0,M*abs(k),M,0,PI/2,-PI/2,wax?k>0:k<0);g.closePath();g.save();g.fillStyle=full;g.fill();g.clip()
+ g.globalAlpha=.20;for(const [a,b,c] of [[-.30,-.32,.26],[.10,-.40,.17],[.28,-.10,.22],[-.38,.10,.19],[-.02,.05,.13],[.12,.46,.12]])dot(a*M,b*M,c*M,'#6b5636');g.restore();g.globalAlpha=1
+ g.restore();g.strokeStyle=rim;g.lineWidth=max(1,.017*r);g.beginPath();g.arc(0,0,R*1.05,0,TAU);g.stroke();g.restore()
+}
 function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  // One light for everything. lam is the direction towards it; at the start it is the approved one, upper left, and it goes round once in two hours.
  const lam=-3*PI/4+TAU*t/7200,lx=cos(lam),ly=sin(lam)
@@ -1906,7 +2058,7 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  g.save();g.shadowColor='#000c';g.shadowBlur=.16*r;g.shadowOffsetX=-lx*.07*r;g.shadowOffsetY=-ly*.07*r;dot(0,0,r*1.004,'#02060d');g.restore()
  // The face, lit from the light's side.
  const face=g.createRadialGradient(lx*.42*r,ly*.42*r,0,0,0,r)
- ;['#27486a','#132c44','#08131e','#02060d'].forEach((c,i)=>face.addColorStop(i/3,c));dot(0,0,r*.952,face)
+ const sunHour=hours+mins/60;(secondLook?hourLight(sunHour).face:['#27486a','#132c44','#08131e','#02060d']).forEach((c,i)=>face.addColorStop(i/3,c));dot(0,0,r*.952,face)
  // Sunray brushing: the approved 490 rays, each at least a pixel wide, kept in a picture of their own because they are soft enough to be moved by parts of a pixel.
  if(rays.size!==r){
   rays.size=r;rays.width=rays.height=2*Math.ceil(r*.94)+2;const d=rays.getContext('2d'),v=r*.002;d.translate(rays.width/2,rays.height/2);d.lineWidth=max(v,1)
@@ -1937,6 +2089,7 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  ring(.981,.058,conic(lam,[[0,'#fff1d2'],[.06,'#f0c391'],[.2,'#8b4b2c'],[.34,'#5c2c19'],[.44,'#c08658'],[.5,'#f1cfa0'],[.56,'#c08658'],[.66,'#5c2c19'],[.8,'#8b4b2c'],[.94,'#f0c391'],[1,'#fff1d2']]))
  const bevel=[[0,'#fff3d8'],[.22,'#c58a5c'],[.5,'#3b1c10'],[.78,'#c58a5c'],[1,'#fff3d8']]
  ring(1.004,.012,conic(lam,bevel));ring(.957,.010,conic(lam+PI,bevel));ring(.9505,.005,'#0b0605')
+ if(secondLook)moonWindow(r,lam)
  // Date and figures, as approved. A new minute comes up from three quarters to full strength in half a second, and AM or PM sits as close under the figures as the date sits over them.
  g.save();g.translate(wide?2.16*r:0,wide?0:1.51*r);g.textBaseline='middle';g.textAlign='center'
  g.font='600 '+r*.133+'px Selenium';g.fillStyle='#ebcfab'
@@ -1969,14 +2122,29 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  // At night the whole scene has half its light, by the clock on the wall: it goes down over the ten minutes before 22:00 and comes up over the ten minutes after 06:00.
  const day=hours+mins/60,night=day>=22||day<6?1:day>21+5/6?(day-21-5/6)*6:day<6+1/6?1-(day-6)*6:0
  if(night>0){g.globalAlpha=.5*night;g.fillStyle='#000';g.fillRect(-W,-H,2*W,2*H);g.globalAlpha=1}
+ if(secondLook){
+  // Lume: as the day goes the marks and hands give back the light they took in. Brightest at dusk, still readable before dawn.
+  const dark=ease01(18.2,20.4,sunHour)+1-ease01(5.2,7,sunHour),since=(sunHour+24-19)%24,k=min(1,dark)*(.62+.38*exp(-since/3.5))
+  if(k>0){
+   // The glow is blurred once for each size and then only turned and laid down: the marks in one picture, each hand and the second hand's dot in its own.
+   if(lume.size!==r){lume.size=r;const pic=(w,h,draw)=>{const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);const keep=g;g=c.getContext('2d');g.translate(c.width/2,c.height/2);draw();g=keep;return c}
+    const strip=(x,y,w,h,a)=>{g.globalAlpha=a;g.shadowColor='#3fe0be';g.shadowBlur=.045*r;g.fillStyle='#5fd8bd';g.beginPath();g.roundRect(x,y,w,h,w/2);g.fill();g.shadowBlur=.012*r;g.globalAlpha=a*.6;g.fill()}
+    lume.marks=pic(2*r,2*r,()=>{for(let i=0;i<12;i++){for(const s of i?[0]:[-.026,.026])strip((s-.0065)*r,-.884*r,.013*r,.094*r,.62);g.rotate(TAU/12)}})
+    lume.hands=[[.40,.030],[.62,.021]].map(([n,w])=>pic(.24*r,(n+.18)*r,()=>strip(-w/2*r,-(n-.06)/2*r,w*r,(n-.06)*r,.72)))
+    lume.dot=pic(.16*r,.16*r,()=>{g.globalAlpha=.8;g.shadowColor='#3fe0be';g.shadowBlur=.04*r;dot(0,0,.013*r,'#8ff5dc')})}
+   const lay=(c,a,d)=>{g.save();g.rotate(a);g.drawImage(c,-c.width/2,-d*r-c.height/2);g.restore()}
+   g.save();g.globalCompositeOperation='lighter';g.globalAlpha=k;lay(lume.marks,0,0)
+   lay(lume.hands[0],(hours+mins/60)*TAU/12,.17+.17);lay(lume.hands[1],mins*TAU/60,.20+.28);lay(lume.dot,sec*TAU/60,.70);g.restore()}
+ }
 }
 function clock(t){
  bg('#03070d')
  let wide=W>H*1.25,r=S*(wide?.262:.249)
  let aw=r*(wide?4.33:2.36),ah=r*(wide?2.36:3.17)
  let x=(W-aw)*(.5+.42*sin(.077*t-.34))+r*1.18,y=(H-ah)*(.5+.42*sin(.125*t+.34))+r*1.18
- glow(x-r*.87,y+r*.9,S*.93,S*.94,'136,64,29',.33)
- glow(x+.74*r,y-r*.6,S*.91,S*.9,'39,84,128',.49)
+ const wall=secondLook?hourLight(now.getHours()+now.getMinutes()/60+now.getSeconds()/3600):{low:'136,64,29',high:'39,84,128'}
+ glow(x-r*.87,y+r*.9,S*.93,S*.94,wall.low,.33)
+ glow(x+.74*r,y-r*.6,S*.91,S*.9,wall.high,.49)
  g.save();g.globalCompositeOperation='overlay';g.globalAlpha=.045;g.fillStyle=grain;g.fillRect(0,0,W,H);g.restore()
  let sec=now.getSeconds()+now.getMilliseconds()/1000,mins=now.getMinutes()+sec/60,hours=now.getHours(),hr=$('#hour').checked?hours:hours%12||12
  g.translate(x,y)
@@ -2064,7 +2232,8 @@ stage.onclick=closeScene
 document.onkeydown=e=>{
  if(e.target.matches('select,textarea'))return
  if(e.key==='Escape')closeScene()
- if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=silkLive?0:1;force=true}
+ if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=silkLive?0:1;secondLook=0;force=true}
+ if(e.key==='s'||e.key==='S'){secondLook=1-secondLook;silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=1;force=true}
  if(active<0)return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){active=(active+(e.key==='ArrowLeft'?5:1))%6;force=true}
  if(e.code==='Space'){e.preventDefault();pause()}

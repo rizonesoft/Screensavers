@@ -8,12 +8,12 @@ This is the contract between the design and the programs. `screensavers.html` dr
 
 | Saver | Standing on 2026-12-17 | Binding |
 | --- | --- | --- |
-| Silk | Approved by the operator; living Silk accepted 2026-12-20 | Picture and motion |
+| Silk | Approved by the operator; living Silk accepted 2026-12-20; second look accepted 2026-12-22 | Picture and motion |
 | Glyphfall | Approved, colour `#248CFF`; living rain accepted 2026-12-21 | Picture and motion |
-| Clock | Approved; living clock accepted 2026-12-21 | Picture and motion |
-| Aurora | Accepted as the import baseline; winter land accepted 2026-12-20 | Picture and motion |
-| Starfield | Fewer clouds, the import baseline; living star clouds accepted 2026-12-21 | Picture and motion |
-| Drift | Import baseline; living sea life accepted 2026-12-21 | Picture; motion until the school is simulated |
+| Clock | Approved; living clock accepted 2026-12-21; second look accepted 2026-12-22 | Picture and motion |
+| Aurora | Accepted as the import baseline; winter land accepted 2026-12-20; second look accepted 2026-12-22 | Picture and motion |
+| Starfield | Fewer clouds, the import baseline; living star clouds accepted 2026-12-21; second look accepted 2026-12-22 | Picture and motion |
+| Drift | Import baseline; living sea life accepted 2026-12-21; second look accepted 2026-12-22 | Picture; motion until the school is simulated |
 
 The operator's own words are requirements, and a change that brings back what they refused is a defect:
 
@@ -29,6 +29,9 @@ The operator's own words are requirements, and a change that brings back what th
 - Drift: "pay special attention to drift (every fish, movement, and realism)" (2026-12-20). Answered in the design by "The living sea life" below, which he accepted on 2026-12-21; the painters are still to be done: the same file, §25 to §27.
 - Drift: "the fin rendering is still incorrect, and it looks like some fish got a texture downgrade. Also, it should look like the real fish it is imitating. The Mantar and Turtle still can be much improved." (2026-12-21, of the first living pass). The second pass answered the fins and the skin of the six fish; what is still short of each of the four is required work: the same file, §28 to §31.
 - All six: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." (2026-12-21). "Enhancement passes" below is the rule.
+- Drift: "I do not like the corel reef and the turtle has strange glowing flippers", then "the reef looks bad. The movement of the fish in drift are not realistic and the turtle's flippers seems detached and moving throug hthe turtle", and "the glowing tips of the back flippers" (2026-12-22). There is no reef. The flippers and the swimming are answered by "The second look" below.
+- Glyphfall: "do not add the shapes" (2026-12-22). No pictures or shapes in the rain.
+- Clock: "what does the moon show and why does it never change" (2026-12-22). It shows tonight's phase. The operator chose to keep it, and a check must show it change from day to day.
 - Drift: "let's remove the logo completely". No saver carries a logo, a name or any other text but Clock's time and Glyphfall's signs.
 
 Drift's logo was removed at import. Three more things changed, none of them the look: Glyphfall's random numbers became whole-number ones, because the old ones chose different signs on different graphics cards; its digits use an embedded font, because the page used whatever the machine had; and Clock's grain got a fixed seed.
@@ -273,6 +276,26 @@ Imported 2026-12-21. The operator approved Clock as it is, and on 2026-12-20 ask
 - **Night.** `day` is the wall clock in hours with its fraction. `night` is 1 from 22:00 to 06:00, rises in a straight line from 0 at 21:50 to 1 at 22:00, falls from 1 at 06:00 to 0 at 06:10 and is 0 otherwise. Black at alpha `0.5 night` covers the whole screen last, so every displayed value is halved at night.
 - **Measured** with the planner's stand-in for a browser's 2D drawing, in `docs/design-log.md`. With `clockLive` 0 no pixel differs from the approved clock. At 1, at 960 x 540, 13.8, 13.6 and 13.4 percent of the pixels are more than 2 steps from the browser's approved frame at 3, 38 and 140 seconds and 8.0, 7.9 and 8.1 percent more than 8. The glass lowers the hands' contrast by 6.8 percent at worst.
 - **Known limits.** It was never drawn in a browser, by the CPU painter or on a graphics card. Why the browser's approved frames have a rough rim and a dotted ring is not established, so the cure is not proved (§40 starts there). At normal size the change is subtle. The rim on the side away from the light is a darker bronze than the approved gold. The date is English only, as in the page.
+
+## The second look
+
+Accepted 2026-12-22 for Silk, Aurora, Drift, Starfield and Clock, after the operator had seen each beside the living saver in one page and corrected Drift twice. Glyphfall has none and stays as "The living rain". It is in `design/screensavers.html` behind the strength `secondLook` (0 in the page, 1 with `#second` or the S key), which draws only on top of the living strengths at 1. At 0 no pixel changes. It changes how things are lit and how they move. The composition, the palette and the operator's words above stay. The page's source is the full contract for every number; the numbers here are the ones a painter must not lose.
+
+**Silk** (`secondLook` branch of the ribbon loop). The cloth has one breadth, so where a ribbon narrows it folds: `tight = smoothstep(0.17, 0.05, half breadth)` and the folds' depth runs from 0.34 to 1 with it. Three sizes of fold (1, 2.37 and 5.3 times 2.1 to 3.75 folds a breadth) fade out before they are finer than a pixel. One light crosses in front of the cloth, `0.5 + 0.46 sin(0.052 t)`, about two minutes for a full crossing and return, with a sheen along each fold, and the valleys keep it out. The three ribbons behind have a soft upper edge.
+
+**Aurora** (`curtains` and `shore`). Rays come in bundles with quiet sheet between them. Red stands above the green only over strong rays, and violet lies at the foot. The land takes 1.75 and 1.65 times the sky's light and stays dark. Mist lies on the water at the foot of the far ranges. A rowing boat with one lantern crosses the fjord in 420 seconds; it is 0.027 of the picture's height long, and its light has a broken reflection in the water.
+
+**Drift, the eye** (`drift`). The eye turns to the manta, the turtle or the jellyfish that is there, 1.2 seconds late, and drifts up to 0.34 of the way to it. It never turns faster than 4 degrees a second and never jumps. Soft specks float within 4.2 of the glass.
+
+**Drift, the turtle** (`limb` in `TURTLE_VS`). Each flipper grows out of the body from a shoulder inside the shell's edge and is followed outwards in 12 steps, each with its own lift and sweep. The root lifts by 0.03 and the tip by 0.63 radians, so the arm bends and never passes through the shell. The scales are dark with dull seams. No flipper has sun gloss, and its skin's direction is read on the blade and never at the edge or the tip: that point has none, caught the sun and glowed.
+
+**Drift, the fish** (`place2`, `along`, `loop_`, `seat` in `LIVEFISH_VS`). A school swims one long loop at an even speed, and hunters go 1.5 times as fast. Each fish keeps a place of its own, spread evenly through the school and measured in the sea's directions, so the inner fish of a turn never swims backwards. It pushes and glides in turns of 2.6 to 6.6 seconds. The tail beats once for every 0.67 of a body length swum, measured as 0.52 to 0.86 with the drift between neighbours. A school comes out of the distance and goes back into it over 30 seconds, and never rises from below. Lengths and depths are as in "Drift". This course is the page's stand-in for the simulation: where a painter draws the simulated school of `todo/01-savers/TODO-03-living-scenes.md` §1 to §4, the simulation gives the places, and the gear between beat and distance and the arrival out of the distance hold there too. Some fish still brush past each other in the page; §2 is what ends that.
+
+**Starfield** (`cloudmix` and `star`). A star is a point at cruise and a streak only in warp: the streak's length is times 0.10 below a speed of 3.6 and 1.35 above 7.4. The far band is a Milky Way made of small stars in three sizes with dark lanes. Clouds run from deep colour where thin to a pale heart. They are no larger, nearer or more numerous than in "The living star clouds".
+
+**Clock** (`HOURS`, `moonWindow` and the lume in `clockLiveDraw`). The face and the two lights on the wall take their colour from the hour, blended between nine times of the day. A window of radius 0.150 at 0.43 below the centre shows tonight's moon, with its age taken from the new moon of 2000-01-06 18:14 UTC and a month of 29.530588853 days, right to about half a day, and turned the other way up in southern time zones. From 18:12 to 07:00 the marks and hands glow green, brightest at dusk and never below 0.62 of that.
+
+**Known limits.** No graphics card has timed it. In software one frame took about 1.25 times the living Aurora and 1.44 times the living Starfield. The sections that prove and build it are §42 to §51 of `todo/01-savers/TODO-03-living-scenes.md`. No stamped section is reopened: the painters of the living savers are not stamped yet.
 
 ## Settings
 
