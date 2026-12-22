@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 18 | Checklist items: 200
+Sections: 18 | Checklist items: 201
 
 | Status | Reference   | Deliverable                                  | Needs | Items |
 | ------ | ----------- | -------------------------------------------- | ----- | ----- |
@@ -29,7 +29,7 @@ Sections: 18 | Checklist items: 200
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near | none  | 9     |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page        | none  | 16    |
 | [ ]    | D01 T03 §40 | Living clock proved in the design page       | none  | 16    |
-| [ ]    | D01 T03 §42 | The second look proved in the design page    | none  | 10    |
+| [ ]    | D01 T03 §42 | The second look proved in the design page    | none  | 11    |
 
 ### Phase 1: Engine and CPU painters
 
@@ -85,7 +85,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 35 | Checklist items: 295
+Sections: 35 | Checklist items: 296
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -123,7 +123,7 @@ Sections: 35 | Checklist items: 295
 | [ ]    | D01 T03 §48 | Drift's eye, flippers and swim on the GPU  | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §49 | Star points and a Milky Way on the CPU     | none                                   | 6     |
 | [ ]    | D01 T03 §50 | Star points and a Milky Way on the GPU     | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 7     |
+| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 8     |
 
 ### Phase 5: Release and Impossible OS
 
@@ -146,4 +146,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 17/89 verified sections, 5 ready to run now.
 
-Checklist: 140/702 items completed (includes Commit items).
+Checklist: 140/704 items completed (includes Commit items).
