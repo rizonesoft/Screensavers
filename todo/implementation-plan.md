@@ -57,7 +57,7 @@ Sections: 11 | Checklist items: 70
 
 ### Phase 2: Windows programs
 
-Sections: 6 | Checklist items: 42
+Sections: 10 | Checklist items: 65
 
 | Status | Reference   | Deliverable                              | Needs                         | Items |
 | ------ | ----------- | ---------------------------------------- | ----------------------------- | ----- |
@@ -67,6 +67,10 @@ Sections: 6 | Checklist items: 42
 | [ ]    | D01 T01 §5  | Settings windows                         | windows-host, display-session | 9     |
 | [ ]    | D01 T01 §9  | Six screensaver programs from one source | windows-host, display-session | 6     |
 | [ ]    | D01 T01 §12 | Dark screens, battery and sleep          | windows-host, display-session | 6     |
+| [ ]    | D01 T06 §1  | Speed and resource limits                | windows-host, display-session | 6     |
+| [ ]    | D01 T06 §2  | README, banner, pictures and docs        | windows-host, display-session | 6     |
+| [ ]    | D01 T06 §3  | Website where the six savers run         | none                          | 6     |
+| [ ]    | D01 T06 §4  | In step with the family                  | none                          | 5     |
 
 ### Phase 3: GPU scenes
 
@@ -168,6 +172,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/113 verified sections, 7 withdrawn, 6 ready to run now.
+Progress: 17/117 verified sections, 7 withdrawn, 6 ready to run now.
 
-Checklist: 140/887 items completed (includes Commit items).
+Checklist: 140/910 items completed (includes Commit items).
