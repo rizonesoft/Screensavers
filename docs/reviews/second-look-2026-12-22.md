@@ -355,3 +355,73 @@ LENS optimization: clean
 LENS design: findings
 HIGHEST: P2
 OVERALL: needs-attention
+
+## Round 6: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-22T02:49:32Z
+- Candidate: d3888c74b0f30cd90ad2038d08067adb38fb5106
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization, design
+- Lines: 58
+- Digest: 71a3c483aac05e69
+
+## adversarial: approve
+
+## integration: needs-attention
+
+1. **P3.** Clock retains the original hemisphere after a time-zone change. `design/screensavers.html:2039,2048,2255`
+
+   The page evaluates `south` once, while refreshing the local time every frame. Open Clock in London, change the system time zone to Johannesburg and leave the page running. The hands adopt the new local time while the moon retains its northern orientation.
+
+   Running the candidate's hemisphere expression in Node and changing `process.env.TZ` produced `Africa/Johannesburg 20 false`.
+
+## source-defect: needs-attention
+
+2. **P2.** Starfield doubles the specified Milky Way grid frequencies. `design/screensavers.html:465,475,481`
+
+   Path: Open Starfield with `#second` at time zero, when roll is zero.
+
+   Evidence: traced `uv.y` from 0 to 1 through `p=(uv*2.-1.)*vec2(aspect,1)-heading` and then `q=p*n`. The three grids span 300, 172 and 68 cells vertically. `design/SPEC.md:294` specifies 150, 86 and 34 cells per picture height. This also changes the number of candidate stars per unit area by a factor of four.
+
+## consistency: needs-attention
+
+3. **P3.** Release dependency rows exceed the repository's Markdown width limit. `todo/01-savers/TODO-04-release.md:37-38`
+
+   The changed rows contain 220 and 204 characters respectively. `AGENTS.md` limits Markdown table rows to 120 characters.
+
+## quality: needs-attention
+
+4. **P2.** The planned zero-strength regression cannot detect unconditional changes to the living picture. `todo/01-savers/TODO-03-living-scenes.md:1623`
+
+   Path: A painter developer accidentally changes an existing living colour or geometry expression while implementing the second look.
+
+   Evidence: traced the proposed comparison between the candidate at zero strength and that same candidate with its `secondLook` branches removed. An unconditional change survives in both versions. For example, change the living Clock face stop `#27486a` at `design/screensavers.html:2067` in both expressions and the comparison still passes. The separate approved-state check does not exercise that living face. This leaves the promised pixel preservation unproved.
+
+## optimization: approve
+
+## design: needs-attention
+
+5. **P2.** Clock's glow bypasses the required night dimming. `design/screensavers.html:2129-2144`
+
+   Path: Display Clock with `#second` at 22:30, one of the planned reference states.
+
+   Evidence: traced the black overlay at line 2130 followed by the additive glow using `lighter` at lines 2142-2143. The glow receives no night attenuation. `design/SPEC.md:276` requires the black overlay to cover the whole screen last, halving every displayed value at night. The ordering also conflicts with the requirement in `todo/01-savers/TODO-03-living-scenes.md:1897` to show the glow under the night's half light.
+
+6. **P3.** Drift's floating specks jump in brightness at the near-field boundary. `design/screensavers.html:1538-1540`
+
+   Follow a speck crossing 4.2 units from the eye. Immediately inside the boundary, `near` approaches zero and the interpolation approaches the original alpha. Immediately outside, `a*=1.35` applies. The resulting 35 percent brightness step defeats the otherwise smooth transition.
+
+Review limitation: I inspected the pinned diff and evaluated the camera and time-zone equations in Node. I did not render browser frames or measure GPU performance.
+
+LENS adversarial: clean
+LENS integration: findings
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+LENS design: findings
+
+HIGHEST: P2
+OVERALL: needs-attention

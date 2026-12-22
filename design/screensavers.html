@@ -1536,7 +1536,7 @@ function drift(t){
  void main(){vec3 B=vec3(22,12,15),p=r.xyz*B+vec3(.09*t+.5*sin(t*.11+e.x*9.),-.05*t*(.4+e.y),.04*t);p=mod(p,B)-vec3(11,17.5,15.6);
   vec4 v=view(p);gl_Position=v;float x=length(p-eye),s=res.y*(.0028+.006*pow(e.z,5.))/x*2.2;gl_PointSize=clamp(s,1.6,res.y*.012);
   a=min(1.,s*s/2.56)*smoothstep(1.,2.4,x)*exp(-x*.16)*(.4+.6*e.w);c=vec3(.28,.62,.68)*(.10+.5*focus(p,1.)*exp(p.y*.09));
-  if(secondLook>0.){float near=1.-smoothstep(1.2,4.2,x),big=res.y*(.010+.030*near*e.z);if(near>0.){gl_PointSize=max(gl_PointSize,big*near);a=mix(a,.055*smoothstep(.35,1.1,x),near);}else a*=1.35;}}`,
+  if(secondLook>0.){float near=1.-smoothstep(1.2,4.2,x),big=res.y*(.010+.030*near*e.z);a*=1.35;if(near>0.){gl_PointSize=max(gl_PointSize,big*near);a=mix(a,.055*smoothstep(.35,1.1,x),near);}}}`,
  HEAD+`in float a;in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*a*(1.-smoothstep(.15,1.,d))*.55,1);}`),{...cam,waves:sea.tex})
  gl.bindVertexArray(snowMesh.vao);gl.drawArraysInstanced(gl.POINTS,0,1,700)
  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
@@ -2036,7 +2036,7 @@ function hourLight(day){let i=0;while(day>=HOURS[i+1][0])i++;const a=HOURS[i],b=
 // 0 new, .5 full: from the new moon of 6 January 2000, 18:14 UTC, and the mean month. Right to within about half a day.
 const moonAge=d=>{const p=(d.getTime()/864e5-10962.7597)/29.530588853;return p-floor(p)}
 // South of the equator the moon is seen the other way up.
-const south=/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane|Lubumbashi|Luanda|Blantyre|Bujumbura|Kigali|Dar_es_Salaam|Nairobi|Kinshasa|Brazzaville)$|America\/(Argentina\/|(Buenos_Aires|Cordoba|Rosario|Catamarca|Jujuy|Mendoza|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Guayaquil|Sao_Paulo|Bahia|Recife|Fortaleza|Maceio|Belem|Santarem|Araguaina|Cuiaba|Campo_Grande|Manaus|Porto_Velho|Porto_Acre|Rio_Branco|Eirunepe|Noronha)$)|Asia\/(Jakarta|Pontianak|Makassar|Ujung_Pandang|Jayapura|Dili)$|Atlantic\/(South_Georgia|Stanley|St_Helena)$|Indian\/(Antananarivo|Mauritius|Reunion|Mayotte|Comoro|Mahe|Chagos|Christmas|Cocos|Kerguelen)$|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Pago_Pago|Samoa|Rarotonga|Tahiti|Marquesas|Gambier|Pitcairn|Easter|Noumea|Efate|Guadalcanal|Port_Moresby|Bougainville|Norfolk|Nauru|Funafuti|Wallis|Fakaofo|Enderbury|Kanton|Niue|Galapagos)$|Australia\/|Antarctica\/|Brazil\/|Chile\/|NZ)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
+const south=()=>/^(Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Lusaka|Maseru|Mbabane|Lubumbashi|Luanda|Blantyre|Bujumbura|Kigali|Dar_es_Salaam|Nairobi|Kinshasa|Brazzaville)$|America\/(Argentina\/|(Buenos_Aires|Cordoba|Rosario|Catamarca|Jujuy|Mendoza|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Guayaquil|Sao_Paulo|Bahia|Recife|Fortaleza|Maceio|Belem|Santarem|Araguaina|Cuiaba|Campo_Grande|Manaus|Porto_Velho|Porto_Acre|Rio_Branco|Eirunepe|Noronha)$)|Asia\/(Jakarta|Pontianak|Makassar|Ujung_Pandang|Jayapura|Dili)$|Atlantic\/(South_Georgia|Stanley|St_Helena)$|Indian\/(Antananarivo|Mauritius|Reunion|Mayotte|Comoro|Mahe|Chagos|Christmas|Cocos|Kerguelen)$|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Pago_Pago|Samoa|Rarotonga|Tahiti|Marquesas|Gambier|Pitcairn|Easter|Noumea|Efate|Guadalcanal|Port_Moresby|Bougainville|Norfolk|Nauru|Funafuti|Wallis|Fakaofo|Enderbury|Kanton|Niue|Galapagos)$|Australia\/|Antarctica\/|Brazil\/|Chile\/|NZ)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')
 function moonWindow(r,lam){
  const R=.150*r,y=.43*r,lx=cos(lam),ly=sin(lam),p=moonAge(now)
  g.save();g.translate(0,y)
@@ -2045,7 +2045,7 @@ function moonWindow(r,lam){
  g.save();g.beginPath();g.arc(0,0,R,0,TAU);g.clip()
  for(let i=0;i<14;i++){const a=i*2.399,q=R*sqrt((i+.5)/14);g.globalAlpha=.35+.6*((i*7)%5)/5;dot(q*cos(a),q*sin(a),max(.45,r*.0022*(1+(i%3)*.5)),'#fdf1d8')}g.globalAlpha=1
  const M=R*.70,full=g.createRadialGradient(-M*.3,-M*.3,0,0,0,M*1.1);full.addColorStop(0,'#fff6df');full.addColorStop(.7,'#ecd6ab');full.addColorStop(1,'#b8955f')
- if(south)g.rotate(PI);
+ if(south())g.rotate(PI);
  dot(0,0,M,'#1c2744')
  // The lit part: half the disc, and the edge between day and night as half an ellipse.
  const wax=p<.5,k=cos(TAU*p);g.beginPath();g.arc(0,0,M,-PI/2,PI/2,!wax);g.ellipse(0,0,M*abs(k),M,0,PI/2,-PI/2,wax?k>0:k<0);g.closePath();g.save();g.fillStyle=full;g.fill();g.clip()
@@ -2129,6 +2129,7 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  const day=hours+mins/60,night=day>=22||day<6?1:day>21+5/6?(day-21-5/6)*6:day<6+1/6?1-(day-6)*6:0
  if(night>0){g.globalAlpha=.5*night;g.fillStyle='#000';g.fillRect(-W,-H,2*W,2*H);g.globalAlpha=1}
  if(secondLook){
+  // Laid over the night's cover on purpose: the glow is light of its own and the night does not halve it.
   // Lume: as the day goes the marks and hands give back the light they took in. Brightest at dusk, still readable before dawn.
   const dark=ease01(18.2,20.4,sunHour)+1-ease01(5.2,7,sunHour),since=(sunHour+24-18.2)%24,k=min(1,dark)*(.62+.38*exp(-max(0,since-2.2)/3.5))
   if(k>0){
