@@ -298,3 +298,60 @@ LENS optimization: clean
 LENS design: findings
 HIGHEST: P2
 OVERALL: needs-attention
+
+## Round 5: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-22T02:47:07Z
+- Candidate: c17afa020670aa1dad8974aa6bea0e25d117883c
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization, design
+- Lines: 45
+- Digest: aa0bdb684f37b020
+
+## adversarial: approve
+
+## integration: approve
+
+## source-defect: needs-attention
+
+1. **P2.** Starfield scales exposure time instead of projected streak length. `design/screensavers.html:489-493`
+
+   Path: Open Starfield with `#second` at 1920 × 1080 and advance to 23 seconds, when warp speed reaches 7.6.
+
+   Evidence: ran `node` with the candidate's deterministic seed generation and projection equations. Instance 1576 in the 11-unit layer produced a living streak of 153.78 pixels and a second-look streak of 187.70 pixels, a ratio of 1.221. The required ratio is 1.35. Perspective projection makes the multiplier applied before projection underestimate the required length, contradicting `design/SPEC.md:294` and `todo/01-savers/TODO-03-living-scenes.md:1834`.
+
+## consistency: needs-attention
+
+2. **P3.** Release dependency rows still exceed the repository's Markdown width limit. `todo/01-savers/TODO-04-release.md:37-38`
+
+   Counting the characters in the candidate's two changed rows gives 220 and 204 characters. `AGENTS.md` limits every Markdown table row to 120 characters.
+
+## quality: needs-attention
+
+3. **P3.** The fish regression permits weaker behaviour than the design contract describes. `todo/01-savers/TODO-03-living-scenes.md:1631`
+
+   The proposed check accepts distances of 0.5 to 0.9 body lengths per beat for only eight fish in ten. `design/SPEC.md:292` describes measured distances of 0.52 to 0.86. A renderer producing 0.89 for every fish would pass the proposed distance check while exceeding the documented range.
+
+## optimization: approve
+
+## design: needs-attention
+
+4. **P2.** The Milky Way's three grids produce stars of the same physical radius. `design/screensavers.html:465-467,481`
+
+   Path: Open Starfield with `#second` at any normal preview resolution.
+
+   Evidence: traced the three `dust` calls with grid frequencies 150, 86 and 34. Both the distance from the star and its radius are multiplied by the grid frequency, which cancels in `exp(-d*d/(r*r))`. At 1080 pixels high, every grid therefore has the same 0.725-pixel Gaussian radius. The grids vary density and brightness, but `design/SPEC.md:294` requires three sizes.
+
+Review limitation: I evaluated the candidate's equations and inspected its source and consumers. I did not render browser frames.
+
+LENS adversarial: clean
+LENS integration: clean
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+LENS design: findings
+HIGHEST: P2
+OVERALL: needs-attention
