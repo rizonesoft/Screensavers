@@ -486,4 +486,47 @@ OVERALL: needs-attention
 
 ## Writer's notes
 
-- The two release rows of `todo/01-savers/TODO-04-release.md` stay wider than 120 characters. The table takes one cell a dependency list, has no form for a range, and both rows were already 148 and 132 wide before this work. Dropping a dependency to fit the width would let a release go out without that painter.
+- The two release rows of `todo/01-savers/TODO-04-release.md` stay wider than 120 characters. The table takes one cell a dependency list, has no form for a range, and both rows were already 139 and 123 wide before this work. Dropping a dependency to fit the width would let a release go out without that painter.
+
+## Round 8: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-22T02:56:26Z
+- Candidate: 0f909bcdcc5c56e55f42d90c1e6c5715dd5f0992
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization, design
+- Lines: 31
+- Digest: b2a1db39ea0e12a8
+
+## adversarial: approve
+
+## integration: approve
+
+## source-defect: needs-attention
+
+1. **P3.** Aurora adds red light between strong ray bundles. `design/screensavers.html:1848-1852` retains a `0.25` red contribution when `pack` is zero. Evaluate the shader at `y=1.05`, `pack=0` and positive `I`. The red contribution remains positive despite `design/SPEC.md:286` requiring red only over strong rays.
+
+## consistency: needs-attention
+
+2. **P3.** Two release dependency rows exceed the repository's Markdown width limit. `todo/01-savers/TODO-04-release.md:37-38` measures 220 and 204 characters respectively against the 120-character maximum in `AGENTS.md`. Reproduce with `awk '/^\|/ && length>120 {print NR,length}' todo/01-savers/TODO-04-release.md`.
+
+## quality: needs-attention
+
+3. **P3.** The transition regression accepts unrelated output. `tests/test_scene_reference.py:20-21` checks only that stdout contains something. Removing the `--transitions` branch from `tools/scene_reference.mjs:36-49` would make the generator emit the ordinary C header instead, and this test would still pass. The existing consumer at `tools/check_drift.py:548-556` expects JSON containing 27 specific transition timestamps.
+
+## optimization: approve
+
+## design: approve
+
+The review was read-only. Both scene-reference tests passed. Browser rendering and GPU timing were not independently verified.
+
+LENS adversarial: clean
+LENS integration: clean
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+LENS design: clean
+HIGHEST: P3
+OVERALL: needs-attention
