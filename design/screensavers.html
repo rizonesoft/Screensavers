@@ -489,6 +489,8 @@ const LIVESTAR_VS=`layout(location=0)in vec2 q;layout(location=1)in vec4 a;layou
   deep=smoothstep(2.,14.,z);float px=res.y*.5,mag=pow(b.x,11.);vec2 h=(proj(p)+heading)*px,e=(proj(p+vec3(0,0,speed*(.08+.07*b.w)*mix(1.,.10+1.25*smoothstep(3.6,7.4,speed),secondLook)))+heading)*px;
   vec2 d=h-e;len=length(d);vec2 ax=len>.001?d/len:vec2(1,0);
   float unit=res.y/1080.;rad=unit*mix(.62+.5*mag+min(2.4,(.5+2.2*mag)/z),.60+.62*mag+min(1.3,(.25+1.1*mag)/z),secondLook);
+  // However near it passes, a star at cruise moves by no more than its own breadth in one exposure. The bound opens with the warp.
+  if(secondLook>0.){len=min(len,2.*rad/max(1.-smoothstep(3.6,7.4,speed),.0001));e=h-ax*len;}
   float fade=(1.-smoothstep(far*.72,far,z))*smoothstep(.12,.7,z);
   lum=gain*1.25*fade*(.05+.42*b.x*b.x*b.x+9.*mag)*min(9.,1.+16./(z*z))/(1.+.055*len/rad);
   float k=b.y;tint=k<.16?vec3(1.,.56,.28):k<.34?vec3(1.,.84,.64):k<.66?vec3(.86,.92,1.):vec3(.46,.66,1.);
@@ -1332,8 +1334,8 @@ function drift(t){
   let sum=0,ty=0,tp=0,mv=[0,0,0];const base=yaw
   const see=(at,w)=>{if(w<=0)return;const a=Math.atan2(at[0],-at[2]),b=Math.atan2(at[1]+12,Math.hypot(at[0],at[2]));sum+=w;ty+=w*max(-.55,min(.55,a-base));tp+=w*max(-.16,min(.16,b-.14-pitch));for(let i=0;i<3;i++)mv[i]+=w*(at[i]-[0,-12,0][i])}
   for(const {kind:k,age} of chooseCompany(t)){
-   if(k.mode==='manta'){const m=mantaPose(age-1.2,t);if(m)see(m.at,ease01(17.3,31,age)*(1-ease01(41,54,age)))}
-   else if(k.mode==='turtle'){const m=turtlePose(age-1.2,t);if(m)see(m.at,ease01(41.3,68,age)*(1-ease01(112,140,age)))}
+   if(k.mode==='manta'){const m=mantaPose(age-1.2,t-1.2);if(m)see(m.at,ease01(17.3,31,age)*(1-ease01(41,54,age)))}
+   else if(k.mode==='turtle'){const m=turtlePose(age-1.2,t-1.2);if(m)see(m.at,ease01(41.3,68,age)*(1-ease01(112,140,age)))}
    else if(k.mode==='jelly'){const m=k.pods.map(p=>jellyPose(p,age-1.2,t-1.2,k.size).at);see([0,1,2].map(i=>m.reduce((a,p)=>a+p[i],0)/m.length),.55*ease01(10,40,age)*(1-ease01(140,170,age)))}}
   const n=max(1,sum);yaw+=.70*ty/n;pitch+=.63*tp/n;for(let i=0;i<3;i++)eye[i]+=[.34,.30,.34][i]*mv[i]/n
   eye[0]+=1.1*sin(t*.029);eye[2]+=-1.2+1.1*sin(t*.023+2)
@@ -2237,7 +2239,7 @@ document.onkeydown=e=>{
  if(e.target.matches('select,textarea'))return
  if(e.key==='Escape')closeScene()
  if(e.key==='l'||e.key==='L'){silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=silkLive?0:1;secondLook=0;force=true}
- if((e.key==='s'||e.key==='S')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){secondLook=1-secondLook;silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=1;force=true}
+ if((e.key==='s'||e.key==='S')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){secondLook=1-secondLook;silkLive=auroraLive=driftLive=starLive=glyphLive=clockLive=1;force=true}
  if(active<0)return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){active=(active+(e.key==='ArrowLeft'?5:1))%6;force=true}
  if(e.code==='Space'){e.preventDefault();pause()}

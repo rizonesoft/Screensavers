@@ -241,3 +241,60 @@ LENS optimization: clean
 LENS design: findings
 HIGHEST: P2
 OVERALL: needs-attention
+
+## Round 4: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-22T02:43:17Z
+- Candidate: 7458fc79a8a1cbba88dd2ca5902e0d6125aab086
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization, design
+- Lines: 45
+- Digest: 202e3196fedf7650
+
+## adversarial: approve
+
+## integration: approve
+
+## source-defect: needs-attention
+
+1. **P2.** Starfield still draws long streaks at cruise. `design/screensavers.html:489-498`
+
+   Path: Open `#second` at 1920 × 1080 and inspect Starfield at three seconds, a planned reference state.
+
+   Evidence: ran the candidate's deterministic seed generation and vertex projection equations in Node. At speed 2.807, 37 visible stars with brightness seed above 0.6 exceeded twice their diameter in projected streak length. Instance 1576 in the 11-unit layer measured 15.25 pixels long with a radius of 0.934 pixels. Scaling the exposure interval by 0.10 still permits long streaks close to the camera, contradicting `design/SPEC.md:294` and the acceptance criterion at `todo/01-savers/TODO-03-living-scenes.md:1834`.
+
+2. **P3.** Drift applies the camera delay inconsistently. `design/screensavers.html:1335-1337`
+
+   The manta and turtle receive delayed visit ages but current animation times. Their vertical movement therefore leads the specified 1.2-second tracking delay. Run `mantaPose(36.8,38)` and `mantaPose(36.8,36.8)` using the candidate functions. Their vertical positions are respectively −7.60833 and −7.55885. The jellyfish already receive both delayed arguments.
+
+## consistency: needs-attention
+
+3. **P3.** Release dependency rows exceed the repository's Markdown width limit. `todo/01-savers/TODO-04-release.md:37-38`
+
+   Read the two changed rows and count their characters excluding line endings. They measure 220 and 204 characters against the 120-character maximum in `AGENTS.md`.
+
+## quality: needs-attention
+
+4. **P3.** The fish regression requires every individual measurement to fail on the living renderer. `todo/01-savers/TODO-03-living-scenes.md:1631`
+
+   The planned assertion that “each number fails at `secondLook` 0” includes absence from the first and last frames. The living renderer already moves schools down by 26 units at those boundaries (`design/screensavers.html:1021-1024`). Reproduce by evaluating `sinkY` at ages 0 and 180 with `secondLook` disabled. The checklist demands a negative control that can retain valid existing behaviour.
+
+## optimization: approve
+
+## design: needs-attention
+
+5. **P3.** Holding S repeatedly switches the entire preview between modes. `design/screensavers.html:2240`
+
+   Open a scene and hold S past the keyboard repeat delay. Every repeated `keydown` reverses `secondLook`, leaving the final mode dependent on how long the key was held. Ignore repeated events for this toggle.
+
+LENS adversarial: clean
+LENS integration: clean
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+LENS design: findings
+HIGHEST: P2
+OVERALL: needs-attention
