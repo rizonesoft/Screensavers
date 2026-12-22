@@ -74,7 +74,7 @@ title: "TODO-03 -- Living scenes"
 | 39 | §39 | Living rain on the GPU | §37, T02 §5 | [ ] |
 | 40 | §40 | Living clock proved in the design page | §17 | [ ] |
 | 41 | §41 | The made clock in the CPU painter | §40, T01 §7 | [ ] |
-| 42 | §42 | The second look proved in the design page | §17, §21, §25, §33, §40 | [ ] |
+| 42 | §42 | The second look proved in the design page | §17, §21, §25, §33, §37, §40 | [ ] |
 | 43 | §43 | Folds and one light on Silk on the CPU | §20, §42 | [ ] |
 | 44 | §44 | Folds and one light on Silk on the GPU | §7, §42 | [ ] |
 | 45 | §45 | Aurora's rays, mist and boat on the CPU | §22, §42 | [ ] |
@@ -1620,7 +1620,7 @@ The operator asked on 2026-12-22 to be shown each saver improved over the plan, 
 2. Write the second frames. Done when: the check passes and catches every planted difference.
 3. Hold the operator's corrections in tests. Done when: each test fails with its cause put back.
 
-- [ ] Prove in `tests/test_second_look.py` that `secondLook` 0 changes nothing. Done when: one 640 x 360 frame of each of the six savers with the living strengths at 1 equals, with no channel different, the frame of the same page with every `secondLook` branch cut out by the test, so that later changes to the living savers do not count, `python3 design/check_preview.py --living` passes the living frames written before this section, and `python3 design/check_preview.py` passes its 22 states with `LIMITS` unchanged. Cheaper substitute: the approved states alone.
+- [ ] Prove in `tests/test_second_look.py` that `secondLook` 0 changes nothing, against pictures that do not come from the page under test. Done when: `python3 design/check_preview.py --living` passes, with `secondLook` 0, the living frames of all six savers that §17, §21, §25, §33, §37 and §40 committed, a changed living colour in any one of the six fails it, the page of the commit that brought the second look equals the page of `ea2d477` with no channel different in one 640 x 360 frame of each saver, both read from git, and `python3 design/check_preview.py` passes its 22 states with `LIMITS` unchanged. Cheaper substitute: the approved states alone.
 - [ ] Add a `SECOND` set beside `LIVING` in `design/check_preview.py`, read with `--second` and kept in `design/frames/second/`: Silk, Aurora and Starfield at 3, 38 and 140 seconds, Drift at 38, 140, 330 and 385, and Clock at 38 seconds at 10:08, 18:40 and 22:30. Done when: `--second --write` writes these sixteen and no other file, `STATES` and `LIVING` are unchanged, and `--second` passes with every planted difference caught. Cheaper substitute: more entries in `LIVING`.
 - [ ] Read the `SECOND` set in `tools/check_frames.py` beside `STATES`, for each painter that has a second look. Done when: the standard run names each second state as passed or as having no painter yet, a painter section of §43 to §51 that is stamped cannot have a second state without a painter, and a planted wrong second frame fails the run. Cheaper substitute: the savers' own scripts alone.
 - [ ] Pin the date and the time zone of Clock's states in `design/check_preview.py`. Done when: the three Clock states are equal on machines set to Johannesburg, London and Auckland. Cheaper substitute: whatever the machine has.

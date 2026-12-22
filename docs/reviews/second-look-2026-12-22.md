@@ -425,3 +425,65 @@ LENS design: findings
 
 HIGHEST: P2
 OVERALL: needs-attention
+
+## Round 7: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-22T02:52:45Z
+- Candidate: 99c1f8e64a4d169e99df8b46b2eadb025ff8d90d
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization, design
+- Lines: 46
+- Digest: 7ef140a08bbc784a
+
+## adversarial: approve
+
+## integration: needs-attention
+
+1. **P2.** Drift breaks the existing scene reference generator. `design/screensavers.html:1331`
+
+   Path: Developers regenerating scene vectors or running Drift's transition checks through `tools/check_drift.py:551`.
+
+   Evidence: ran `node tools/scene_reference.mjs --transitions` and `node tools/scene_reference.mjs`. Both exit 1 with `Error: const yaw=.20*sin`. The same transition generator supplied with the base revision's HTML exits 0.
+
+   `tools/scene_reference.mjs:24` extracts the camera equations using the original `const yaw` declaration. The candidate changes it to `let yaw`. Updating the extraction marker alone also leaves `secondLook` undefined in the generator's evaluation context.
+
+## source-defect: approve
+
+## consistency: needs-attention
+
+2. **P3.** Release dependency rows exceed the repository's Markdown width limit. `todo/01-savers/TODO-04-release.md:37-38`
+
+   Counting characters in the changed rows gives 220 and 204 respectively. `AGENTS.md` limits Markdown table rows to 120 characters. The added dependencies extend both violations.
+
+## quality: needs-attention
+
+3. **P2.** The planned zero-strength comparison cannot establish pixel preservation independently. `todo/01-savers/TODO-03-living-scenes.md:1623`
+
+   Path: A developer inadvertently changes an existing living painter while implementing the second look.
+
+   Evidence: traced the proposed comparison against the same candidate with its second-look branches removed. An unconditional alteration to the living Clock face colour at `design/screensavers.html:2067` survives in both versions. The separate existing `LIVING` mapping at `design/check_preview.py:39` currently contains only Silk, and the approved Clock states exercise a different painter.
+
+   The proposed comparison can therefore pass despite a changed living picture. An independent pre-change reference is needed for the preservation claim.
+
+## optimization: approve
+
+## design: approve
+
+Review limitation: I inspected the pinned diff and exercised the reference generator, camera equations and time-zone classification. I did not render browser frames or measure GPU performance.
+
+LENS adversarial: clean
+LENS integration: findings
+LENS source-defect: clean
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+LENS design: clean
+
+HIGHEST: P2
+OVERALL: needs-attention
+
+## Writer's notes
+
+- The two release rows of `todo/01-savers/TODO-04-release.md` stay wider than 120 characters. The table takes one cell a dependency list, has no form for a range, and both rows were already 148 and 132 wide before this work. Dropping a dependency to fit the width would let a release go out without that painter.

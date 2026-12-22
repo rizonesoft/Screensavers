@@ -10,7 +10,8 @@ function slice(begin,end){
 }
 const {cos,sin,sqrt,hypot,PI}=Math, TAU=PI*2
 const ref=runInNewContext([
-  'const {cos,sin,sqrt,pow,PI,min,max}=Math,TAU=2*PI',
+  // The approved scenes: the living clouds and the second look are off, so Starfield's flight is the approved one and Drift's eye does not follow the animals.
+  'const {cos,sin,sqrt,pow,PI,min,max}=Math,TAU=2*PI,starLive=0,secondLook=0',
   slice('let seed=12345','let g,W,H,S'),
   slice('const seeds=n=>','\n'),
   'for(let i=0;i<65536;i++)rand()',
@@ -21,7 +22,7 @@ const ref=runInNewContext([
   slice('const pulse=.5-.5*cos(wr*t)','cloudNoise??='),
   'return [dist,speed,roll,cx*w/h,cy,w/h]}',
   'function view(t,w,h){const fov=.6,aspect=w/h;',
-  slice('const yaw=.20*sin','seaMap(t)\n'),
+  slice('let yaw=.20*sin','seaMap(t)\n'),
   'return [...eye,...F,...R,...U,...sunW,...sunA,...cam.lens]}',
   ';({skySeeds,yellowlineSeeds,snowSeeds,starSeeds,kindSeeds,spectrum,KINDS,chooseCompany,flight,view})'
 ].join('\n'),{},{timeout:2000})
