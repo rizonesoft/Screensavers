@@ -348,6 +348,7 @@ Measured 2026-12-22 in Chromium's software renderer:
 
 - Strength 0 against the page before, 640 x 360: Drift at 3, 38, 140, 345 and 490 seconds and Silk, Aurora, Starfield and Glyphfall at 38 seconds equal in every pixel.
 - The way over 90 minutes for seeds 12345, 7, 99 and 2026: at most 2.11 m/s, 0.52 m/s², 9.21 degrees a second; at least 1.24 m from an outcrop and 2.38 m from the bare wall.
+- A film of 92 to 117 seconds at 30 frames a second, read at 320 x 180: two frames that follow one another differ by a mean of 1.96 steps and 3.55 at most, so there is no cut; no quarter of the screen changes its mean by over 1.25 of a step; nothing flashes.
 - Cost of a frame on two processor cores, no graphics card: 2.4 to 2.8 s at 160 x 90, 5 to 8 s at 960 x 540. Working out each colony's place once a frame took a third off it. On a graphics card it was not timed (§23).
 
 What was tried and dropped on the way, so that it is not tried again: a camera that turns to the next place as it leaves (it turned 14 degrees a second on arrival; the target now starts 13 seconds before the viewer); places held by a frame of their own with a fade between them (that is a transition); garden outcrops as free pillars (from the side they looked like cake stands; they are spurs of the reef now); a meadow as a flat-topped outcrop (a planter; it is now wide and runs into sand); glitter on the animals at night from fine noise (it read as white dust; it is now broad and slow); relief laid by one unrolled map over an outcrop (fur on its sides).
