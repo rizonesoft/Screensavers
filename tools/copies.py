@@ -4,8 +4,9 @@
     python3 tools/copies.py            each copy is the one the record names (nothing is asked of the network)
     python3 tools/copies.py --write    ask each owner, and write the record anew when every copy is the owner's
 
-The rows of kind "copy" in family.json say what is copied and from whom. A row with "repair": "machine" holds pictures,
-which a scheduled job may fetch again. Code is never fetched by a machine: a person takes it, tests it and pushes it.
+The rows of kind "copy" in family.json say what is copied and from whom. A row with "repair": "machine" holds PNG
+pictures, which a scheduled job may fetch again. Code is never fetched by a machine, and an SVG drawing is code too: it may
+hold a script. A person or a run takes those, tests them and pushes them.
 """
 import json
 import re
@@ -19,6 +20,7 @@ from common.shell import ROOT, facts
 
 RECORD = "site/copies.json"
 TEXTS = ("README.md", "AGENTS.md", "identity/README.md", "docs/savers.md")
+HERE = {"identity/README.md", "identity/icon.ico"}      # written here: words() and icon() look at them
 SIX = ("Silk", "Aurora", "Drift", "Starfield", "Glyphfall", "Clock")
 
 
@@ -42,6 +44,12 @@ def permitted():
     return {"family.json", RECORD} | {here for row in copies() if row.get("repair") == "machine" for here in row["files"]}
 
 
+def nobodys():
+    """Files among the copies that no row names."""
+    named = {here for row in copies() for here in files(row)}
+    return [f"{path}: no row of family.json names it" for folder in ("identity", "tools/common") for path in own(folder) if path not in named | HERE]
+
+
 def digests():
     return {here: sha256((ROOT / here).read_bytes()).hexdigest() if (ROOT / here).is_file() else None for row in copies() for here in files(row)}
 
@@ -50,13 +58,13 @@ def record():
     """The faults of the copies against the record."""
     said = {here: digest for row in json.loads((ROOT / RECORD).read_text())["copies"] for here, digest in row["files"].items()}
     has = digests()
-    return [f"{here}: {'not in the record' if here not in said else 'gone' if not has.get(here) else 'not the file of the record'}"
+    return nobodys() + [f"{here}: {'not in the record' if here not in said else 'gone' if not has.get(here) else 'not the file of the record'}"
             for here in sorted(said.keys() | has.keys()) if said.get(here) != has.get(here) or not has.get(here)]
 
 
 def write():
     """The record is written only from what the owners list now. Returns the faults, and then nothing was written."""
-    rows, faults, seen = [], [], set()
+    rows, faults, seen = [], nobodys(), set()
     for row in copies():
         commit, there = tree(row["owner"])
         pairs = files(row)
@@ -82,16 +90,16 @@ def write():
     before = {r["name"]: r for r in old.get("copies", [])}
     rows = [before[r["name"]] if before.get(r["name"], {}).get("files") == r["files"] and before[r["name"]]["owner"] == r["owner"] else r for r in rows]
     new = path.with_name(path.name + ".new")
-    new.write_text(json.dumps({"copies": rows, "on_github": old.get("on_github")}, indent=2) + "\n")
+    new.write_text(json.dumps({"copies": rows, "told": old.get("told")}, indent=2) + "\n")
     new.replace(path)
     return []
 
 
 def by_hand():
-    """GitHub takes the social picture from a person only. on_github is the digest of the one that was put there."""
-    put = json.loads((ROOT / RECORD).read_text()).get("on_github")
+    """GitHub takes the social picture from a person only. "told" is the digest of the last one the operator was asked to put there."""
+    told = json.loads((ROOT / RECORD).read_text()).get("told")
     now = sha256((ROOT / "identity/social-preview.png").read_bytes()).hexdigest()
-    return ["identity/social-preview.png changed: put it in the settings on GitHub and its digest in site/copies.json"] if put not in (None, now) else []
+    return [f"identity/social-preview.png changed: ask for it to be put in the settings on GitHub, then write {now} as told in site/copies.json"] if told != now else []
 
 
 def anchors(text):
@@ -105,7 +113,7 @@ def words():
     for name in TEXTS:
         text = (ROOT / name).read_text(encoding="utf-8")
         plain = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", text, flags=re.S))
-        asked = re.findall(r"\]\(<?([^)>\s]+)", plain) + [part.split()[0] for value in re.findall(r'\b(?:src|srcset|href)="([^"]+)"', plain) for part in unescape(value).split(",")]
+        asked = re.findall(r"\]\(<?([^)>\s]+)", plain) + re.findall(r"^ {0,3}\[[^\]]+\]: *<?([^>\s]+)", plain, re.M) + [part.split()[0] for value in re.findall(r'\b(?:src|srcset|href)="([^"]+)"', plain) for part in unescape(value).split(",")]
         for link in asked:
             if re.match(r"[a-z][a-z0-9+.-]*:|/", link):     # one that begins with / is the website's, and its build looks for it
                 continue

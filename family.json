@@ -166,20 +166,12 @@
       }
     },
     {
-      "name": "icon of the shortcuts",
+      "name": "icon of the program",
       "kind": "copy",
       "owner": "rizonesoft/ImpossibleIcons",
       "files": {
         "identity/icon-64.png": "icons/color/64/screensavers.png",
-        "identity/icon-256.png": "icons/color/256/screensavers.png"
-      }
-    },
-    {
-      "name": "icon of the site",
-      "kind": "copy",
-      "repair": "machine",
-      "owner": "rizonesoft/ImpossibleIcons",
-      "files": {
+        "identity/icon-256.png": "icons/color/256/screensavers.png",
         "identity/icon/icon.svg": "icons/apps/screensavers.svg",
         "identity/icon/icon-small.svg": "icons/apps/screensavers.24.svg",
         "identity/png/icon-256.png": "icons/color/256/screensavers.png"

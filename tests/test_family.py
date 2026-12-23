@@ -1,6 +1,7 @@
 """Each copy has one owner, each planted drift is named, and a machine repairs pictures only (D01 T06 §4)."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -17,7 +18,6 @@ import copies
 import drift
 from common import drift as kit
 
-NONE = {"identity/README.md", "identity/icon.ico"}  # written here, and checked by copies.words and copies.icon
 HEAD = "c" * 40
 
 
@@ -30,14 +30,19 @@ class Copies(unittest.TestCase):
     def test_each_file_has_one_owner(self):
         held = subprocess.run(["git", "ls-files", "identity", "tools/common"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
         named = [here for row in copies.copies() for here in copies.files(row)]
-        self.assertEqual(sorted(named), sorted(set(held) - NONE))
+        self.assertEqual(sorted(named), sorted(set(held) - copies.HERE))
+        self.assertEqual(copies.nobodys(), [])
 
     def test_a_machine_writes_no_code(self):
         for path in copies.permitted() - {"family.json", copies.RECORD}:
-            self.assertRegex(path, r"^identity/[\w/.-]+\.(png|svg)$")
+            self.assertRegex(path, r"^identity/[\w/.-]+\.png$")
 
     def test_what_is_here_is_in_step(self):
-        self.assertEqual((copies.record(), copies.words(), copies.by_hand()), ([], [], []))
+        self.assertEqual(copies.record(), [])
+
+    @unittest.skipIf(os.environ.get("REPAIR"), "prose is a person's to mend, and holds up no repair of a picture")
+    def test_the_texts_are_in_step(self):
+        self.assertEqual((copies.words(), copies.by_hand()), ([], []))
 
     def test_the_texts_say_when_to_push(self):
         for name in ("AGENTS.md", "docs/codex-runner-prompt.md", "docs/unattended-prompt.md"):
@@ -68,12 +73,13 @@ class Planted(unittest.TestCase):
         self.root = Path(place.name)
         self.there = {"art/a.png": b"new a", "art/b.png": b"new b", "kit/x.py": b"code"}
         rows = [{"name": "kit", "kind": "copy", "owner": "x/y", "folders": {"tools/kit": "kit"}},
-                {"name": "art", "kind": "copy", "repair": "machine", "owner": "x/y", "files": {"identity/a.png": "art/a.png", "identity/b.png": "art/b.png"}},
+                {"name": "art", "kind": "copy", "repair": "machine", "owner": "x/y", "files": {"identity/a.png": "art/a.png", "identity/b.png": "art/b.png", "identity/social-preview.png": "art/s.png"}},
                 {"name": "record", "kind": "record"}, {"name": "words", "kind": "words"}]
         self.put("family.json", json.dumps({"rows": rows, "about": {"homepage": "https://us.example"}, "links": [
             {"site": "https://art.example/", "kind": "assets"}, {"site": "https://game.example/", "kind": "program"}, {"site": None, "kind": "assets"}]}))
         for here, source in (("identity/a.png", "art/a.png"), ("identity/b.png", "art/b.png"), ("tools/kit/x.py", "kit/x.py")):
             self.put(here, self.there[source])
+        self.there["art/s.png"] = b"picture"
         self.put("identity/social-preview.png", b"picture")
         for name in copies.TEXTS:
             self.put(name, self.TEXT + "\n[here](#savers)\n")
@@ -147,7 +153,7 @@ class Planted(unittest.TestCase):
         self.assertEqual((code, found["art"]["state"], found["record"]["state"]), (2, "unreachable", "in step"))
 
     def test_words(self):
-        for add, said in (("[x](#nowhere)", "names no heading"), ("![x](gone.png)", "is not there"),
+        for add, said in (("[x][r]\n\n[r]: nowhere.md", "nowhere.md is not there"), ("[x](#nowhere)", "names no heading"), ("![x](gone.png)", "is not there"),
                           ('<source media="(prefers-color-scheme: dark)" srcset="identity/social-preview.png">', "stands for the dark theme")):
             with self.subTest(add):
                 self.put("README.md", self.TEXT + add)
@@ -158,8 +164,17 @@ class Planted(unittest.TestCase):
 
     def test_a_new_social_picture_is_told_to_a_person(self):
         record = json.loads((self.root / copies.RECORD).read_text())
-        self.put(copies.RECORD, json.dumps(record | {"on_github": "0" * 64}))
+        self.assertEqual(len(copies.by_hand()), 1)  # nobody was told of any
+        self.put(copies.RECORD, json.dumps(record | {"told": record["copies"][1]["files"]["identity/social-preview.png"]}))
+        self.assertEqual(copies.by_hand(), [])
+        self.there["art/s.png"] = b"another"
+        self.run_all(repair=True)
         self.assertEqual(len(copies.by_hand()), 1)
+
+    def test_a_file_that_no_row_names_is_refused(self):
+        self.put("identity/c.png", b"whose")
+        self.assertEqual(copies.record(), ["identity/c.png: no row of family.json names it"])
+        self.assertEqual(copies.write(), copies.record())
 
     def test_a_pin_that_left_main_is_named(self):
         self.put("sdk.json", json.dumps({"commit": HEAD}))
@@ -204,6 +219,9 @@ class Workflows(unittest.TestCase):
         for job, body in flow["jobs"].items():
             if body.get("permissions", self.READ) != self.RIGHTS[name].get(job, self.READ):
                 found.append(f"{job} has other rights")
+            needs = body.get("needs", [])
+            asked = set(re.findall(r"\bneeds\.([\w-]+)", json.dumps(body))) - set([needs] if isinstance(needs, str) else needs)
+            found += [f"{job} asks for {other}, which it does not need" for other in sorted(asked)]
         if name == "pages":
             deploy = flow["jobs"]["deploy"]
             if deploy.get("needs") != "build" or "refs/heads/main" not in deploy.get("if", ""):
@@ -236,6 +254,7 @@ class Workflows(unittest.TestCase):
             ("site", "  test:\n", "  test:\n    permissions: write-all\n"), ("pages", "    needs: build\n", ""),
             ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
             ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
+            ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, land]\n"),
             ("drift", "  group: drift\n", "  group: drift-${{ github.run_id }}\n"), ("drift", 'grep -vxFf "$RUNNER_TEMP/permitted"', "grep -v ."),
             ("drift", "      - if: needs.tests.result == 'success'\n        run: git push", "      - run: git push"),
             ("drift", 'git push origin "HEAD:$GITHUB_REF"', 'git push --force origin "HEAD:$GITHUB_REF"')):

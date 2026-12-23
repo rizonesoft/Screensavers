@@ -10,6 +10,9 @@ on:
       keep:        # keep the built site, for the job that publishes it
         type: boolean
         default: false
+      repair:      # a commit that only repairs pictures is not held up by prose that a person has to mend
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +41,8 @@ jobs:
         run: python3 tools/website.py --out build/site
       - name: The copies are those of the record
         run: python3 -m unittest -v tests.test_family tests.test_readme
+        env:
+          REPAIR: ${{ inputs.repair && '1' || '' }}
       - name: The savers are the program's, and none flashes
         run: python3 -m unittest -v tests.test_site
       - name: Browsers

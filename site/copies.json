@@ -33,19 +33,12 @@
       }
     },
     {
-      "name": "icon of the shortcuts",
+      "name": "icon of the program",
       "owner": "rizonesoft/ImpossibleIcons",
-      "commit": "f75f6a21090bbc597ff0b5f1d5e1a0abe6bffea2",
+      "commit": "d0a19d53f296c9531e0315d786d4adc8a20f19ae",
       "files": {
         "identity/icon-256.png": "d7f5f13f50f5f7e16d9989dec15015519834e8411707c16d1dc4aeb6438b0562",
-        "identity/icon-64.png": "ab03f9a28684d72ef5a5d7237ade5679d8e1f0800d6fed8ec6e37cc1183aa4fc"
-      }
-    },
-    {
-      "name": "icon of the site",
-      "owner": "rizonesoft/ImpossibleIcons",
-      "commit": "f75f6a21090bbc597ff0b5f1d5e1a0abe6bffea2",
-      "files": {
+        "identity/icon-64.png": "ab03f9a28684d72ef5a5d7237ade5679d8e1f0800d6fed8ec6e37cc1183aa4fc",
         "identity/icon/icon-small.svg": "1a39a45e4680632d705b2c18d912e9a8ff0237b64be077b82857778e794eec43",
         "identity/icon/icon.svg": "a4f11e368449ddb34fb0bf8136bc5cd1b63c3472aa03364363bcc4a28c347a7e",
         "identity/png/icon-256.png": "d7f5f13f50f5f7e16d9989dec15015519834e8411707c16d1dc4aeb6438b0562"
@@ -62,5 +55,5 @@
       }
     }
   ],
-  "on_github": null
+  "told": "bf141010521335dc18472836ca320d9136ed157eafc7e73e4171e19729a9b04b"
 }

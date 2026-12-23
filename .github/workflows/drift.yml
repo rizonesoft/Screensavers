@@ -107,6 +107,7 @@ jobs:
     uses: ./.github/workflows/site.yml
     with:
       commit: ${{ needs.repair.outputs.commit }}
+      repair: true
 
   land:
     needs: [repair, tests]
@@ -127,7 +128,7 @@ jobs:
         run: git push origin --delete "drift-repair/$GITHUB_RUN_ID"
 
   site:
-    needs: [look, repair, land]
+    needs: [look, repair, tests, land]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.land.result == 'success' && needs.tests.result == 'success' || needs.land.result == 'skipped' && needs.repair.result == 'success' && needs.look.outputs.publish) }}
     permissions:
       contents: read
@@ -156,4 +157,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: python3 tools/common/issue.py "$RUNNER_TEMP"/drift/drift-look/website.json "$RUNNER_TEMP"/drift/drift-repair/repair.json
+        run: |      # a report that did not come says that nobody knows, and then no issue is closed
+          for report in drift-look/website drift-repair/repair; do
+            mkdir -p "$RUNNER_TEMP/drift/${report%/*}"
+            test -s "$RUNNER_TEMP/drift/$report.json" || echo '[{"name": "website", "state": "unreachable", "faults": [], "repaired": [], "left": ["a report of the run did not arrive"]}]' > "$RUNNER_TEMP/drift/$report.json"
+          done
+          python3 tools/common/issue.py "$RUNNER_TEMP/drift/drift-look/website.json" "$RUNNER_TEMP/drift/drift-repair/repair.json"

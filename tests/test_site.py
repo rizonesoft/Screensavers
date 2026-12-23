@@ -1,5 +1,6 @@
 """The website runs the program's own savers, none of them flashes, and only the job that publishes may write."""
 
+import io
 import json
 import os
 import re
@@ -32,6 +33,7 @@ if HERE:
     import website
     from common import shell
     from common.test_common import Drift, Pages  # noqa: F401  the tests of the site kit
+    from PIL import Image
 
     class Site(Pages):
         build = staticmethod(website.build)
@@ -99,6 +101,21 @@ if HERE:
                 for saver, (name, *_) in enumerate(website.SAVERS):
                     with self.subTest(name):
                         self.assertEqual(self.film(None, saver, website.SEED, *size, 0, website.MOMENT, website.COLOUR, 1), (Path(folder) / f"{saver}.rgba").read_bytes())
+
+        def test_the_pictures_that_are_served_are_the_savers(self):
+            """The bytes at stills/<name>.jpg, which other repositories show too, against what the program draws."""
+            site = shell.Site(commit="0" * 40)
+            website.build(site)
+            files, (wide, high) = dict(site.finish()), website.STILL
+            drawn = [np.frombuffer(self.film(None, saver, website.SEED, wide, high, 0, website.MOMENT, website.COLOUR, 1), np.uint8)
+                     .reshape(high, wide, 4)[..., :3].astype(int) for saver in range(6)]
+            for saver, (name, *_) in enumerate(website.SAVERS):
+                with Image.open(io.BytesIO(files[f"stills/{name}.jpg"])) as served:
+                    served = np.asarray(served.convert("RGB")).astype(int)
+                off = [np.abs(served - picture).mean() for picture in drawn]
+                print(name, "as served is off by", round(float(off[saver]), 2))
+                self.assertLess(off[saver], 5, name)      # packing as JPEG costs the fine signs of Glyphfall 3.92, the most of the six
+                self.assertEqual(int(np.argmin(off)), saver, name)
 
         def test_a_page_that_draws_another_picture_is_found(self):
             given = (4, 12345, 320, 180, 3, 30, 0x248CFF, 1)
