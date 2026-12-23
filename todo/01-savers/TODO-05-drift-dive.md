@@ -109,6 +109,7 @@ The dive is in `design/screensavers.html` behind `driftLive`. Its sixteen pictur
 - [ ] Lose and restore the context at `driftLive` 1 in `tests/test_drift_dive.py`. Done when: after `WEBGL_lose_context` and its restore the state at 168 seconds equals the one before inside `LIMITS["drift"]`. Cheaper substitute: a reload.
 - [ ] Draw the dive in Firefox in `tests/test_drift_dive.py`. Done when: the states at 168, 986, 1306 and 2906 seconds draw with zero WebGL errors. Cheaper substitute: Chromium alone.
 - [ ] Keep the page's 24 program names in `tests/test_shaders.py`. Done when: the test names `variant` and `castProgram` as the only ways a second source is compiled. Cheaper substitute: a count by hand.
+- [ ] Say in `design/SPEC.md` "Pixel acceptance" that `--living` also holds Drift's sixteen dive states and how to read one saver's. Done when: the paragraph names both savers, their times and `--savers drift`. Cheaper substitute: the script's help text.
 - [ ] Commit: `design: the dive proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four and Drift's sixteen, and `python3 -m unittest tests.test_drift_dive tests.test_drift_life tests.test_shaders` passes and fails when `driftLive` is forced to 0.
