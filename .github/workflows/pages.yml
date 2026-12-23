@@ -1,0 +1,72 @@
+name: Site
+
+# The website is built from this commit, tested in three browsers, published and read back. It is never kept in git.
+on:
+  push:
+    branches: [main, "waiting/site*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. A run that waits gives way to a newer one, which holds it too. Only main is published.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SITE: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}   # the newest, so that a run started again never brings an old site back
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: python3 -m pip install --quiet -r requirements.txt "numpy==2.3.5"
+      - name: A compiler for the engine
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld && echo CLANG=clang-18 >> "$GITHUB_ENV"
+      - name: Build
+        run: python3 tools/website.py --out build/site
+      - name: The savers are the program's, and none flashes
+        run: python3 -m unittest -v tests.test_site
+      - name: Browsers
+        run: tools/common/browser/install.sh chromium firefox webkit
+      - name: Test what will be published
+        run: node tools/common/browser/check.mjs build/site --all
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+      - name: Read every file back
+        run: mkdir -p build/site && tar -xf artifact.tar -C build/site && python3 tools/drift.py --built build/site --live-only --wait 900

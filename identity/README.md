@@ -9,3 +9,5 @@ The banners and the social preview are copies from [rizonesoft/ImpossibleBrand](
 | `banner-light.png` | `README.md`, light | `7dc84311e81181b914b5380645ef10cc98503d73dfdac595b180796a4138f1e5` |
 | `banner-dark.png` | `README.md`, dark | `900ae7bd3afdd9db7e543828344f468043dc8bf9dfab99a7ab4119ba777c83e1` |
 | `social-preview.png` | GitHub settings, by hand | `bf141010521335dc18472836ca320d9136ed157eafc7e73e4171e19729a9b04b` |
+
+`icon/` and `png/` hold the same icon for the website, from [rizonesoft/ImpossibleIcons](https://github.com/rizonesoft/ImpossibleIcons). `site/copies.json` names the commit and the digest of each, with those of the site kit in `tools/common/`.

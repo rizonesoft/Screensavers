@@ -1,0 +1,17 @@
+/* What only this website has: the six panels and the full screen. Colours are those of style.css. */
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:28px;--open:clamp(32px,5vw,64px);--thin:2px;--round:6px;--panel:9px;--small:14px;--text:15px;--name:20px;--title:clamp(34px,5vw,56px);--dark:#000;--veil:#000c;--on-dark:#fff}
+.opening{padding-block:var(--open) var(--s6)}.opening h1{font-size:var(--title);letter-spacing:-.025em}
+.savers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--s6) var(--s5)}
+.stage{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:var(--panel);overflow:hidden;background:var(--dark);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.stage img,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.stage canvas{opacity:0}.moving .stage canvas{opacity:1}
+.stage:focus-visible{outline-offset:3px}
+.about{padding-top:var(--s3)}.about h2{font-size:var(--name)}.about p{margin:var(--s1) 0 0;color:var(--ink2)}
+.set{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-top:var(--s3);min-height:40px;color:var(--ink2);font-size:var(--text)}
+.set label{display:inline-flex;align-items:center;gap:var(--s2);min-height:40px;cursor:pointer}.set input[type=color]{width:44px;height:32px;padding:var(--thin);border:1px solid var(--field);border-radius:var(--round);background:var(--card);cursor:pointer}
+.set input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--acc);cursor:pointer}.play{min-width:84px}
+.about .why{font-size:var(--small);color:var(--mut)}.about .why:empty{display:none}.off{color:var(--ink2);margin:0 0 var(--s5)}
+@media(scripting:none){.play,.set label,#reset{display:none}}
+#full{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--dark);overflow:hidden;cursor:none}
+#full canvas{display:block;width:100%;height:100%}#full p{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);margin:0;padding:var(--s2) var(--s4);border-radius:var(--round);background:var(--veil);color:var(--on-dark);font-size:var(--text);opacity:0;pointer-events:none;width:max-content;max-width:90vw}
+#full.new p{opacity:1}
+@media(prefers-reduced-motion:no-preference){.stage canvas{transition:opacity .4s}#full p{transition:opacity .6s}}

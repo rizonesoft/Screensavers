@@ -1,0 +1,169 @@
+{
+  "name": "Screensavers",
+  "repository": "rizonesoft/Screensavers",
+  "line": "Six original screensavers in one program, drawn live and never filmed.",
+  "licence": "GPL-3.0-only",
+  "about": {
+    "description": "Six original screensavers for Windows in one program: Silk, Aurora, Drift, Starfield, Glyphfall and Clock. Every picture is drawn live.",
+    "homepage": "https://screensavers.impossibleos.co",
+    "topics": [
+      "c",
+      "clock",
+      "generative-art",
+      "impossible-os",
+      "procedural-generation",
+      "screensaver",
+      "screensavers",
+      "webassembly",
+      "win32",
+      "windows-11"
+    ]
+  },
+  "menu": [
+    [
+      "Savers",
+      "/"
+    ],
+    [
+      "Guides",
+      "/docs/"
+    ]
+  ],
+  "guides_line": "What the six are, how they keep quiet and what they ask of a computer.",
+  "guides": [
+    {
+      "file": "docs/savers.md",
+      "title": "The six savers",
+      "about": "What each one shows, its settings, how to leave it and when it rests."
+    }
+  ],
+  "links": [
+    {
+      "name": "Impossible OS",
+      "short": "OS",
+      "header": true,
+      "kind": "family",
+      "line": "A 64-bit operating system built from scratch, with a native Win32 API",
+      "site": "https://impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/impossible-os"
+    },
+    {
+      "name": "Impossible SDK",
+      "short": "SDK",
+      "header": true,
+      "kind": "family",
+      "line": "The small C kit that the programs are built with",
+      "site": "https://sdk.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleSDK"
+    },
+    {
+      "name": "Impossible Brand",
+      "short": "Brand",
+      "header": true,
+      "kind": "family",
+      "line": "The icons, cursors, logo, banners and wallpapers",
+      "site": "https://brand.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleBrand"
+    },
+    {
+      "name": "Impossible Fonts",
+      "short": "Fonts",
+      "header": true,
+      "kind": "family",
+      "line": "The system fonts, with the widths that documents expect",
+      "site": "https://fonts.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleFonts"
+    },
+    {
+      "name": "Impossible Iodine",
+      "short": "Iodine",
+      "header": false,
+      "kind": "family",
+      "line": "Every interface symbol, to search and to export",
+      "site": "https://iodine.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/Iodine"
+    },
+    {
+      "name": "Impossible Icons",
+      "short": "Icons",
+      "header": false,
+      "kind": "family",
+      "line": "The colour icons, drawn for every size from 16 to 256 pixels",
+      "site": "https://icons.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleIcons"
+    },
+    {
+      "name": "Impossible Cursors",
+      "short": "Cursors",
+      "header": false,
+      "kind": "family",
+      "line": "Pointers for Windows, Mac and Linux, sharp at every size",
+      "site": "https://cursors.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleCursors"
+    },
+    {
+      "name": "Impossible Wallpapers",
+      "short": "Wallpapers",
+      "header": false,
+      "kind": "family",
+      "line": "Desktop backgrounds in pairs, for the day and for the night",
+      "site": "https://wallpapers.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleWallpapers"
+    },
+    {
+      "name": "Impossible Sounds",
+      "short": "Sounds",
+      "header": false,
+      "kind": "family",
+      "line": "Three sets of system sounds, to hear and to download",
+      "site": "https://sounds.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleSounds"
+    },
+    {
+      "name": "Calculator",
+      "short": "Calculator",
+      "header": false,
+      "kind": "program",
+      "line": "A calculator",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Calculator"
+    },
+    {
+      "name": "Minesweeper",
+      "short": "Minesweeper",
+      "header": false,
+      "kind": "program",
+      "line": "A mine-finding puzzle whose boards never need a guess",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Minesweeper"
+    },
+    {
+      "name": "Sudoku",
+      "short": "Sudoku",
+      "header": false,
+      "kind": "program",
+      "line": "Sudoku with a generator, a solver and hints that explain themselves",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Sudoku"
+    },
+    {
+      "name": "Screensavers",
+      "short": "Screensavers",
+      "header": false,
+      "kind": "program",
+      "line": "Original screensavers in one program",
+      "site": "https://screensavers.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/Screensavers"
+    }
+  ],
+  "rows": [
+    {
+      "name": "website",
+      "kind": "live"
+    },
+    {
+      "name": "links",
+      "kind": "links"
+    }
+  ]
+}
