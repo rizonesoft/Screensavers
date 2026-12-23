@@ -19,6 +19,7 @@ title: "TODO-04 -- Impossible OS, endurance and release"
 - -> XREF: D01 T01 §9 -- the six programs that are packed
 - -> XREF: D01 T02 §15 -- the fall back that the long run tests
 - -> XREF: D01 T03 §4 -- the events that the flash rule covers
+- -> XREF: D01 T05 §34 -- ten hours of the dive, run with the soak tool of §2 under the flash rule of §3
 
 ## Outcome
 
@@ -34,8 +35,8 @@ title: "TODO-04 -- Impossible OS, endurance and release"
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
 | 1 | §1 | What Impossible OS needs from the savers | T01 §5, T01 §9 | [ ] |
-| 2 | §2 | Ten hours without a fault | T01 §12, T02 §15, T03 §5, T03 §6, T03 §7, T03 §8, T03 §9, T03 §10, T03 §11, T03 §15, T03 §16, T03 §43, T03 §44, T03 §45, T03 §46, T03 §47, T03 §48, T03 §49, T03 §50, T03 §51 | [ ] |
-| 3 | §3 | Safe for every pair of eyes | T03 §5, T03 §6, T03 §7, T03 §8, T03 §9, T03 §10, T03 §11, T03 §15, T03 §16, T03 §43, T03 §44, T03 §45, T03 §46, T03 §47, T03 §48, T03 §49, T03 §50, T03 §51 | [ ] |
+| 2 | §2 | Ten hours without a fault | T01 §12, T02 §15, T03 §5, T03 §6, T03 §7, T03 §8, T03 §9, T03 §10, T03 §11, T03 §15, T03 §16, T03 §43, T03 §44, T03 §45, T03 §46, T03 §49, T03 §50, T03 §51 | [ ] |
+| 3 | §3 | Safe for every pair of eyes | T03 §5, T03 §6, T03 §7, T03 §8, T03 §9, T03 §10, T03 §11, T03 §15, T03 §16, T03 §43, T03 §44, T03 §45, T03 §46, T03 §49, T03 §50, T03 §51 | [ ] |
 | 4 | §4 | Package, notices and the page | §1, §2, §3, T01 §9, T01 §12 | [ ] |
 | 5 | §5 | The operator's look | §4 | [ ] |
 

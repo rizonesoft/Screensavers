@@ -20,6 +20,7 @@ title: "TODO-01 -- Engine, CPU painters and Windows programs"
 - -> XREF: D01 T02 §1 -- the GPU painters of the same scenes
 - -> XREF: D01 T03 §1 -- what makes the scenes live
 - -> XREF: D01 T04 §1 -- what Impossible OS and a release need
+- -> XREF: D01 T05 §24 -- the dive in the CPU painter of §16
 
 ## Outcome
 
