@@ -14,13 +14,16 @@ Exit codes: 0 the pass counts (or the status is clean or filed), 1 it does not, 
 verdict: park the section and take other work.
 """
 import argparse
+import contextlib
 import datetime
+import functools
 import importlib.util
 import json
 import os
 import random
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -51,6 +54,7 @@ class Refused(Exception):
     pass
 
 
+@functools.cache
 def dispatcher():
     """scripts/review-dispatch.py as a module: its `run` bounds a reviewer and ends its whole process tree."""
     spec = importlib.util.spec_from_file_location("review_dispatch", ROOT / "scripts" / "review-dispatch.py")
@@ -70,7 +74,7 @@ def plain_png(path):
     data = path.read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise Refused(f"{path} is no PNG")
-    at, kept, pixels, size, bits, ended = 8, [data[:8]], b"", None, 0, False
+    at, kept, pixels, size, bits, ended = 8, [data[:8]], [], None, 0, False
     while at + 12 <= len(data) and not ended:
         length, kind = struct.unpack(">I4s", data[at:at + 8])
         chunk = data[at:at + 12 + length]
@@ -82,15 +86,18 @@ def plain_png(path):
             if interlaced or not bits or width * height > 7680 * 4320:
                 raise Refused(f"{path} is interlaced, of an unknown kind or larger than 7680 x 4320")
         if kind == b"IDAT":
-            pixels += chunk[8:-4]
+            pixels.append(chunk[8:-4])
         if kind in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"):
             kept.append(chunk)
         at, ended = at + 12 + length, kind == b"IEND"
     if ended and size:
-        most = size[1] * (1 + (size[0] * bits + 7) // 8)
+        row = 1 + (size[0] * bits + 7) // 8
+        most = size[1] * row
         try:
             inflate = zlib.decompressobj()
-            if len(inflate.decompress(pixels, most + 1)) == most and size[0] and size[1]:
+            rows = inflate.decompress(b"".join(pixels), most + 1)
+            # A whole stream ends in its check sum, and each row begins with one of PNG's five filters.
+            if most and inflate.eof and len(rows) == most and max(rows[::row]) < 5:
                 return size, b"".join(kept)
         except zlib.error:
             pass
@@ -101,8 +108,8 @@ def find_pairs(before, after):
     """[(place, [(before picture, after picture), ...])], sorted by place; a strip has 8 of them."""
     found = []
     for folder in (before, after):
-        if not folder.is_dir():
-            raise Refused(f"{folder} is no folder")
+        if folder.is_symlink() or not folder.is_dir():
+            raise Refused(f"{folder} is no plain folder")
         names = sorted(path.name for path in folder.iterdir())
         for name in names:
             if not NAME.fullmatch(name):
@@ -176,8 +183,8 @@ def read_reply(text, pairs, asked, question):
         tail = tail[:tail.index("ANSWERS:")]
     prefers, seen, new = {}, {}, []
     for line in head:
-        pair = re.fullmatch(r"PAIR (\d+): (?:([ab]) (?:much )?better|equal)", line)
-        gap = re.fullmatch(r"GAP (\d+): seen in (a|b|both|neither)", line)
+        pair = re.fullmatch(r"PAIR ([0-9]{1,3}): (?:([ab]) (?:much )?better|equal)", line)
+        gap = re.fullmatch(r"GAP ([0-9]{1,3}): seen in (a|b|both|neither)", line)
         if not pair and not gap:
             raise Refused(f"it has a line of another form: {line[:80]!r}")
         into, key, value = (prefers, pair[1], pair[2] or "equal") if pair else (seen, gap[1], gap[2])
@@ -190,7 +197,7 @@ def read_reply(text, pairs, asked, question):
         raise Refused("it does not answer every gap once")
     if tail != ["none"]:
         for line in tail:
-            gap = re.fullmatch(r"(?:- )?pair (\d+) (a|b|both): (\S.*)", line)
+            gap = re.fullmatch(r"(?:- )?pair ([0-9]{1,3}) (a|b|both): (\S.*)", line)
             if not gap or not 1 <= int(gap[1]) <= len(pairs):
                 raise Refused(f"it names a gap in another form: {line[:80]!r}")
             new.append((int(gap[1]), gap[2], gap[3][:300]))
@@ -224,6 +231,7 @@ def load_records(base, saver, painter):
             whole = (record["saver"], record["painter"], record["pass"], record["try"]) == \
                 (saver, painter, int(name[2]), int(name[3])) and \
                 record["verdict"] in ("better", "equal", "worse", "unavailable") and \
+                isinstance(record["closes"], list) and \
                 all((path / picture).is_file() for picture in record["pictures"]) and \
                 (record["verdict"] == "unavailable" or (record["pictures"] and record["pairs"] and
                  judge({k: p["better"] for k, p in enumerate(record["pairs"])}) == record["verdict"] and
@@ -238,23 +246,29 @@ def load_records(base, saver, painter):
     return records
 
 
+def counts(record):
+    """A pass counts when the picture is better, and an extra pass only when the gaps it named are seen no more."""
+    left = {gap["number"] for gap in record["asked"] if gap["seen"] in ("after", "both")}
+    return record["verdict"] == "better" and not (record["pass"] > NEEDED and left & set(record["closes"]))
+
+
 def standing(records):
     """What the tries of one painter add up to."""
-    counted = {r["pass"]: r for r in records if r["verdict"] == "better"}
+    counted = {r["pass"]: r for r in records if counts(r)}
     failed = {}
     gaps, number = {}, 0
     for record in records:
         if record["verdict"] == "unavailable":
             continue
-        counts = record["verdict"] == "better"
-        failed[record["pass"]] = failed.get(record["pass"], 0) + (not counts)
+        stays = record["verdict"] == "better"
+        failed[record["pass"]] = failed.get(record["pass"], 0) + (not counts(record))
         for gap in record["asked"]:
-            if counts and gap["seen"] in ("before", "neither"):
+            if stays and gap["seen"] in ("before", "neither"):
                 gaps.pop(gap["number"], None)
         for gap in record["new_gaps"]:
             number += 1
             # What was not better is taken out again, so only what the picture before already had stays with it.
-            if gap["seen"] in ("both", "after" if counts else "before"):
+            if gap["seen"] in ("both", "after" if stays else "before"):
                 gaps[number] = {"number": number, "place": gap["place"], "what": gap["what"], "pass": record["pass"]}
     spent = {n for n, tries in failed.items() if tries >= TRIES and n not in counted}
     used = set(counted) | spent
@@ -272,13 +286,16 @@ def standing(records):
 
 
 def load_filed(base, saver, painter):
+    """The gaps that have their section now. One whose section was taken away, withdrawn or renamed is open again."""
     path = base / saver / f"{painter}-filed.json"
     if not path.exists():
         return {}
     try:
-        return {int(number): str(ref) for number, ref in json.loads(path.read_text(encoding="utf-8")).items()}
+        filed = {int(number): str(ref) for number, ref in json.loads(path.read_text(encoding="utf-8")).items()}
     except (OSError, ValueError, AttributeError):
         raise Refused(f"{path} cannot be read") from None
+    rows = sections()
+    return {number: ref for number, ref in filed.items() if bears(rows.get(ref), saver, painter, number)}
 
 
 def state_of(now, filed):
@@ -296,29 +313,27 @@ def write_whole(path, text):
     os.replace(stage, path)
 
 
-class OneRun:
-    """The lock of one painter. The system lets go of it when its process ends, however it ends."""
+@contextlib.contextmanager
+def one_run(base, saver, painter, timeout):
+    """One run a painter, under the dispatcher's own lock: it names the reviewer's process group, so a run that was
+    killed outright does not let a second one start while its reviewer still lives. A run that is told to stop ends
+    its reviewer first, because the signal leaves through `run` of the dispatcher like any other failure."""
+    dispatch = dispatcher()
 
-    def __init__(self, saver, painter):
-        self.path = ROOT / "build" / f"enhancement-{saver}-{painter}.lock"
+    def stop(number, _):
+        sys.exit(128 + number)
 
-    def __enter__(self):
-        self.path.parent.mkdir(exist_ok=True)
-        self.file = open(self.path, "a+b")
-        try:
-            if os.name == "nt":
-                import msvcrt
-                self.file.seek(0)
-                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            self.file.close()
-            raise Refused("another pass of this painter is running") from None
-
-    def __exit__(self, *_):
-        self.file.close()
+    was = {name: signal.signal(name, stop) for name in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        dispatch.lock_section(base / saver / f"{painter}-passes.md", timeout)
+    except dispatch.Refused:
+        raise Refused("another pass of this painter is running") from None
+    try:
+        yield
+    finally:
+        dispatch._release_held()
+        for name, handler in was.items():
+            signal.signal(name, handler)
 
 
 def publish(base, record, pictures):
@@ -349,13 +364,15 @@ def ask_reviewer(reviewer, prompt, pictures, timeout):
     room, said = Path(tempfile.mkdtemp(prefix="pass-")), Path(tempfile.mkdtemp(prefix="pass-said-"))
     try:
         attached = []
+        # The dispatcher starts a reviewer in the repository. This one starts in the room, and is told so as well.
+        enter = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:], cwd=sys.argv[1]))"]
         for name, data in pictures:
             (room / name).write_bytes(data)
             attached += ["-i", str(room / name)]
         reply = said / "reply.txt"
         argv, stdin = dispatch.command(reviewer, executable, prompt, None, reply, timeout, reviewer.get("effort"))
         argv[2:2] = [*attached, "-C", str(room)]
-        _, problem = dispatch.run(argv, stdin, timeout, [said / "stdout.txt", reply])
+        _, problem = dispatch.run([*enter, str(room), *argv], stdin, timeout, [said / "stdout.txt", reply])
         if problem:
             return None, problem
         text = dispatch.decode_reply(reply.read_bytes()) if reply.is_file() else ""
@@ -438,15 +455,18 @@ def run_pass(args, base):
             record["verdict"] = judge({pair["place"]: pair["better"] for pair in record["pairs"]})
             record["pictures"] = sorted(kept)
     where = publish(base, record, kept if record["pictures"] else {})
+    counted = counts(record)
     print(f"{where.relative_to(ROOT) if where.is_relative_to(ROOT) else where}: {record['verdict']}"
           + (f" ({record['why']})" if record["why"] else ""))
     for pair in record["pairs"]:
         print(f"  {pair['place']}: {'equal' if pair['better'] == 'equal' else pair['better'] + ' is better'}")
+    if record["verdict"] == "better" and not counted:
+        print("  better, and the change stays, but a gap it names is still seen: the pass does not count yet")
     now = standing(load_records(base, args.saver, args.painter))
     if record["verdict"] == "unavailable" and now["silent"] % SILENT == 0:
         print(f"no verdict {now['silent']} times in a row: park the section on its reviewer and take other work")
         return 3
-    return 0 if record["verdict"] == "better" else 1
+    return 0 if counted else 1
 
 
 # Status and filing
@@ -474,7 +494,7 @@ def show_status(args, base):
         now = standing(records)
         state = state_of(now, filed)
         good = good and state in ("clean", "filed")
-        missed = sum(r["verdict"] != "better" for r in records)
+        missed = sum(not counts(r) for r in records)
         print(f"{saver} {painter}: {state}; {len(now['counted'])} passes count, {missed} tries do not"
               + (f", spent: {', '.join(map(str, sorted(now['spent'])))}" if now["spent"] else ""))
         for number, gap in now["gaps"].items():
@@ -489,14 +509,15 @@ def show_status(args, base):
     return 0 if good else 1
 
 
-def resolve(ref):
-    """A section of the todo tree, read by the tree's own reader."""
+def sections():
+    """Every section of the todo tree by its reference, read by the tree's own reader."""
     sys.path.insert(0, str(ROOT / "scripts" / "lib"))
     import todo_graph
-    rows = todo_graph.graph(ROOT)
-    if ref not in rows:
-        raise Refused(f"{ref} is no section of the todo tree")
-    return rows[ref]
+    return todo_graph.graph(ROOT)
+
+
+def bears(section, saver, painter, number):
+    return section is not None and not section.withdrawn and section.title.endswith(gap_title(saver, painter, number))
 
 
 def file_gap(args, base):
@@ -506,9 +527,8 @@ def file_gap(args, base):
     number, now = int(number), standing(load_records(base, args.saver, args.painter))
     if now["next"] is not None or number not in now["gaps"]:
         raise Refused(f"gap {number} is not one to file: --status says which are")
-    ending = gap_title(args.saver, args.painter, number)
-    if not resolve(ref).title.endswith(ending):
-        raise Refused(f"the title of {ref} does not end in {ending}")
+    if not bears(sections().get(ref), args.saver, args.painter, number):
+        raise Refused(f"{ref} is no section whose title ends in {gap_title(args.saver, args.painter, number)}")
     filed = load_filed(base, args.saver, args.painter) | {number: ref}
     write_whole(base / args.saver / f"{args.painter}-filed.json",
                 json.dumps({str(n): filed[n] for n in sorted(filed)}, indent=1, ensure_ascii=False) + "\n")
@@ -546,7 +566,7 @@ def main(argv=None):
         missing = [{"number": "pass", "since": "from"}.get(name, name) for name in wanted if not getattr(args, name)]
         if missing:
             raise Refused(f"it needs --{', --'.join(missing)}")
-        with OneRun(args.saver, args.painter):
+        with one_run(base, args.saver, args.painter, args.timeout):
             return file_gap(args, base) if args.filed else run_pass(args, base)
     except (Refused, review_pin.Refused, OSError, UnicodeDecodeError) as why:
         print(f"enhancement-pass: {why}", file=sys.stderr)

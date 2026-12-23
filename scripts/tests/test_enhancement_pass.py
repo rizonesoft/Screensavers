@@ -23,14 +23,21 @@ ep = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ep)
 
 
-def png(shade, size=(4, 3), extra=b""):
-    """A grey PNG of one shade, with any further chunks before its end."""
+def pixels(data):
+    """The rows of a PNG as they are stored, each behind its filter."""
+    at = data.index(b"IDAT")
+    return zlib.decompress(data[at + 4:-16])
+
+
+def png(shade, size=(4, 3), extra=b"", rows=None):
+    """A grey PNG whose first pixel has this shade and no two rows are alike, with a note before its end."""
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = b"".join(b"\0" + bytes([shade]) * size[0] for _ in range(size[1]))
+    rows = rows or b"".join(b"\0" + bytes((shade + 5 * x + 11 * y) % 256 for x in range(size[0]))
+                            for y in range(size[1]))
     note = chunk(b"tEXt", b"Comment\0" + extra) if extra else b""
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", *size, 8, 0, 0, 0, 0)) + note \
-        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+        + chunk(b"IDAT", rows if rows[:1] == b"\x78" else zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
 # A reviewer that sees what the real one sees: the pictures and the prompt. The picture after the change is the lighter
@@ -48,7 +55,7 @@ REVIEWER = textwrap.dedent('''\
     with open(os.environ["FAKE_LOG"], "a") as log:
         log.write(json.dumps({"argv": args, "prompt": prompt, "room": sorted(os.listdir(room)), "shade": shade,
                               "bytes": {f: open(os.path.join(room, f), "rb").read().hex() for f in os.listdir(room)},
-                              "pid": os.getpid()}) + "\\n")
+                              "pid": os.getpid(), "cwd": os.getcwd()}) + "\\n")
     mode = want.get("mode")
     if mode == "hang":
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
@@ -147,7 +154,16 @@ class Passes(unittest.TestCase):
         self.assertEqual(given["room"], names)
         for name, data in given["bytes"].items():
             self.assertNotIn(b"tEXt", bytes.fromhex(data), name)
+        self.assertEqual(given["cwd"], given["argv"][given["argv"].index("-C") + 1])
+        self.assertFalse(Path(given["cwd"]).is_relative_to(ROOT))
         newer = self.record("1-try-1")["after_is"]
+        for n, stem in ((1, "reef-660s"), (2, "turtle-346s")):
+            for side in "ab":
+                folder = self.dir / ("after" if side == newer[n - 1] else "before")
+                for k in ("",) if n == 1 else [f"-{k}" for k in range(1, 9)]:
+                    source = (folder / f"{stem}{k}.png").read_bytes()
+                    self.assertEqual(bytes.fromhex(given["bytes"][f"pair-{n}-{side}{k}.png"]),
+                                     source[:33] + source[source.index(b"IDAT") - 4:], (n, side, k))
         self.assertEqual([given["shade"][f"pair-2-{newer[1]}-{k}.png"] for k in range(1, 9)], list(range(201, 209)))
         self.assertEqual(given["shade"][f"pair-1-{newer[0]}.png"], 200)
         argv = given["argv"]
@@ -172,9 +188,13 @@ class Passes(unittest.TestCase):
             "no PNG": lambda: change(away, b"GIF89a"),
             "no whole PNG": lambda: change(away, whole[:-20]),
             "plain file": lambda: [(self.dir / away).unlink(), (self.dir / away).symlink_to(self.dir / "x")],
-            "no folder": lambda: shutil.rmtree(self.dir / "after"),
+            "no plain folder": lambda: [(self.dir / "after").rename(self.dir / "other"),
+                                        (self.dir / "after").symlink_to(self.dir / "other")],
+            "is no plain folder": lambda: shutil.rmtree(self.dir / "after"),
         }.items():
             with self.subTest(why):
+                if (self.dir / "after").is_symlink():
+                    (self.dir / "after").unlink()
                 self.shoot("reef-660s")
                 act()
                 self.assertEqual(self.go(1), 2)
@@ -184,7 +204,9 @@ class Passes(unittest.TestCase):
         short = whole.replace(struct.pack(">II", 4, 3), struct.pack(">II", 4, 9))
         head = short.index(b"IHDR")
         short = short[:head + 17] + struct.pack(">I", zlib.crc32(short[head:head + 17])) + short[head + 21:]
-        for data in (bytes(broken), short):
+        stream = zlib.compress(pixels(whole))
+        wrong = b"".join(b"\5" + bytes([200] * 4) for _ in range(3))
+        for data in (bytes(broken), short, png(200, rows=stream[:-4]), png(200, rows=wrong)):
             self.shoot("reef-660s")
             change(away, data)
             self.assertEqual(self.go(1), 2)
@@ -195,7 +217,8 @@ class Passes(unittest.TestCase):
     def test_half_an_answer_is_no_verdict(self):
         self.shoot("reef-660s", "turtle-346s")
         for spoil in (["PAIR 2.*", ""], ["PAIR 2", "PAIR 1"], ["^(PAIR 1.*)$", "\\1|PAIR 1: equal"],
-                      ["better", "nicer"], ["NEW GAPS:", ""], ["^none$", ""],
+                      ["better", "nicer"], ["PAIR 2", "PAIR " + "2" * 5000],
+                      ["NEW GAPS:", ""], ["^none$", ""],
                       ["END", ""], ["^none$", "the reef is flat"], ["^none$", "pair 3 a: far"], ["END", "END|and more"]):
             with self.subTest(spoil):
                 shutil.rmtree(self.records, ignore_errors=True)
@@ -222,12 +245,34 @@ class Passes(unittest.TestCase):
     def test_a_reviewer_that_hangs_is_ended_with_its_child(self):
         self.assertEqual(self.go(1, ("after",), "--timeout", 3, mode="hang"), 1)
         self.assertEqual(self.record("1-try-1")["why"], "timed out")
-        for pid in (self.given()[0]["pid"], int(Path(f"{self.log}.child").read_text())):
+        self.assert_gone(self.given()[0]["pid"], int(Path(f"{self.log}.child").read_text()))
+
+    def assert_gone(self, *pids):
+        for pid in pids:
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline and Path(f"/proc/{pid}/stat").exists() \
                     and Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z":
                 time.sleep(.05)
             self.assertFalse(Path(f"/proc/{pid}/cmdline").exists() and Path(f"/proc/{pid}/cmdline").read_bytes())
+
+    def test_a_run_that_is_told_to_stop_ends_its_reviewer(self):
+        os.environ["FAKE_WANT"] = json.dumps({"mode": "hang"})
+        run = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "enhancement-pass.py"), "--records",
+                                str(self.records), "--saver", "drift", "--painter", "gpu", "--writer", "claude",
+                                "--pass", "1", "--subject", "x", "--trial", "--before", str(self.dir / "before"),
+                                "--after", str(self.dir / "after")], start_new_session=True)
+        try:
+            child, deadline = Path(f"{self.log}.child"), time.monotonic() + 30
+            while time.monotonic() < deadline and not (child.exists() and child.read_text()):
+                time.sleep(.05)
+            run.terminate()
+            self.assertEqual(run.wait(20), 143)
+        finally:
+            run.kill()
+            run.wait()
+        self.assert_gone(self.given()[0]["pid"], int(child.read_text()))
+        self.assertFalse(self.records.exists() and list(self.records.rglob("record.json")))
+        self.assertEqual(self.go(1, ("after",), "--trial"), 0, self.said)
 
     def test_a_broken_pin_and_a_reviewer_without_pictures_are_refused(self):
         with unittest.mock.patch.object(ep.review_pin, "faults", return_value=["the pin is broken so"]):
@@ -257,7 +302,11 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.go(4, ("after",), "--closes", 9), 2)
         self.assertEqual(self.go(4, ("equal",), "--closes", 1, gaps={"1": "before"}), 1)
         self.assertEqual(self.status()[:2], (1, "extra 1 of 5"), "a try that does not count closes nothing")
-        self.assertEqual(self.go(4, ("after",), "--closes", 1, gaps={"1": "before"}), 0)
+        self.assertEqual(self.go(4, ("after",), "--closes", 1, gaps={"1": "both"}, new=[(1, "after", "a glare")]), 1)
+        self.assertIn("still seen", self.said)
+        self.assertEqual(self.status()[1], "extra 1 of 5", "an extra pass counts when its gaps are closed")
+        self.assertIn("a glare", self.status()[2], "what is better stays, and what came with it too")
+        self.assertEqual(self.go(4, ("after",), "--closes", 1, gaps={"1": "before", "3": "neither"}), 0, self.said)
         self.assertEqual(self.status()[:2], (0, "clean"))
         self.assertEqual(self.go(5), 2)
 
@@ -280,8 +329,11 @@ class Passes(unittest.TestCase):
 
     def test_what_is_open_after_eight_passes_is_filed(self):
         self.go(1, new=[(1, "both", "flat sand"), (1, "after", "a hard shade")])
-        for n in range(2, 9):
-            self.assertEqual(self.go(n, ("after",), *(("--closes", 1) if n > 3 else ())), 0, self.said)
+        for n in range(2, 4):
+            self.assertEqual(self.go(n), 0, self.said)
+        for n in range(4, 9):
+            for _ in range(3):
+                self.assertEqual(self.go(n, ("equal",), "--closes", 1), 1, self.said)
         self.assertEqual(self.go(9), 2)
         self.assertEqual(self.status()[:2], (1, "file"))
         self.assertIn("(drift gpu gap 2)", self.status()[2])
@@ -289,12 +341,21 @@ class Passes(unittest.TestCase):
             self.assertIn("todo/x.md §50 bears its name", self.status()[2])
         self.assertEqual(self.call("--filed", 1, "D01 T05 §1")[0], 2, "its title does not name the gap")
         self.assertEqual(self.call("--filed", 1, "D01 T99 §1")[0], 2)
-        for n in (1, 2):
-            with unittest.mock.patch.object(ep, "resolve", return_value=unittest.mock.Mock(title=f"Sand (drift gpu gap {n})")):
+        rows = {f"D01 T05 §{50 + n}": unittest.mock.Mock(title=f"Sand (drift gpu gap {n})", withdrawn=False)
+                for n in (1, 2)}
+        with unittest.mock.patch.object(ep, "sections", return_value=rows):
+            for n in (1, 2):
                 self.assertEqual(self.call("--filed", n, f"D01 T05 §{50 + n}")[0], 0)
-            self.assertEqual(self.status()[:2], ((1, "file") if n == 1 else (0, "filed")))
-        self.assertIn("[D01 T05 §51]", self.status()[2])
-        self.assertIn("the saver is done when", self.status()[2])
+                self.assertEqual(self.status()[:2], ((1, "file") if n == 1 else (0, "filed")))
+            self.assertIn("[D01 T05 §51]", self.status()[2])
+            self.assertIn("the saver is done when", self.status()[2])
+            rows["D01 T05 §51"].withdrawn = True
+            self.assertEqual(self.status()[:2], (1, "file"))
+            rows["D01 T05 §51"].withdrawn = False
+            rows["D01 T05 §52"].title = "Another thing"
+            self.assertEqual(self.status()[:2], (1, "file"))
+            del rows["D01 T05 §52"]
+            self.assertEqual(self.status()[:2], (1, "file"))
 
     def test_eight_spent_passes_leave_something_to_file(self):
         for n in range(1, 9):
@@ -327,7 +388,7 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.go(1), 0)
 
     def test_two_runs_of_one_painter_do_not_meet(self):
-        with ep.OneRun("drift", "gpu"):
+        with ep.one_run(self.records, "drift", "gpu", 60):
             self.assertEqual(self.go(1), 2)
             self.assertIn("is running", self.said)
         self.assertEqual(self.go(1), 0)
@@ -375,13 +436,12 @@ class Commits(unittest.TestCase):
 
 class Owners(unittest.TestCase):
     def test_every_painter_has_one_section_that_runs_its_passes(self):
-        ep.resolve("D01 T01 §1")
-        rows = sys.modules["todo_graph"].graph(ROOT)
+        rows = ep.sections()
         for (saver, painter), ref in ep.OWNERS.items():
             with self.subTest(ref):
                 body = rows[ref].body
                 self.assertIn("scripts/enhancement-pass.py", body)
-                self.assertRegex(body, f"--saver {saver}( --painter {painter})?")
+                self.assertRegex(body, f"--saver {saver} --painter {painter}\\b")
 
 
 if __name__ == "__main__":
