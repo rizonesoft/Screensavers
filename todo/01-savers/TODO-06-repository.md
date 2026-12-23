@@ -136,14 +136,16 @@ The six run live in the page from `engine/`, compiled to WebAssembly, so the web
 
 ## 4. In step with the family
 
-Operator, 2026-12-22: "everything should be kept in sync, and there should be no drift. So implement the mechanisms for this. We also need to implement mechanisms for doc and GitHub pages drift." Impossible SDK owns the shared check and repair; this section runs it here and gives it what only this repository has.
+> **Started:** 2026-12-23T20:45Z
 
-The operator, 2026-12-23: "please make sure that all repos push promptly when it is safe or appropriate."
+Operator, 2026-12-22: "everything should be kept in sync, and there should be no drift. So implement the mechanisms for this. We also need to implement mechanisms for doc and GitHub pages drift." The operator, 2026-12-23: "please make sure that all repos push promptly when it is safe or appropriate."
+
+**Corrected 2026-12-23:** The shared check and repair is `tools/common/drift.py` of the site kit, which §3 copied from Impossible Icons, and not a tool of the SDK. It reads the `rows` of `family.json`, and only the website and the links have a row today. The icons come from Impossible Icons now, and the banners stay with Impossible Brand. Brand is the maker of `identity/`'s banners at `identity/programs/screensavers/`. README and docs are written by hand here, so there is no made part of them to renew until §2: what a check can hold is their pictures, links and names. The program's own Build tests the program, so a repair may only touch what the website, the README and the desktop shortcuts show.
 
 **Phase:** 0
 **Needs:** none
 **Surface:** no
-**Threat model:** a copy that nobody updated; a repair that would overwrite prose; a source that cannot be reached; work that only one computer holds.
+**Threat model:** a copy that nobody updated; a repair that would overwrite prose; a source that cannot be reached; work that only one computer holds; code or a file of another repository that a scheduled job runs or puts on `main`; two repairs at once, and a repair of an older `main`; a pull that changes the program without its Build.
 
 **Build order:**
 
@@ -151,13 +153,17 @@ The operator, 2026-12-23: "please make sure that all repos push promptly when it
 2. Find drift. Done when: each planted drift is named.
 3. Repair it. Done when: what is generated is repaired without a hand.
 
-- [ ] List what is copied here with its source and commit: SDK pin, kits, banners, icons, family links. Done when: the check fails for a copy that is not in the list. Cheaper substitute: a paragraph.
-- [ ] Check README, pictures, docs, settings, the live site and its six savers against the program in the build and in GitHub's. Done when: one planted drift of each fails by name. Cheaper substitute: a check of links.
-- [ ] Repair generated parts on a schedule with the kit's workflow. Done when: planted drift is committed and published again, and prose is left alone and becomes an issue. Cheaper substitute: a mail.
-- [ ] Write in `AGENTS.md` and `docs/codex-runner-prompt.md` when to push: at each stamp, at the latest when the oldest commit is 4 hours old or there are 15, and a refused push is repaired before new work. Done when: both say it. Cheaper substitute: a habit.
+- [ ] List what is copied here with its owner in the `rows` of `family.json`: `tools/common/`, the icons and the site's icon files from Impossible Icons, the three banners from Impossible Brand, the family, the box on GitHub, the SDK pin and the kits. Done when: `tests/test_family.py` reads the files that git holds under `identity/`, `tools/common/` and the kits' own list, and fails for one that no row and no list names. Cheaper substitute: a paragraph.
+- [ ] Keep one record of the digests, `site/copies.json`, made by `tools/copies.py` from the rows. Done when: `python3 tools/copies.py` exits 1 for a changed copy, `--write` renews the record after a repair, and `tests/test_readme.py` and `tests/test_site.py` read their digests there. Cheaper substitute: two lists.
+- [ ] Check what is no copy in `tools/copies.py`: the pictures and links that `README.md`, `AGENTS.md` and `docs/*.md` name exist, `sdk.json` names a commit that is on `main` of Impossible SDK, each file of `.conclave/kits.json` has its digest, and `identity/icon.ico` shows the picture of `identity/icon-256.png` and `-64.png`. Done when: one planted drift of each fails by name. Cheaper substitute: a check of links.
+- [ ] Compare the live site and its six savers with `main` in GitHub. Done when: `tools/drift.py --built build/site` compares every served file, `engine.wasm` and the still pictures with the ones built from `main`, and one planted old file fails by name. Cheaper substitute: a look at the page.
+- [ ] Repair every six hours with `.github/workflows/drift.yml`, on the model of Impossible Icons. Done when: a changed copy is fetched, tested, put on `main` without force and published, prose is never written, what a machine may not repair becomes one issue that closes by itself, a source that cannot be reached changes nothing, the job that runs the copied code can write nothing, and `tests/test_family.py` refuses a workflow in which it can. Cheaper substitute: a mail.
+- [ ] Prove the repair on a planted drift. Done when: a run of the workflow on GitHub finds nothing on a `main` in step, and in a test the repair of a planted old copy gives the owner's bytes, a new record and a site that builds, while a planted change of prose stays as it was and is named. Cheaper substitute: reading the workflow.
+- [ ] Write in `AGENTS.md`, `docs/codex-runner-prompt.md` and `docs/unattended-prompt.md` when to push: at each stamp, at the latest when the oldest commit is 4 hours old or there are 15, and a refused push is repaired before new work. Done when: all three say it. Cheaper substitute: a habit.
+- [ ] Put the description, the address and the topics of `family.json` in the box on GitHub with `python3 tools/drift.py --about`. Done when: the row `about` is in step. Cheaper substitute: the old line.
 - [ ] Commit: `tools: in step with the family`
 
-**Test checkpoint:** `python3 -m unittest tests.test_family` exits 0 on this repository and its live address, and each planted drift fails by name.
+**Test checkpoint:** `python3 -m unittest tests.test_family tests.test_readme tests.test_site` exits 0, `python3 tools/copies.py` exits 0, and `python3 tools/drift.py --built build/site` exits 0 with every row in step against the live address.
 
 ## Verification
 
