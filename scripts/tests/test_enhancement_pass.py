@@ -3,6 +3,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import random
@@ -339,8 +340,8 @@ class Passes(unittest.TestCase):
         reviewer = self.given()[0]["pid"]
         try:
             with unittest.mock.patch.object(tempfile, "tempdir", str(self.dir)):
-                for painter in ("gpu", "cpu"):
-                    self.assertEqual(self.go(1, ("after",), "--trial", "--painter", painter), 2)
+                for painter, trial in itertools.product(("gpu", "cpu"), (["--trial"], [])):
+                    self.assertEqual(self.go(1, ("after",), "--painter", painter, *trial), 2)
                     self.assertIn("is running", self.said)
         finally:
             os.killpg(os.getpgid(reviewer), signal.SIGKILL)

@@ -539,14 +539,14 @@ def run_pass(args, base):
     if any(new & seen for old, seen in judged if counts(old)) or new <= set().union(*(seen for _, seen in judged)):
         raise Refused("these pictures were judged already, whatever they are called now: "
                       "take them again after the change")
-    text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked), shown, args.timeout, base / args.saver)
+    text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked), shown, args.timeout, args.records / args.saver)
     gaps = [[gap["number"], gap["place"]] for gap, _ in asked]
     said = work_out(text, seed, changed, gaps)
     # Asked apart, once the verdict stands, so nothing in the question can colour it.
     answer = unanswered = None
     if question and said["verdict"] != "unavailable":
         answer, unanswered = ask_reviewer(
-            reviewer, fill_question(question, newest), newest, args.timeout, base / args.saver)
+            reviewer, fill_question(question, newest), newest, args.timeout, args.records / args.saver)
     record = {
         "saver": args.saver, "painter": args.painter, "pass": args.number,
         "try": 1 + max((old["try"] for old in records if old["pass"] == args.number), default=0),
@@ -668,7 +668,7 @@ def main(argv=None):
         missing = [{"number": "pass", "since": "from"}.get(name, name) for name in wanted if not getattr(args, name)]
         if missing:
             raise Refused(f"it needs --{', --'.join(missing)}")
-        with one_run(base / args.saver):
+        with one_run(args.records / args.saver):  # a trial and a counted run of one saver do not meet either
             return file_gap(args, base) if args.filed else run_pass(args, base)
     except (Refused, review_pin.Refused, OSError, UnicodeDecodeError) as why:
         print(f"enhancement-pass: {why}", file=sys.stderr)
