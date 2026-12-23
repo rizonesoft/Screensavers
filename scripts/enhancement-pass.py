@@ -419,7 +419,8 @@ def publish(base, record, pictures):
 # The run
 
 # What starts the reviewer, in the room and not in the repository as the dispatcher would. It holds the saver's lock as
-# long as the reviewer runs, and ends the reviewer's whole group itself when the run that should have done so is no longer there.
+# long as the reviewer runs, and ends the reviewer's whole group itself when
+# the run that should have done so is no longer there.
 ENTER = """
 import fcntl, os, signal, subprocess, sys
 folder, room, timeout, *reviewer = sys.argv[1:]
