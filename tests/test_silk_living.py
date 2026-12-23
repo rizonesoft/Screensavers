@@ -25,6 +25,10 @@ def run_preview(*args):
         return preview.main()
 
 
+# A lost context is drawn again once it is back, so a picture counts only while the page has one.
+DRAWN = "!force && !!gl && !gl.isContextLost()"
+
+
 class Selection(unittest.TestCase):
     def test_mapping(self):
         approved = {
@@ -145,7 +149,7 @@ class Browser(unittest.TestCase):
             time=38; active=0; stage.hidden=false; force=true; largest=[7680,4320]
         })""")
         page.goto((preview.HERE / "screensavers.html").as_uri() + fragment)
-        page.wait_for_function("!force && !!gl")
+        page.wait_for_function(DRAWN)
         return page
 
     def capture(self, page, t, live):
@@ -323,7 +327,7 @@ class Browser(unittest.TestCase):
             for step, live in enumerate([1, 0] if fragment else [0, 1, 0]):
                 if step:
                     page.keyboard.press("l")
-                page.wait_for_function("!force")
+                page.wait_for_function(DRAWN)
                 self.assertEqual(page.evaluate("silkLive"), live)
                 state = "silk-living-38" if live else "silk-38"
                 self.assertIsNone(
@@ -333,6 +337,52 @@ class Browser(unittest.TestCase):
                         image(io.BytesIO(page.screenshot())),
                     )
                 )
+
+    def lose_in(self, call):
+        # The browser may take the context away between any two calls of a frame: every later answer is then null.
+        page = self.scene()
+        page.evaluate(
+            """call => {
+                const loss = gl.getExtension('WEBGL_lose_context'), real = gl[call]
+                programs = {}; pools.clear()
+                window.stage_ = 'waiting'
+                glc.addEventListener('webglcontextlost', () => setTimeout(() => loss.restoreContext()), {once: true})
+                glc.addEventListener('webglcontextrestored', () => window.stage_ = 'restored', {once: true})
+                gl[call] = function(...args) {
+                    gl[call] = real
+                    loss.loseContext()
+                    return real.apply(gl, args)
+                }
+                force = true
+            }""",
+            call,
+        )
+        page.wait_for_function("stage_ === 'restored' && " + DRAWN, timeout=45000)
+        got = image(io.BytesIO(page.screenshot()))
+        self.assertIsNone(preview.compare("silk", self.references["silk-38"], got))
+
+    def test_lost_while_compiling(self):
+        self.lose_in("compileShader")
+
+    def test_lost_while_linking(self):
+        self.lose_in("linkProgram")
+
+    def test_lost_while_making_targets(self):
+        self.lose_in("createFramebuffer")
+
+    def test_lost_while_asking_limits(self):
+        self.lose_in("getParameter")
+
+    def test_lost_while_drawing(self):
+        self.lose_in("drawArrays")
+
+    def test_shader_error_is_loud(self):
+        page = self.scene()
+        said = page.evaluate("""() => {
+            try { present(() => program('broken', FULL, HEAD + 'void main(){ nothing; }')) }
+            catch (e) { return e.message }
+        }""")
+        self.assertRegex(said or "", r"^broken: .*nothing")
 
     def test_firefox(self):
         with self.play.firefox.launch(

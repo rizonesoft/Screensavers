@@ -214,10 +214,14 @@ let quality=1,slow=0
 function pace(ms){slow=slow*.94+ms*.06;if(slow>24&&quality>.5){quality=max(.5,quality-.15);slow=14}}
 function present(draw){
  const k=active<0?1:quality,w=max(2,Math.round(W*k)),h=max(2,Math.round(H*k))
- if(!gl||gl.isContextLost()){bg('#02060d');g.fillStyle='#aabed0';g.font='15px Selenium';if(!gl)g.fillText('This scene needs WebGL 2.',20,34);return}
+ const waiting=()=>{bg('#02060d');g.fillStyle='#aabed0';g.font='15px Selenium';if(!gl)g.fillText('This scene needs WebGL 2.',20,34)}
+ if(!gl||gl.isContextLost())return waiting()
  if(glc.width<w||glc.height<h){glc.width=max(glc.width,w);glc.height=max(glc.height,h)}
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
- draw(w,h)
+ // The browser may take the context away in the middle of a frame: every later answer is then null, which is no fault
+ // of a shader. The frame ends here and webglcontextrestored draws it again. With a context, an error stays an error.
+ try{draw(w,h)}catch(e){if(!gl.isContextLost())throw e}
+ if(gl.isContextLost())return waiting()
  g.imageSmoothingQuality='high';g.drawImage(glc,0,glc.height-h,w,h,0,0,W,H)
 }
 function screen(w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)}
