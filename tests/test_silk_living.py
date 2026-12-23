@@ -110,7 +110,7 @@ def difference(a, b):
     return np.abs(a.astype(np.int16) - b).max(axis=2)
 
 
-def snapshot(folder, states):
+def snapshot(folder, states, saver="silk"):
     root = preview.check_safe_dir(folder, "references")
     with preview.locked_dir_for_read(root):
         return {
@@ -118,7 +118,7 @@ def snapshot(folder, states):
                 preview.check_safe_child_file(root, state + ".png", state), state
             )
             for state, (name, *_) in states.items()
-            if name == "silk"
+            if name == saver
         }
 
 
@@ -338,11 +338,12 @@ class Browser(unittest.TestCase):
                     )
                 )
 
-    def lose_in(self, call):
+    def lose_in(self, call, saver="silk"):
         # The browser may take the context away between any two calls of a frame: every later answer is then null.
         page = self.scene()
         page.evaluate(
-            """call => {
+            """([call, saver]) => {
+                active = saver
                 const loss = gl.getExtension('WEBGL_lose_context'), real = gl[call]
                 programs = {}; pools.clear()
                 window.stage_ = 'waiting'
@@ -355,11 +356,12 @@ class Browser(unittest.TestCase):
                 }
                 force = true
             }""",
-            call,
+            [call, preview.SAVERS.index(saver)],
         )
         page.wait_for_function("stage_ === 'restored' && " + DRAWN, timeout=45000)
         got = image(io.BytesIO(page.screenshot()))
-        self.assertIsNone(preview.compare("silk", self.references["silk-38"], got))
+        want = snapshot(preview.FRAMES, preview.STATES, saver)[f"{saver}-38"]
+        self.assertIsNone(preview.compare(saver, want, got))
 
     def test_lost_while_compiling(self):
         self.lose_in("compileShader")
@@ -368,10 +370,10 @@ class Browser(unittest.TestCase):
         self.lose_in("linkProgram")
 
     def test_lost_while_making_targets(self):
-        self.lose_in("createFramebuffer")
+        self.lose_in("createFramebuffer", "aurora")  # Silk is drawn straight to the screen and makes none.
 
     def test_lost_while_asking_limits(self):
-        self.lose_in("getParameter")
+        self.lose_in("getParameter", "aurora")
 
     def test_lost_while_drawing(self):
         self.lose_in("drawArrays")
