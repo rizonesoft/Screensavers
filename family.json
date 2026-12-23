@@ -61,27 +61,9 @@
       "short": "Brand",
       "header": true,
       "kind": "family",
-      "line": "The icons, cursors, logo, banners and wallpapers",
+      "line": "The logo, the banners, the colours and the drawing rules",
       "site": "https://brand.impossibleos.co/",
       "repository": "https://github.com/rizonesoft/ImpossibleBrand"
-    },
-    {
-      "name": "Impossible Fonts",
-      "short": "Fonts",
-      "header": true,
-      "kind": "family",
-      "line": "The system fonts, with the widths that documents expect",
-      "site": "https://fonts.impossibleos.co/",
-      "repository": "https://github.com/rizonesoft/ImpossibleFonts"
-    },
-    {
-      "name": "Impossible Iodine",
-      "short": "Iodine",
-      "header": false,
-      "kind": "family",
-      "line": "Every interface symbol, to search and to export",
-      "site": "https://iodine.impossibleos.co/",
-      "repository": "https://github.com/rizonesoft/Iodine"
     },
     {
       "name": "Impossible Icons",
@@ -120,6 +102,24 @@
       "repository": "https://github.com/rizonesoft/ImpossibleSounds"
     },
     {
+      "name": "Impossible Fonts",
+      "short": "Fonts",
+      "header": true,
+      "kind": "family",
+      "line": "The system fonts, with the widths that documents expect",
+      "site": "https://fonts.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleFonts"
+    },
+    {
+      "name": "Impossible Iodine",
+      "short": "Iodine",
+      "header": false,
+      "kind": "family",
+      "line": "Every interface symbol, to search and to export",
+      "site": "https://iodine.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/Iodine"
+    },
+    {
       "name": "Calculator",
       "short": "Calculator",
       "header": false,
@@ -151,19 +151,86 @@
       "short": "Screensavers",
       "header": false,
       "kind": "program",
-      "line": "Original screensavers in one program",
-      "site": "https://screensavers.impossibleos.co/",
+      "line": "Six original screensavers for Windows, drawn live",
+      "site": null,
       "repository": "https://github.com/rizonesoft/Screensavers"
     }
   ],
   "rows": [
     {
-      "name": "website",
-      "kind": "live"
+      "name": "site kit",
+      "kind": "copy",
+      "owner": "rizonesoft/ImpossibleIcons",
+      "folders": {
+        "tools/common": "tools/common"
+      }
+    },
+    {
+      "name": "icon of the shortcuts",
+      "kind": "copy",
+      "owner": "rizonesoft/ImpossibleIcons",
+      "files": {
+        "identity/icon-64.png": "icons/color/64/screensavers.png",
+        "identity/icon-256.png": "icons/color/256/screensavers.png"
+      }
+    },
+    {
+      "name": "icon of the site",
+      "kind": "copy",
+      "repair": "machine",
+      "owner": "rizonesoft/ImpossibleIcons",
+      "files": {
+        "identity/icon/icon.svg": "icons/apps/screensavers.svg",
+        "identity/icon/icon-small.svg": "icons/apps/screensavers.24.svg",
+        "identity/png/icon-256.png": "icons/color/256/screensavers.png"
+      }
+    },
+    {
+      "name": "banners",
+      "kind": "copy",
+      "repair": "machine",
+      "owner": "rizonesoft/ImpossibleBrand",
+      "files": {
+        "identity/banner-light.png": "identity/programs/screensavers/banner-light.png",
+        "identity/banner-dark.png": "identity/programs/screensavers/banner-dark.png",
+        "identity/social-preview.png": "identity/programs/screensavers/social-preview.png"
+      }
+    },
+    {
+      "name": "family",
+      "kind": "family"
+    },
+    {
+      "name": "record",
+      "kind": "record"
+    },
+    {
+      "name": "social picture",
+      "kind": "social picture"
+    },
+    {
+      "name": "words",
+      "kind": "words"
+    },
+    {
+      "name": "icon",
+      "kind": "icon"
+    },
+    {
+      "name": "sdk",
+      "kind": "sdk"
+    },
+    {
+      "name": "about",
+      "kind": "about"
     },
     {
       "name": "links",
       "kind": "links"
+    },
+    {
+      "name": "website",
+      "kind": "live"
     }
   ]
 }

@@ -29,6 +29,17 @@ A saver on the website rests when:
 - your device asks for less movement: press Play if you want to see it move;
 - your battery is at a fifth or less and is not charging, in a browser that tells the page.
 
+## Where is a picture of each saver?
+
+Each picture is 960 x 540 and is drawn by the savers' own code whenever this website is built. When a saver gets a new look, the picture at the same address shows it. The file `/site.json` of this website has the SHA-256 digest of each.
+
+- [Silk](/stills/silk.jpg)
+- [Aurora](/stills/aurora.jpg)
+- [Drift](/stills/drift.jpg)
+- [Starfield](/stills/starfield.jpg)
+- [Glyphfall](/stills/glyphfall.jpg)
+- [Clock](/stills/clock.jpg)
+
 ## Can a saver flash?
 
 No saver may. Before this website is published, twenty seconds of each are checked against the limits of the Web Content Accessibility Guidelines for flashes of light and of strong red.

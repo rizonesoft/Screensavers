@@ -30,7 +30,7 @@ jobs:
           - os: ubuntu-latest
             tools: ~/.cache/impossible-sdk
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60  # the full suite with its browser tests runs past 30 min on Windows (run 50691046753)
+    timeout-minutes: 100  # the browser tests are drawn in software: past 55 min on Windows with the dive's (run 51422044043)
     steps:
       - uses: actions/checkout@v7
         with:

@@ -726,6 +726,7 @@ For a machine without a usable GPU and for Impossible OS. `engine/sea.c` draws t
 - [ ] Draw clouds in the window overhead from `engine/noise.c`. Done when: they move as the page's do at 1306 seconds. Cheaper substitute: none.
 - [ ] Draw specks and, at night, the glow round the twelve reaches. Done when: at 2906 seconds the count of bright blue specks is within a quarter of the page's. Cheaper substitute: the approved specks.
 - [ ] Add `drift_dive_ops`, chosen by the player in `src/saver.c` where there is no usable GPU. Done when: the player draws the dive and `drift_ops` the approved bytes. Cheaper substitute: replacing the approved painter.
+- [ ] Let the website follow in the same push: it draws with this painter, so its running saver and `stills/` change with it, and so do the README's pictures. Done when: `python3 -m unittest tests.test_site` passes with its flash test, and after the push `python3 tools/drift.py --built build/site` names nothing old. Cheaper substitute: a later push.
 - [ ] Commit: `drift: the dive's water on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py drift` still passes the approved states byte for byte, and the new tests in `tests/drift_tests.c` fail when the mood is left out.
@@ -754,6 +755,7 @@ The rock as a coarse sheet of triangles shaded by the tile of §3, and the colon
 - [ ] Draw the outcrops from the plans of §12 in the same way, anemones first. Done when: the anemones at 168 and 3386 seconds are where the page has them. Cheaper substitute: the reef alone.
 - [ ] Fade by the haze and the end of sight as the page does. Done when: nothing pops over a leg at 320 x 180. Cheaper substitute: a hard edge.
 - [ ] Measure the cost in `tools/measure_drift.c`. Done when: the reef takes under 25 ms at 960 x 540 on one core of the reference machine, and `docs/design-log.md` has the numbers. Cheaper substitute: an unmeasured claim.
+- [ ] Let the website follow in the same push: it draws with this painter, so its running saver and `stills/` change with it, and so do the README's pictures. Done when: `python3 -m unittest tests.test_site` passes with its flash test, and after the push `python3 tools/drift.py --built build/site` names nothing old. Cheaper substitute: a later push.
 - [ ] Commit: `drift: the reef on the CPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit with the new tests of `tests/drift_tests.c`, and they fail when `knoll` returns 0, and a frame of every size from 1 x 1 to 7680 x 1 keeps its guard bytes under the sanitizer.
@@ -782,6 +784,7 @@ The company of §11 from the reduced meshes, bent by a fixed-point copy of `flex
 - [ ] Light by place, sun and mood, and glow at night. Done when: in every school of the states the brightest tenth is at least four times as bright as the darkest by day. Cheaper substitute: one light.
 - [ ] Limit a frame to 60,000 faces by leaving out the smallest first. Done when: the ball at 3546 seconds keeps its outline and no fish flickers in and out over 10 seconds. Cheaper substitute: every second fish.
 - [ ] Measure in `tools/measure_drift.c`. Done when: the slowest state at 960 x 540 takes under 60 ms on one core of the reference machine, recorded. Cheaper substitute: an unmeasured claim.
+- [ ] Let the website follow in the same push: it draws with this painter, so its running saver and `stills/` change with it, and so do the README's pictures. Done when: `python3 -m unittest tests.test_site` passes with its flash test, and after the push `python3 tools/drift.py --built build/site` names nothing old. Cheaper substitute: a later push.
 - [ ] Commit: `drift: the animals on the CPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit with the new tests of `tests/drift_tests.c`, and they fail when `flex` is left out.
@@ -809,6 +812,7 @@ The CPU painters of Aurora, Drift and Starfield are held to the same state, the 
 - [ ] Refuse a wrong scene. Done when: each state's frame fails against each other state's reference. Cheaper substitute: one pair.
 - [ ] Run it in the build of Impossible OS's profile, no floating point and no system call. Done when: the engine's own check of both passes. Cheaper substitute: the native host.
 - [ ] Keep a frame in time: let the render size fall as the player does for a late frame. Done when: on one core of the reference machine the player keeps at least 20 frames a second at 1920 x 1080 with the motion on time. Cheaper substitute: a slower dive.
+- [ ] Let the website follow in the same push: it draws with this painter, so its running saver and `stills/` change with it, and so do the README's pictures. Done when: `python3 -m unittest tests.test_site` passes with its flash test, and after the push `python3 tools/drift.py --built build/site` names nothing old. Cheaper substitute: a later push.
 - [ ] Commit: `drift: the dive accepted on the CPU`
 
 **Test checkpoint:** `python3 tools/check_frames.py --tiles drift` passes the approved states and the dive's, and fails on a frame of another moment.
@@ -985,6 +989,7 @@ The rule holds for both painters. The CPU painter has less detail by design, so 
 - [ ] Run its third on movement: no shiver of edges, no flicker of what is left out, no step in the light. Done when: pass 3 counts, with two films of 30 seconds named in `docs/design-log.md`. Cheaper substitute: stills.
 - [ ] Go on for at most five more while clear gaps are left, then file them. Done when: `--status --saver drift --painter cpu` prints `clean` or `filed`. Cheaper substitute: a question to the operator.
 - [ ] Keep the time. Done when: after the last pass the slowest state still meets the numbers of §27. Cheaper substitute: a slower dive.
+- [ ] Let the website follow in the same push: it draws with this painter, so its running saver and `stills/` change with it, and so do the README's pictures. Done when: `python3 -m unittest tests.test_site` passes with its flash test, and after the push `python3 tools/drift.py --built build/site` names nothing old. Cheaper substitute: a later push.
 - [ ] Commit: `drift: the passes on the CPU painter`
 
 **Test checkpoint:** `python3 scripts/enhancement-pass.py --status --saver drift` counts this pass, the sixteen states have new frames written with `--write` and looked at, `node tools/check_dive_route.mjs` exits 0, and `python3 -m unittest tests.test_drift_dive` passes.

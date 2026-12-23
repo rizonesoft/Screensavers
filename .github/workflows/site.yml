@@ -1,0 +1,50 @@
+name: Website of one commit
+
+# Builds the website of one commit and tests it in three browsers. It can write nothing and publishes nothing.
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      keep:        # keep the built site, for the job that publishes it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SITE: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: python3 -m pip install --quiet -r requirements.txt "numpy==2.3.5"
+      - name: A compiler for the engine
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld && echo CLANG=clang-18 >> "$GITHUB_ENV"
+      - name: Build
+        run: python3 tools/website.py --out build/site
+      - name: The copies are those of the record
+        run: python3 -m unittest -v tests.test_family tests.test_readme
+      - name: The savers are the program's, and none flashes
+        run: python3 -m unittest -v tests.test_site
+      - name: Browsers
+        run: tools/common/browser/install.sh chromium firefox webkit
+      - name: Test what will be published
+        run: node tools/common/browser/check.mjs build/site --all
+      - uses: actions/upload-pages-artifact@v5
+        if: inputs.keep
+        with:
+          path: build/site

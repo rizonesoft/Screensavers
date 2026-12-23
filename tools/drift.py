@@ -1,8 +1,79 @@
 #!/usr/bin/env python3
-"""See tools/common/drift.py."""
-import sys
+"""Is what is taken, made or published here still what its source says?
 
-from common.drift import main
+    python3 tools/drift.py [--built build/site]          name each difference and change nothing
+    python3 tools/drift.py --repair                      fetch the pictures and the family list again, and renew the record
+    python3 tools/drift.py --permitted                   the only files that a repair may write
+    python3 tools/drift.py --about                       this computer: description, address and topics on GitHub
+    python3 tools/drift.py --built build/site --live-only --wait 900     after a publication
+
+The rows of family.json are looked at by tools/common/drift.py, and those of the kinds in tools/copies.py there. It ends
+with 0 when all is in step, 1 when a person has something to do and 2 when something could not be asked.
+"""
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import copies
+from common import drift
+from common.shell import MARK, ROOT
+
+
+def look(row, given):
+    if row["kind"] not in copies.CHECKS:
+        by_machine = row["kind"] == "family" or row.get("repair") == "machine"
+        return drift.look(row, argparse.Namespace(**vars(given) | {"repair": given.repair and by_machine}))
+    done, state = [], "in step"
+    try:
+        faults = copies.CHECKS[row["kind"]]()
+        left = faults
+        if given.repair and row["kind"] == "record" and faults:
+            left = copies.write()
+            done = [] if left else [copies.RECORD]
+        state = "changed" if faults else state
+    except drift.Unreachable as error:
+        faults, left, state = [str(error)], [str(error)], "unreachable"
+    return dict(name=row["name"], state=state, faults=faults, repaired=done, left=left)
+
+
+def current(built):
+    """A folder that was built from another commit says nothing about this one."""
+    here = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    made = json.loads((built / MARK).read_bytes())["commit"]
+    return [] if here.startswith(made) and made else [f"{built} is built from {made[:12] or 'nothing'}, and this is {here[:12]}: build it again"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--built", type=Path)
+    for name in ("--repair", "--about", "--live-only", "--permitted"):
+        parser.add_argument(name, action="store_true")
+    parser.add_argument("--wait", type=int, default=0, help="seconds a publication may take to arrive")
+    parser.add_argument("--report", type=Path)
+    given = parser.parse_args()
+    if given.permitted:
+        print("\n".join(sorted(copies.permitted())))
+        return 0
+    if given.about:
+        faults = drift.about(write=True)
+        print("\n".join(faults) or "GitHub says what family.json says")
+        return int(bool(faults))
+    if given.live_only and not given.built:
+        parser.error("--live-only needs --built")
+    if given.built and (old := current(given.built)):
+        print(old[0])
+        return 1
+    order = [*drift.ORDER[:2], *copies.CHECKS, *drift.ORDER[2:]]
+    rows = [r for r in drift.facts()["rows"] if (given.built if r["kind"] == "live" else not given.live_only)]
+    found = [look(row, given) for row in sorted(rows, key=lambda r: order.index(r["kind"]))]
+    for r in found:
+        print(f"{r['name']}: {r['state']}" + "".join(f"\n  {f}" for f in r["faults"][:8]) + (f"\n  repaired: {', '.join(r['repaired'][:8])}" if r["repaired"] else ""))
+    if given.report:
+        given.report.write_text(json.dumps(found, ensure_ascii=False))
+    return 1 if any(r["left"] and r["state"] == "changed" for r in found) else 2 * any(r["state"] == "unreachable" for r in found)
+
 
 if __name__ == "__main__":
     sys.exit(main())

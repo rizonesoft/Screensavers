@@ -96,7 +96,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 61 | Checklist items: 490
+Sections: 61 | Checklist items: 507
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -108,33 +108,33 @@ Sections: 61 | Checklist items: 490
 | [ ]    | D01 T03 §6  | Water that feels the fish                  | windows-host, display-session, sdk-gpu | 5     |
 | [ ]    | D01 T03 §8  | A night of northern lights                 | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §9  | Places to fly through                      | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §11 | A clock in living light                    | sdk-short-date                         | 7     |
+| [ ]    | D01 T03 §11 | A clock in living light                    | sdk-short-date                         | 8     |
 | [ ]    | D01 T03 §15 | Schools that behave like real schools      | none                                   | 10    |
 | [ ]    | D01 T03 §16 | A slow glide through the fjord             | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §18 | Silk in its true shape on every screen     | none                                   | 8     |
-| [ ]    | D01 T03 §19 | Gusts of air through Silk on the CPU       | none                                   | 12    |
-| [ ]    | D01 T03 §20 | Shade and slope light on the living Silk   | none                                   | 12    |
+| [ ]    | D01 T03 §19 | Gusts of air through Silk on the CPU       | none                                   | 13    |
+| [ ]    | D01 T03 §20 | Shade and slope light on the living Silk   | none                                   | 13    |
 | [ ]    | D01 T03 §7  | Living Silk on the GPU                     | windows-host, display-session, sdk-gpu | 10    |
-| [ ]    | D01 T03 §22 | Winter mountains baked for the CPU painter | none                                   | 12    |
+| [ ]    | D01 T03 §22 | Winter mountains baked for the CPU painter | none                                   | 13    |
 | [ ]    | D01 T03 §23 | Winter mountains on the GPU                | windows-host, display-session, sdk-gpu | 7     |
 | [-]    | D01 T03 §26 | Living sea life in the CPU painter         | none                                   | 16    |
 | [-]    | D01 T03 §27 | Living sea life on the GPU                 | windows-host, display-session, sdk-gpu | 10    |
 | [x]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
-| [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 13    |
+| [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 14    |
 | [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
-| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 14    |
+| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 15    |
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 8     |
-| [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 16    |
-| [ ]    | D01 T03 §43 | Folds and one light on Silk on the CPU     | none                                   | 7     |
+| [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 17    |
+| [ ]    | D01 T03 §43 | Folds and one light on Silk on the CPU     | none                                   | 8     |
 | [ ]    | D01 T03 §44 | Folds and one light on Silk on the GPU     | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §45 | Aurora's rays, mist and boat on the CPU    | none                                   | 8     |
+| [ ]    | D01 T03 §45 | Aurora's rays, mist and boat on the CPU    | none                                   | 9     |
 | [ ]    | D01 T03 §46 | Aurora's rays, mist and boat on the GPU    | windows-host, display-session, sdk-gpu | 6     |
 | [-]    | D01 T03 §47 | Drift's eye, flippers and swim on the CPU  | none                                   | 8     |
 | [-]    | D01 T03 §48 | Drift's eye, flippers and swim on the GPU  | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §49 | Star points and a Milky Way on the CPU     | none                                   | 7     |
+| [ ]    | D01 T03 §49 | Star points and a Milky Way on the CPU     | none                                   | 8     |
 | [ ]    | D01 T03 §50 | Star points and a Milky Way on the GPU     | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 9     |
+| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 10    |
 | [ ]    | D01 T05 §8  | The deal of places in the engine           | none                                   | 8     |
 | [ ]    | D01 T05 §10 | The light of the hour in the engine        | none                                   | 5     |
 | [ ]    | D01 T05 §12 | The outcrops' plans in the engine          | none                                   | 7     |
@@ -151,16 +151,16 @@ Sections: 61 | Checklist items: 490
 | [ ]    | D01 T05 §21 | The animals on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T05 §22 | The dive equal to its frames on the GPU    | windows-host, display-session, sdk-gpu | 8     |
 | [ ]    | D01 T05 §23 | The dive at the screen's own rate          | windows-host, display-session, sdk-gpu | 7     |
-| [ ]    | D01 T05 §24 | The dive's water in the CPU painter        | none                                   | 6     |
-| [ ]    | D01 T05 §25 | The reef in the CPU painter                | none                                   | 7     |
-| [ ]    | D01 T05 §26 | The animals in the CPU painter             | none                                   | 7     |
-| [ ]    | D01 T05 §27 | The dive accepted in the CPU painter       | none                                   | 6     |
+| [ ]    | D01 T05 §24 | The dive's water in the CPU painter        | none                                   | 7     |
+| [ ]    | D01 T05 §25 | The reef in the CPU painter                | none                                   | 8     |
+| [ ]    | D01 T05 §26 | The animals in the CPU painter             | none                                   | 8     |
+| [ ]    | D01 T05 §27 | The dive accepted in the CPU painter       | none                                   | 7     |
 | [ ]    | D01 T05 §28 | Real schools in the dive                   | none                                   | 7     |
 | [ ]    | D01 T05 §29 | First pass: the scenery                    | windows-host, display-session, sdk-gpu | 9     |
 | [ ]    | D01 T05 §30 | Second pass: every animal                  | windows-host, display-session, sdk-gpu | 10    |
 | [ ]    | D01 T05 §31 | Third pass: movement                       | windows-host, display-session, sdk-gpu | 11    |
 | [ ]    | D01 T05 §32 | Up to five more passes, then filed         | windows-host, display-session, sdk-gpu | 7     |
-| [ ]    | D01 T05 §33 | The passes on the CPU painter              | none                                   | 6     |
+| [ ]    | D01 T05 §33 | The passes on the CPU painter              | none                                   | 7     |
 
 ### Phase 5: Release and Impossible OS
 
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 20/127 verified sections, 9 withdrawn, 14 ready to run now.
 
-Checklist: 170/1004 items completed (includes Commit items).
+Checklist: 170/1021 items completed (includes Commit items).

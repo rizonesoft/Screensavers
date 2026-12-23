@@ -1,0 +1,254 @@
+"""Each copy has one owner, each planted drift is named, and a machine repairs pictures only (D01 T06 §4)."""
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from importlib.util import find_spec
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import copies
+import drift
+from common import drift as kit
+
+NONE = {"identity/README.md", "identity/icon.ico"}  # written here, and checked by copies.words and copies.icon
+HEAD = "c" * 40
+
+
+def setUpModule():
+    if sys.platform == "win32":
+        raise unittest.SkipTest("the site kit and its copies are for Linux, and site.yml tests them there")
+
+
+class Copies(unittest.TestCase):
+    def test_each_file_has_one_owner(self):
+        held = subprocess.run(["git", "ls-files", "identity", "tools/common"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        named = [here for row in copies.copies() for here in copies.files(row)]
+        self.assertEqual(sorted(named), sorted(set(held) - NONE))
+
+    def test_a_machine_writes_no_code(self):
+        for path in copies.permitted() - {"family.json", copies.RECORD}:
+            self.assertRegex(path, r"^identity/[\w/.-]+\.(png|svg)$")
+
+    def test_what_is_here_is_in_step(self):
+        self.assertEqual((copies.record(), copies.words(), copies.by_hand()), ([], [], []))
+
+    def test_the_texts_say_when_to_push(self):
+        for name in ("AGENTS.md", "docs/codex-runner-prompt.md", "docs/unattended-prompt.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for part in ("4 hours old or there are 15", "A refused push is repaired before new work", "a review has seen"):
+                self.assertIn(part, text, name)
+
+    @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read the icon")
+    def test_the_icon_shows_its_pictures(self):
+        self.assertEqual(copies.icon(), [])
+
+    def test_a_picture_in_a_text_has_a_maker(self):
+        made = (ROOT / "tools/pictures.py").is_file()  # D01 T06 §2 makes docs/pictures/ from the program
+        for name in copies.TEXTS:
+            for picture in re.findall(r'(?:src|srcset)="([^"]+)"|!\[[^\]]*\]\(([^)]+)\)', (ROOT / name).read_text(encoding="utf-8")):
+                path = "".join(picture)
+                self.assertTrue(path in copies.digests() or made and path.startswith("docs/pictures/"), f"{name}: {path}")
+
+
+class Planted(unittest.TestCase):
+    """A small repository, and an owner that answers from memory."""
+
+    TEXT = "# Savers\n\n" + " ".join(copies.SIX) + "\n\n[us](https://us.example/) [art](https://art.example/)\n"
+
+    def setUp(self):
+        place = tempfile.TemporaryDirectory()
+        self.addCleanup(place.cleanup)
+        self.root = Path(place.name)
+        self.there = {"art/a.png": b"new a", "art/b.png": b"new b", "kit/x.py": b"code"}
+        rows = [{"name": "kit", "kind": "copy", "owner": "x/y", "folders": {"tools/kit": "kit"}},
+                {"name": "art", "kind": "copy", "repair": "machine", "owner": "x/y", "files": {"identity/a.png": "art/a.png", "identity/b.png": "art/b.png"}},
+                {"name": "record", "kind": "record"}, {"name": "words", "kind": "words"}]
+        self.put("family.json", json.dumps({"rows": rows, "about": {"homepage": "https://us.example"}, "links": [
+            {"site": "https://art.example/", "kind": "assets"}, {"site": "https://game.example/", "kind": "program"}, {"site": None, "kind": "assets"}]}))
+        for here, source in (("identity/a.png", "art/a.png"), ("identity/b.png", "art/b.png"), ("tools/kit/x.py", "kit/x.py")):
+            self.put(here, self.there[source])
+        self.put("identity/social-preview.png", b"picture")
+        for name in copies.TEXTS:
+            self.put(name, self.TEXT + "\n[here](#savers)\n")
+        facts = lambda: json.loads((self.root / "family.json").read_text())
+        tree = lambda owner: (HEAD, {k: (kit.blob(v), False) for k, v in self.there.items()})
+        get = lambda url, **_: self.there.get(url.partition(HEAD + "/")[2] or url.partition("/main/")[2])
+        for where, name, value in ((copies, "ROOT", self.root), (kit, "ROOT", self.root), (copies, "facts", facts), (kit, "facts", facts),
+                                   (copies, "tree", tree), (kit, "tree", tree), (kit, "get", get), (copies, "get", get)):
+            patch = mock.patch.object(where, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        (self.root / "site").mkdir()
+        self.assertEqual(copies.write(), [])
+
+    def put(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content if isinstance(content, bytes) else content.encode())
+
+    def run_all(self, repair=False):
+        report = self.root / "report.json"
+        words = ["drift.py", "--report", str(report)] + ["--repair"] * repair
+        with mock.patch.object(sys, "argv", words), mock.patch("builtins.print"):
+            code = drift.main()
+        return code, {r["name"]: r for r in json.loads(report.read_text())}
+
+    def test_in_step(self):
+        self.assertEqual(self.run_all()[0], 0)
+
+    def test_an_old_picture_comes_back_with_its_record(self):
+        self.there["art/a.png"] = b"newer a"
+        code, found = self.run_all()
+        self.assertEqual((code, found["art"]["state"], (self.root / "identity/a.png").read_bytes()), (1, "changed", b"new a"))
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["art"]["repaired"], found["record"]["repaired"]), (0, ["identity/a.png"], [copies.RECORD]))
+        self.assertEqual((self.root / "identity/a.png").read_bytes(), b"newer a")
+        self.assertEqual(self.run_all()[0], 0)
+
+    def test_code_and_prose_stay_and_are_named(self):
+        self.there["kit/x.py"] = b"newer code"
+        self.put("README.md", (self.root / "README.md").read_text() + "[gone](docs/nowhere.md)\n")
+        before = (self.root / "README.md").read_bytes()
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, (self.root / "tools/kit/x.py").read_bytes(), (self.root / "README.md").read_bytes()), (1, b"code", before))
+        self.assertIn("tools/kit/x.py", found["kit"]["left"][0])
+        self.assertIn("docs/nowhere.md", found["words"]["left"][0])
+
+    def test_the_record_takes_no_local_edit(self):
+        old = (self.root / copies.RECORD).read_bytes()
+        self.put("identity/a.png", b"mine")
+        self.assertEqual(copies.record(), ["identity/a.png: not the file of the record"])
+        self.assertTrue(copies.write())
+        del self.there["art/b.png"]
+        self.put("identity/a.png", b"new a")
+        self.assertTrue(copies.write())
+        self.assertEqual((self.root / copies.RECORD).read_bytes(), old)
+
+    def test_a_download_that_breaks_off_changes_nothing(self):
+        self.there |= {"art/a.png": b"newer a", "art/b.png": b"newer b"}
+        good = dict(self.there)
+        with mock.patch.object(kit, "get", lambda url, **_: None if url.endswith("b.png") else good["art/a.png"]):
+            code, found = self.run_all(repair=True)
+        self.assertEqual((found["art"]["state"], (self.root / "identity/a.png").read_bytes()), ("unreachable", b"new a"))
+        self.assertNotEqual(code, 0)
+
+    def test_an_owner_that_does_not_answer_is_no_success(self):
+        def away(owner):
+            raise kit.Unreachable("away")
+        with mock.patch.object(kit, "tree", away):
+            code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["art"]["state"], found["record"]["state"]), (2, "unreachable", "in step"))
+
+    def test_words(self):
+        for add, said in (("[x](#nowhere)", "names no heading"), ("![x](gone.png)", "is not there"),
+                          ('<source media="(prefers-color-scheme: dark)" srcset="identity/social-preview.png">', "stands for the dark theme")):
+            with self.subTest(add):
+                self.put("README.md", self.TEXT + add)
+                self.assertIn(said, copies.words()[0])
+        self.put("README.md", "# Savers\nSilk\n")
+        for said in ("README.md: Clock is not named", "README.md: https://us.example/ is not linked", "README.md: https://art.example/ is not linked"):
+            self.assertIn(said, copies.words())
+
+    def test_a_new_social_picture_is_told_to_a_person(self):
+        record = json.loads((self.root / copies.RECORD).read_text())
+        self.put(copies.RECORD, json.dumps(record | {"on_github": "0" * 64}))
+        self.assertEqual(len(copies.by_hand()), 1)
+
+    def test_a_pin_that_left_main_is_named(self):
+        self.put("sdk.json", json.dumps({"commit": HEAD}))
+        for said, faults in (("behind", 0), ("identical", 0), ("diverged", 1), ("ahead", 1)):
+            with mock.patch.object(copies, "get", lambda url, said=said, **_: json.dumps({"status": said})):
+                self.assertEqual(len(copies.pin()), faults, said)
+
+    def test_a_build_of_another_commit_says_nothing(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.root, check=True)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True, check=True).stdout.strip()
+        with mock.patch.object(drift, "ROOT", self.root):
+            for commit, faults in ((head, 0), ("0" * 40, 1), ("", 1)):
+                self.put(f"built/{kit.MARK}", json.dumps({"commit": commit, "files": {}}))
+                self.assertEqual(len(drift.current(self.root / "built")), faults)
+
+    @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read the icon")
+    def test_an_icon_of_another_picture_is_named(self):
+        for name in ("icon.ico", "icon-64.png", "icon-256.png"):
+            shutil.copy(ROOT / "identity" / name, self.root / "identity" / name)
+        self.assertEqual(copies.icon(), [])
+        from PIL import Image
+        Image.new("RGBA", (64, 64), "red").save(self.root / "identity/icon-64.png")
+        self.assertEqual(len(copies.icon()), 1)
+
+
+@unittest.skipUnless(find_spec("yaml"), "PyYAML is needed to read the workflows")
+class Workflows(unittest.TestCase):
+    READ = {"contents": "read"}
+    PAGES = {"contents": "read", "pages": "write", "id-token": "write"}
+    RIGHTS = {"site": {}, "pages": {"deploy": PAGES}, "drift": {"repair": {"contents": "write"}, "land": {"contents": "write"}, "site": PAGES,
+                                                              "issue": {"contents": "read", "issues": "write"}}}
+
+    def text(self, name):
+        return (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+
+    def faults(self, name, text):
+        import yaml
+        flow, found = yaml.safe_load(text), []
+        if flow.get("permissions") != self.READ:
+            found.append("the workflow gives more than reading")
+        for job, body in flow["jobs"].items():
+            if body.get("permissions", self.READ) != self.RIGHTS[name].get(job, self.READ):
+                found.append(f"{job} has other rights")
+        if name == "pages":
+            deploy = flow["jobs"]["deploy"]
+            if deploy.get("needs") != "build" or "refs/heads/main" not in deploy.get("if", ""):
+                found.append("deploy does not wait for the build, or publishes a branch")
+            if "ls-remote" not in deploy["steps"][0].get("run", "") or any(s.get("if") != "steps.newest.outputs.yes" for s in deploy["steps"][1:]):
+                found.append("an older commit may be published")
+        if name == "drift":
+            jobs = flow["jobs"]
+            if flow.get("concurrency") != {"group": "drift", "cancel-in-progress": False}:
+                found.append("two repairs at once")
+            write = next(s["run"] for s in jobs["repair"]["steps"] if s.get("id") == "commit")
+            order = [write.find(part) for part in ("--permitted >", "--repair --report", "git add --all", 'grep -vxFf "$RUNNER_TEMP/permitted"', "--summary | grep .", "git push origin")]
+            if -1 in order or order != sorted(order):
+                found.append("a repair is not held to its list")
+            if any("download-artifact" in s.get("uses", "") for job in ("repair", "land") for s in jobs[job]["steps"]):
+                found.append("a job that writes takes a file from another job")
+            pushes = [s for s in jobs["land"]["steps"] if "$GITHUB_REF" in s.get("run", "")]
+            if len(pushes) != 1 or pushes[0].get("if") != "needs.tests.result == 'success'" or "force" in text.split("jobs:")[1].replace("Never forced", ""):
+                found.append("an untested or a forced landing")
+        return found
+
+    def test_only_the_named_jobs_write(self):
+        for name in self.RIGHTS:
+            self.assertEqual(self.faults(name, self.text(name)), [], name)
+
+    def test_planted_faults_are_refused(self):
+        tested = "  tests:\n    needs: repair\n"
+        for name, old, new in (
+            ("site", "  contents: read\n", "  contents: write\n"), ("site", "  test:\n", '  test:\n    permissions: {contents: "write"}\n'),
+            ("site", "  test:\n", "  test:\n    permissions: write-all\n"), ("pages", "    needs: build\n", ""),
+            ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
+            ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
+            ("drift", "  group: drift\n", "  group: drift-${{ github.run_id }}\n"), ("drift", 'grep -vxFf "$RUNNER_TEMP/permitted"', "grep -v ."),
+            ("drift", "      - if: needs.tests.result == 'success'\n        run: git push", "      - run: git push"),
+            ("drift", 'git push origin "HEAD:$GITHUB_REF"', 'git push --force origin "HEAD:$GITHUB_REF"')):
+            text = self.text(name)
+            self.assertIn(old, text)
+            self.assertTrue(self.faults(name, text.replace(old, new, 1)), (name, new))
+
+    def test_what_is_published_was_tested_and_is_read_back(self):
+        site = self.text("site")
+        order = [site.index(part) for part in ("tools/website.py --out build/site", "tests.test_family", "tests.test_site", "check.mjs build/site --all", "upload-pages-artifact")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("tools/drift.py --built build/site --live-only --wait", self.text("pages"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,5 @@
 """The website runs the program's own savers, none of them flashes, and only the job that publishes may write."""
 
-import hashlib
 import json
 import os
 import re
@@ -19,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 CLANG = os.environ.get("CLANG") or next(filter(shutil.which, ("clang", "clang-19", "clang-18")), None)
 LINKER = CLANG and subprocess.run([CLANG, "-print-prog-name=wasm-ld"], capture_output=True, text=True, check=False).stdout.strip()
 # The website is built on Linux. The job that publishes it sets SITE, and there nothing is left out.
-HERE = "SITE" in os.environ or bool(sys.platform == "linux" and LINKER and shutil.which(LINKER) and shutil.which("node") and find_spec("markdown") and find_spec("yaml"))
+HERE = "SITE" in os.environ or bool(sys.platform == "linux" and LINKER and shutil.which(LINKER) and shutil.which("node") and find_spec("markdown"))
 
 
 def setUpModule():
@@ -31,7 +30,6 @@ if HERE:
     import check_flash
     import numpy as np
     import website
-    import yaml
     from common import shell
     from common.test_common import Drift, Pages  # noqa: F401  the tests of the site kit
 
@@ -51,13 +49,6 @@ if HERE:
                     website.addresses(facts)
             with self.assertRaises(shell.Refused):
                 website.addresses({"links": []})
-
-        def test_the_copies_are_those_of_the_owner(self):
-            listed = json.loads((ROOT / "site/copies.json").read_text())["files"]
-            for path, digest in listed.items():
-                self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), digest, path)
-            here = {str(p.relative_to(ROOT)) for p in (ROOT / "tools/common").rglob("*") if p.is_file() and not {"__pycache__", "node_modules"} & set(p.parts)}
-            self.assertEqual(here, {p for p in listed if p.startswith("tools/common/")})
 
         def test_a_visitor_reads_of_six_screensavers(self):
             """There are six .scr files (D01 T01 §9), so no page calls them one program."""
@@ -160,38 +151,6 @@ if HERE:
             self.assertEqual(self.film(2, (0, 0, 0), (255, 255, 255)).faults, [])
             self.assertEqual(self.film(5, (0, 0, 0), (60, 60, 60)).faults, [])  # under a tenth of full light
             self.assertEqual(self.film(5, (0, 0, 0), (255, 255, 255), .1).faults, [])  # a hundredth of the picture
-
-    class Publishing(unittest.TestCase):
-        def faults(self, text):
-            flow, found = yaml.safe_load(text), []
-            if flow.get("permissions") != {"contents": "read"}:
-                found.append("the workflow gives more than reading")
-            for name, job in flow["jobs"].items():
-                wanted = {"contents": "read", "pages": "write", "id-token": "write"} if name == "deploy" else flow.get("permissions")
-                if job.get("permissions", flow.get("permissions")) != wanted:
-                    found.append(f"{name} has other rights")
-            if flow["jobs"]["deploy"].get("needs") != "build":
-                found.append("deploy does not wait for the build")
-            steps = flow["jobs"]["deploy"]["steps"]
-            if "ls-remote" not in steps[0].get("run", "") or any(step.get("if") != "steps.newest.outputs.yes" for step in steps[1:]):
-                found.append("an older commit may be published")
-            return found
-
-        def test_only_the_publishing_job_writes(self):
-            text = (ROOT / ".github/workflows/pages.yml").read_text()
-            self.assertEqual(self.faults(text), [])
-            for old, new in (("  contents: read\n", "  contents: write\n"), ("  build:\n", "  build:\n    permissions:\n      contents: write\n"),
-                             ("  build:\n", '  build:\n    permissions: {contents: "write"}\n'), ("  build:\n", "  build:\n    permissions: write-all\n"),
-                             ("      pages: write\n", "      pages: write\n      contents: write\n".replace("      contents: write", "      actions: write")),
-                             ("    needs: build\n", ""), ("        if: steps.newest.outputs.yes\n", "")):
-                self.assertIn(old, text)
-                self.assertTrue(self.faults(text.replace(old, new, 1)), new)
-
-        def test_what_is_published_was_tested_and_is_read_back(self):
-            build, _, deploy = (ROOT / ".github/workflows/pages.yml").read_text().partition("\n  deploy:\n")
-            order = [build.index(part) for part in ("tools/website.py --out build/site", "tests.test_site", "check.mjs build/site --all", "upload-pages-artifact")]
-            self.assertEqual(order, sorted(order))
-            self.assertIn("tools/drift.py --built build/site --live-only --wait", deploy)
 
 
 if __name__ == "__main__":

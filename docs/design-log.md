@@ -438,10 +438,19 @@ Both pictures of each, at full size:
 
 | State | Frame (Firefox) | Chromium |
 | --- | --- | --- |
-| 168 s | [Frame](../design/frames/living/drift-dive-168.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-168.png) |
-| 1306 s | [Frame](../design/frames/living/drift-dive-1306.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-1306.png) |
-| 1786 s | [Frame](../design/frames/living/drift-dive-1786.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-1786.png) |
-| 2906 s | [Frame](../design/frames/living/drift-dive-2906.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-2906.png) |
+| 168 s | [Frame][f168] | [Chromium][c168] |
+| 1306 s | [Frame][f1306] | [Chromium][c1306] |
+| 1786 s | [Frame][f1786] | [Chromium][c1786] |
+| 2906 s | [Frame][f2906] | [Chromium][c2906] |
+
+[f168]: ../design/frames/living/drift-dive-168.png
+[c168]: design-log/drift-dive/chromium/drift-dive-168.png
+[f1306]: ../design/frames/living/drift-dive-1306.png
+[c1306]: design-log/drift-dive/chromium/drift-dive-1306.png
+[f1786]: ../design/frames/living/drift-dive-1786.png
+[c1786]: design-log/drift-dive/chromium/drift-dive-1786.png
+[f2906]: ../design/frames/living/drift-dive-2906.png
+[c2906]: design-log/drift-dive/chromium/drift-dive-2906.png
 
 **The state at 3546 seconds** is 2.160, 1.655, 0.788 and 0.531 off its approved picture. The ball of sardines is in its place, with the same size, density and colour, and single sardines in it stand elsewhere. The approved picture was drawn with the renderer's inexact sine, and after an hour of circling its error shows. Codex, shown both without labels: "Neither picture looks worse." `HELD` in `design/check_preview.py` holds it to one and a half times these numbers.
 

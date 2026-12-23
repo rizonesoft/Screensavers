@@ -1,53 +1,30 @@
 name: Site
 
-# The website is built from this commit, tested in three browsers, published and read back. It is never kept in git.
+# The website is built from a commit, tested in three browsers, published and read back. It is never kept in git.
 on:
   push:
     branches: [main, "waiting/site*"]
   workflow_dispatch:
+  workflow_call:      # drift.yml, for the commit it landed or found right
+    inputs:
+      commit:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-# One at a time. A run that waits gives way to a newer one, which holds it too. Only main is published.
+# One at a time, and each waits its turn. Only main is published.
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    outputs:
-      commit: ${{ steps.built.outputs.commit }}
-    env:
-      SITE: 1
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref }}   # the newest, so that a run started again never brings an old site back
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-      - run: python3 -m pip install --quiet -r requirements.txt "numpy==2.3.5"
-      - name: A compiler for the engine
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld && echo CLANG=clang-18 >> "$GITHUB_ENV"
-      - name: Build
-        id: built
-        run: python3 tools/website.py --out build/site && echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: The savers are the program's, and none flashes
-        run: python3 -m unittest -v tests.test_site
-      - name: Browsers
-        run: tools/common/browser/install.sh chromium firefox webkit
-      - name: Test what will be published
-        run: node tools/common/browser/check.mjs build/site --all
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: build/site
+    uses: ./.github/workflows/site.yml
+    with:
+      commit: ${{ inputs.commit || github.sha }}
+      keep: true
 
   deploy:
     needs: build
@@ -61,20 +38,22 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
+    env:
+      COMMIT: ${{ inputs.commit || github.sha }}
     steps:
       - name: Is this still the newest commit?   # An older one does not go in front of what comes after it.
         id: newest
         run: |
           now=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
           test -n "$now"
-          if [ "$now" = "${{ needs.build.outputs.commit }}" ]; then echo yes=1 >> "$GITHUB_OUTPUT"; else echo "::notice::main is at $now, whose own run publishes"; fi
+          if [ "$now" = "$COMMIT" ]; then echo yes=1 >> "$GITHUB_OUTPUT"; else echo "::notice::main is at $now, whose own run publishes"; fi
       - id: publish
         if: steps.newest.outputs.yes
         uses: actions/deploy-pages@v5
       - uses: actions/checkout@v7
         if: steps.newest.outputs.yes
         with:
-          ref: ${{ needs.build.outputs.commit }}
+          ref: ${{ env.COMMIT }}
           persist-credentials: false
       - uses: actions/download-artifact@v8
         if: steps.newest.outputs.yes
