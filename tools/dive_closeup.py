@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Draw one animal of the dive alone in open water, from the design page: the close-ups the enhancement passes compare.
 
-python3 tools/dive_closeup.py --out DIR [--size 960x540] [--animal turtle ...] [--strip]
+python3 tools/dive_closeup.py --out DIR [--size 960x540] [--animal turtle ...] [--strip] [--frames]
 --strip draws eight moments of one stroke, side by side, instead of one picture.
+--frames writes them as scripts/enhancement-pass.py takes them: turtle-60s.png, or turtle-60s-1.png to turtle-60s-8.png.
 """
 import argparse
 import io
@@ -50,12 +51,32 @@ def staged(page):
     return page[:start] + page[start:].replace("aspect=w/h,fov=.60", "aspect=w/h,fov=.30", 1)
 
 
+def save(out, name, shots, frames):
+    """One picture, or the eight of a stroke: as a JPEG sheet to look at, or as plain PNG frames for an enhancement pass."""
+    if frames:
+        files = [(out / f"{name}-60s{f'-{k}' if len(shots) > 1 else ''}.png", shot) for k, shot in enumerate(shots, 1)]
+    elif len(shots) > 1:
+        w, h = shots[0].size
+        sheet = Image.new("RGB", (w * 4, h * 2))
+        for i, shot in enumerate(shots):
+            sheet.paste(shot, (i % 4 * w, i // 4 * h))
+        files = [(out / f"{name}-stroke.jpg", sheet)]
+    else:
+        files = [(out / f"{name}.jpg", shots[0])]
+    for target, picture in files:
+        spare = target.with_suffix(".tmp" + target.suffix)
+        picture.save(spare, **({} if frames else {"quality": 92}))
+        spare.replace(target)
+        print(target)
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--out", required=True, type=Path)
     ask.add_argument("--size", default="960x540")
     ask.add_argument("--animal", nargs="*", choices=sorted(VIEWS), default=sorted(VIEWS))
     ask.add_argument("--strip", action="store_true")
+    ask.add_argument("--frames", action="store_true")
     a = ask.parse_args()
     if not re.fullmatch(r"[1-9]\d{2,3}x[1-9]\d{2,3}", a.size):
         ask.error("--size is WIDTHxHEIGHT")
@@ -82,17 +103,7 @@ def main():
 
         for name in a.animal:
             turn = 1 if name in TURNS else 6.283185307
-            if a.strip:
-                sheet = Image.new("RGB", (w * 4, h * 2))
-                for i in range(8):
-                    sheet.paste(shot(name, 1 + i / 8 * turn), (i % 4 * w, i // 4 * h))
-                target, picture = a.out / f"{name}-stroke.jpg", sheet
-            else:
-                target, picture = a.out / f"{name}.jpg", shot(name, 1.2)
-            spare = target.with_suffix(".tmp.jpg")
-            picture.save(spare, quality=92)
-            spare.replace(target)
-            print(target)
+            save(a.out, name, [shot(name, 1 + i / 8 * turn) for i in range(8)] if a.strip else [shot(name, 1.2)], a.frames)
         browser.close()
 
 

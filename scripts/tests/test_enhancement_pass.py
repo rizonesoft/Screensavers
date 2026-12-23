@@ -7,6 +7,7 @@ import json
 import os
 import random
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -219,7 +220,7 @@ class Passes(unittest.TestCase):
                 self.assertEqual(self.go(1, again=True), 2)
                 self.assertIn(why, self.said)
         self.assertFalse(self.log.exists())
-        self.assertFalse(self.records.exists())
+        self.assertEqual(list(self.records.rglob("*.*")), [])
 
     def test_only_a_plain_picture_is_taken_and_it_goes_on_as_it_is(self):
         path, one, dot = self.dir / "one.png", (1, 1), b"\0\7\7\7"
@@ -319,16 +320,34 @@ class Passes(unittest.TestCase):
                 time.sleep(.05)
             self.assertFalse(Path(f"/proc/{pid}/cmdline").exists() and Path(f"/proc/{pid}/cmdline").read_bytes())
 
-    def test_a_run_that_is_told_to_stop_ends_its_reviewer(self):
+    def hanging(self):
+        """A run as a process of its own whose reviewer hangs with a child, once both are there."""
         os.environ["FAKE_WANT"] = json.dumps({"mode": "hang"})
         run = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "enhancement-pass.py"), "--records",
                                 str(self.records), "--saver", "drift", "--painter", "gpu", "--writer", "claude",
                                 "--pass", "1", "--subject", "detail", "--trial", "--before", str(self.dir / "before"),
                                 "--after", str(self.dir / "after")], start_new_session=True)
+        child, deadline = Path(f"{self.log}.child"), time.monotonic() + 30
+        while time.monotonic() < deadline and not (child.exists() and child.read_text()):
+            time.sleep(.05)
+        return run, child
+
+    def test_a_run_that_was_killed_holds_its_place_while_its_reviewer_lives(self):
+        run, child = self.hanging()
+        run.kill()
+        run.wait()
+        reviewer = self.given()[0]["pid"]
         try:
-            child, deadline = Path(f"{self.log}.child"), time.monotonic() + 30
-            while time.monotonic() < deadline and not (child.exists() and child.read_text()):
-                time.sleep(.05)
+            self.assertEqual(self.go(1, ("after",), "--trial"), 2)
+            self.assertIn("is running", self.said)
+        finally:
+            os.killpg(os.getpgid(reviewer), signal.SIGKILL)
+        self.assert_gone(reviewer, int(child.read_text()))
+        self.assertEqual(self.go(1, ("after",), "--trial"), 0, self.said)
+
+    def test_a_run_that_is_told_to_stop_ends_its_reviewer(self):
+        run, child = self.hanging()
+        try:
             run.terminate()
             self.assertEqual(run.wait(20), 143)
         finally:
@@ -440,6 +459,48 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.go(2, mode="fail"), 1)
         self.assertEqual(self.go(2, again=True), 0, "pictures no reviewer judged are shown again")
 
+    def test_pictures_are_known_again_by_their_pixels(self):
+        self.shoot("reef-660s", "turtle-346s")
+        self.assertEqual(self.go(1, ("equal", "equal"), again=True), 1)
+        kept = {f: [(self.dir / f / f"{n}.png").read_bytes() for n in self.names] for f in ("before", "after")}
+
+        def put(**names):
+            for folder in kept:
+                shutil.rmtree(self.dir / folder)
+                (self.dir / folder).mkdir()
+                for name, data in names.items():
+                    (self.dir / folder / f"{name}-1s.png").write_bytes(data[folder])
+
+        old = [{f: kept[f][k] for f in kept} for k in (0, 1)]
+        packed = {f: raw_png((4, 3), zlib.compress(zlib.decompress(kept[f][0][41:-16]), 0)) for f in kept}
+        self.assertNotEqual(packed, old[0])
+        still, new = dict.fromkeys(kept, png(9)), {"before": png(41), "after": png(210)}
+        for why, names in {"another name": {"coral": old[0]}, "packed anew": {"reef": packed},
+                           "with one that is the same": {"reef": old[0], "sand": still}}.items():
+            with self.subTest(why):
+                put(**names)
+                self.assertEqual(self.go(1, ("after",) * len(names), again=True), 2)
+                self.assertIn("judged already", self.said)
+        put(reef=old[0], sand=new)
+        self.assertEqual(self.go(1, ("after", "after"), again=True), 0, "one place was mended and the other stays")
+        put(reef=old[0], wreck={"before": png(42), "after": png(211)})
+        self.turn += 1
+        self.assertEqual(self.go(2, ("after", "after"), again=True), 2, "a pass that counts lends nothing to the next")
+        self.assertIn("judged already", self.said)
+
+    def test_what_looks_the_same_cannot_be_better(self):
+        same = {"before": png(50), "after": png(50)}
+        for folder, data in same.items():
+            (self.dir / folder / "reef-660s.png").write_bytes(data)
+        self.assertEqual(self.go(1, again=True), 2)
+        self.assertIn("nothing to judge", self.said)
+        self.shoot("reef-660s", "turtle-346s")
+        for folder, data in same.items():
+            (self.dir / folder / "turtle-346s.png").write_bytes(data)
+        with self.told("PAIR 1: equal", "PAIR 2: a much better", "NEW GAPS:", "none", "END"):
+            self.assertEqual(self.go(1, again=True), 1)
+        self.assertEqual(self.record("1-try-1")["verdict"], "equal")
+
     def test_what_is_open_after_eight_passes_is_filed(self):
         self.go(1, new=[(1, "both", "flat sand"), (1, "after", "a hard shade")])
         for n in range(2, 4):
@@ -451,12 +512,13 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.go(9), 2)
         self.assertEqual(self.status()[:2], (1, "file"))
         self.assertIn("(drift gpu gap 2)", self.status()[2])
-        with unittest.mock.patch.object(ep, "section_named", return_value="todo/x.md §50"):
-            self.assertIn("todo/x.md §50 bears its name", self.status()[2])
         self.assertEqual(self.call("--filed", 1, "D01 T05 §1")[0], 2, "its title does not name the gap")
         self.assertEqual(self.call("--filed", 1, "D01 T99 §1")[0], 2)
         rows = {f"D01 T05 §{50 + n}": unittest.mock.Mock(title=f"Sand (drift gpu gap {n})", withdrawn=False)
                 for n in (1, 2)}
+        gone = unittest.mock.Mock(title="Sand (drift gpu gap 1)", withdrawn=True)
+        with unittest.mock.patch.object(ep, "sections", return_value={"D01 T05 §40": gone, **rows}):
+            self.assertIn("D01 T05 §51 bears its name", self.status()[2])
         with unittest.mock.patch.object(ep, "sections", return_value=rows):
             for n in (1, 2):
                 self.assertEqual(self.call("--filed", n, f"D01 T05 §{50 + n}")[0], 0)
@@ -496,7 +558,9 @@ class Passes(unittest.TestCase):
                     whole.replace('"better": "after"', '"better": "before"'),
                     whole.replace("PAIR 1: a", "PAIR 1: x").replace("PAIR 1: b", "PAIR 1: a").replace(": x", ": b"),
                     whole.replace("\\nEND", ""), whole.replace('"seed": 1,', '"seed": 2,'),
-                    whole.replace('"closes": []', '"closes": [4]'), whole.replace('"gaps": []', '"gaps": 4')):
+                    whole.replace('"closes": []', '"closes": [4]'), whole.replace('"gaps": []', '"gaps": 4'),
+                    whole.replace('"detail"', '"movement"'), whole.replace('"trial": false', '"trial": true'),
+                    json.dumps(json.loads(whole) | {"commits": []}), self.without(whole, "before/reef-660s.png")):
             self.assertNotEqual(bad, whole)
             (place / "record.json").write_text(bad)
             self.assertEqual(self.call("--status")[0], 2)
@@ -510,6 +574,11 @@ class Passes(unittest.TestCase):
         (place / "after" / "reef-660s.png").unlink()
         self.assertEqual(self.call("--status")[0], 2)
 
+    def without(self, whole, picture):
+        record = json.loads(whole)
+        del record["pictures"][picture]
+        return json.dumps(record)
+
     def test_a_full_disk_leaves_no_record(self):
         with unittest.mock.patch.object(ep.os, "rename", side_effect=OSError("no space left")):
             self.assertEqual(self.go(1), 2)
@@ -520,7 +589,18 @@ class Passes(unittest.TestCase):
         with ep.one_run(self.records, "drift", "gpu", 60):
             self.assertEqual(self.go(1), 2)
             self.assertIn("is running", self.said)
+            with unittest.mock.patch.object(tempfile, "tempdir", str(self.dir)):
+                self.assertEqual(self.go(1), 2, "another temporary folder is no way round")
         self.assertEqual(self.go(1), 0)
+        was = signal.getsignal(signal.SIGTERM)
+        with ep.one_run(self.records, "drift", "gpu", 60), contextlib.suppress(ep.Refused):
+            during = signal.getsignal(signal.SIGTERM)
+            try:
+                with ep.one_run(self.records, "drift", "gpu", 60):
+                    self.fail("two runs met")
+            finally:
+                self.assertIs(signal.getsignal(signal.SIGTERM), during)
+        self.assertIs(signal.getsignal(signal.SIGTERM), was)
 
     def test_the_further_question_is_asked_apart_and_after_the_verdict(self):
         ask = self.dir / "ask.txt"
@@ -534,6 +614,12 @@ class Passes(unittest.TestCase):
         self.assertNotIn("moon wrasse", self.record("1-try-1")["reply"])
         self.assertEqual(self.go(2, ("after",), "--ask", ask, mode="empty"), 1)
         self.assertEqual(len(self.given()), 3, "without a verdict nothing more is asked")
+        pipe, long = self.dir / "pipe", self.dir / "long"
+        os.mkfifo(pipe)
+        long.write_text("why? " * 3000)
+        for bad in (pipe, long, self.dir / "none"):
+            self.assertEqual(self.go(2, ("after",), "--ask", bad), 2)
+            self.assertIn("is no file of at most", self.said)
 
     def test_a_trial_counts_for_no_painter(self):
         self.assertEqual(self.go(1, ("after",), "--trial"), 0)
@@ -541,17 +627,36 @@ class Passes(unittest.TestCase):
         self.assertIn("0 passes count, 0 tries", self.status()[2])
 
     def test_the_review_schedule_is_not_touched(self):
+        todo = json.loads((ROOT / "todo" / "plan.json").read_text())
+        receipts = ROOT / todo.get("layout", {}).get("receipts", "docs/reviews")
+
         def seen():
-            receipts = ROOT / "docs" / "reviews"
             return {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
                     for p in [ROOT / ".conclave" / "reviewers.toml", *receipts.rglob("*")] if p.is_file()}
         was = seen()
         self.assertGreater(len(was), 1)
         for n in range(1, 4):
             for pairs in (("equal",), ("before",), ("after",)):
-                self.go(n, pairs)
-        self.go(1, ("after",), "--trial")
+                self.assertEqual(self.go(n, pairs), 0 if pairs == ("after",) else 1, self.said)
+        self.assertEqual(self.go(1, ("after",), "--trial"), 0)
+        self.assertEqual((len(self.given()), len(list(self.records.rglob("record.json")))), (10, 10))
         self.assertEqual(seen(), was)
+
+
+class Tools(unittest.TestCase):
+    def test_the_close_ups_of_the_dive_can_be_judged_as_they_are_written(self):
+        place = importlib.util.spec_from_file_location("dive_closeup", ROOT / "tools" / "dive_closeup.py")
+        tool = importlib.util.module_from_spec(place)
+        place.loader.exec_module(tool)
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            sides = [Path(folder) / side for side in ("before", "after")]
+            for side in sides:
+                side.mkdir()
+                for name in ("turtle", "mola"):
+                    tool.save(side, name, [Image.new("RGB", (16, 9), (k, 0, 0)) for k in range(8)], True)
+                tool.save(side, "tuna", [Image.new("RGB", (16, 9))], True)
+            self.assertEqual([(place, len(shots)) for place, shots in ep.find_pairs(*sides)],
+                             [("mola-60s", 8), ("tuna-60s", 1), ("turtle-60s", 8)])
 
 
 class Commits(unittest.TestCase):

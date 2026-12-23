@@ -3,21 +3,22 @@
  "painter": "gpu",
  "pass": 1,
  "try": 1,
- "made": "2026-12-23T17:56:58Z",
+ "made": "2026-12-23T18:19:55Z",
  "subject": "detail",
  "closes": [],
  "writer": "claude",
  "commits": [],
+ "trial": true,
  "reviewer": "astra",
  "cli": "codex",
  "model": "gpt-6.3-astra",
  "effort": "medium",
- "seed": 1555183722,
+ "seed": 645897408,
  "gaps": [],
- "reply": "PAIR 1: equal\nPAIR 2: a much better\nNEW GAPS:\npair 1 both: Anemone tentacles look stiff and uniformly spaced\npair 1 both: Clownfish look unnaturally flat against the coral\npair 2 both: Repeated clusters of identical tube sponges\npair 2 a: Rock surface looks artificially mottled\nEND",
+ "reply": "PAIR 1: equal\nPAIR 2: b much better\nNEW GAPS:\npair 1 both: Anemones form unnaturally uniform round tufts\npair 1 both: Yellow tube sponges look rigid and plastic\npair 2 b: Jagged edges on fine coral branches\npair 2 b: Repeated identical tube sponge clusters\nEND",
  "after_is": [
   "a",
-  "a"
+  "b"
  ],
  "verdict": "better",
  "why": null,
@@ -36,31 +37,43 @@
   {
    "place": "reef-168s",
    "seen": "both",
-   "what": "Anemone tentacles look stiff and uniformly spaced"
+   "what": "Anemones form unnaturally uniform round tufts"
   },
   {
    "place": "reef-168s",
    "seen": "both",
-   "what": "Clownfish look unnaturally flat against the coral"
-  },
-  {
-   "place": "reef-660s",
-   "seen": "both",
-   "what": "Repeated clusters of identical tube sponges"
+   "what": "Yellow tube sponges look rigid and plastic"
   },
   {
    "place": "reef-660s",
    "seen": "after",
-   "what": "Rock surface looks artificially mottled"
+   "what": "Jagged edges on fine coral branches"
+  },
+  {
+   "place": "reef-660s",
+   "seen": "after",
+   "what": "Repeated identical tube sponge clusters"
   }
  ],
  "question": "Which kinds of animal and plant can you name in these pictures?",
- "answer": "Clownfish, sea anemones, corals, sea fans, tube sponges and seaweed.",
+ "answer": "Clownfish, sea anemones, branching and plate corals, sea fans, tube sponges, seaweed and seagrass.",
  "unanswered": null,
  "pictures": {
-  "after/reef-168s.png": "c40864845b92d21a67ef89e64ff7e2f681ecabc6a99365fc7cf18a85b4452d62",
-  "after/reef-660s.png": "a20c999d1fbd587a70f4f6d537de86ca78c1d668faecefe719f417b5d44a1c1c",
-  "before/reef-168s.png": "c40864845b92d21a67ef89e64ff7e2f681ecabc6a99365fc7cf18a85b4452d62",
-  "before/reef-660s.png": "95f22557b07c33b827632fdd0adf15598159eaa254c3f5f5fc2fd60392fbf6b2"
+  "after/reef-168s.png": {
+   "file": "c40864845b92d21a67ef89e64ff7e2f681ecabc6a99365fc7cf18a85b4452d62",
+   "pixels": "c189bb2dd0f9eacb4405d0893e559660e904a659b2bd517df14792529fa7650a"
+  },
+  "after/reef-660s.png": {
+   "file": "a20c999d1fbd587a70f4f6d537de86ca78c1d668faecefe719f417b5d44a1c1c",
+   "pixels": "3c8ea0a69c66fe83fd0280512c7a48ac066ea19a0aa8d3461aa4e6d3dd8facd2"
+  },
+  "before/reef-168s.png": {
+   "file": "c40864845b92d21a67ef89e64ff7e2f681ecabc6a99365fc7cf18a85b4452d62",
+   "pixels": "c189bb2dd0f9eacb4405d0893e559660e904a659b2bd517df14792529fa7650a"
+  },
+  "before/reef-660s.png": {
+   "file": "95f22557b07c33b827632fdd0adf15598159eaa254c3f5f5fc2fd60392fbf6b2",
+   "pixels": "ce00ce63168d6f3b173665ba44a6cfa2274eea23210f16142634e78d42508436"
+  }
  }
 }

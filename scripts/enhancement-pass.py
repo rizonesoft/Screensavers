@@ -16,9 +16,11 @@ three tries of one of the first three passes that did not count: park the sectio
 import argparse
 import contextlib
 import datetime
+import fcntl
 import functools
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import random
@@ -48,6 +50,7 @@ NEEDED, MOST, TRIES, SILENT, STRIP = 3, 8, 3, 3, 8
 NAME = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9]+(?:\.[0-9]+)?s)(?:-([1-8]))?\.png")
 RECORD = re.compile(r"(cpu|gpu)-pass-([1-8])-try-([1-9][0-9]*)")
 MAX_PICTURE = 32 * 1024 * 1024
+MAX_QUESTION = 10_000
 
 
 class Refused(Exception):
@@ -103,6 +106,29 @@ def plain_png(path):
     if len(rows) != height * row or not inflate.eof or inflate.unused_data or max(rows[::row]) > 4:
         raise Refused(f"{path} does not hold the rows its head promises")
     return (width, height), data
+
+
+def fingerprint(data):
+    """The file's own digest, which says that a record is undamaged, and that of its pixels, which says that two
+    pictures look the same however they were packed or named."""
+    try:
+        from PIL import Image
+    except ImportError:
+        raise Refused("it needs Pillow to compare pictures: pip install pillow") from None
+    with Image.open(io.BytesIO(data)) as picture:
+        pixels = repr(picture.size).encode() + picture.tobytes()
+    return {"file": hashlib.sha256(data).hexdigest(), "pixels": hashlib.sha256(pixels).hexdigest()}
+
+
+def changed_shots(pictures):
+    """Each place with the pairs of its pictures that look different: before and after, by their pixels."""
+    places = {}
+    for name in sorted(pictures):
+        side, shot = name.split("/")
+        if side == "before":
+            pair = (pictures[name]["pixels"], pictures[f"after/{shot}"]["pixels"])
+            places.setdefault(NAME.fullmatch(shot)[1], set()).update({pair} if pair[0] != pair[1] else ())
+    return dict(sorted(places.items()))
 
 
 def find_pairs(before, after):
@@ -217,9 +243,11 @@ def draw_order(seed, pairs):
     return ["ab"[draw.random() < 0.5] for _ in range(pairs)]
 
 
-def work_out(reply, seed, places, gaps):
-    """What a reply says once the order is known. `gaps` are the numbers and places of the gaps it was asked about.
+def work_out(reply, seed, changed, gaps):
+    """What a reply says once the order is known. `changed` is what `changed_shots` found: of a place that looks the
+    same before and after no preference is believed. `gaps` are the numbers and places of the gaps it was asked about.
     The run writes this down, and every later reading of the record works it out again and compares."""
+    places = list(changed)
     after = draw_order(seed, len(places))
     said = {"after_is": after, "verdict": "unavailable", "why": None, "pairs": [], "asked": [], "new_gaps": []}
     if reply is None:
@@ -228,7 +256,8 @@ def work_out(reply, seed, places, gaps):
         prefers, seen, new = read_reply(reply, len(places), [number for number, _ in gaps])
     except Refused as lack:
         return said | {"why": f"the reply was not used: {lack}"}
-    pairs = [{"place": place, "better": sides(prefers[n], after[n - 1])} for n, place in enumerate(places, 1)]
+    pairs = [{"place": place, "better": sides(prefers[n], after[n - 1]) if changed[place] else "equal"}
+             for n, place in enumerate(places, 1)]
     return said | {"verdict": judge({pair["place"]: pair["better"] for pair in pairs}), "pairs": pairs,
             "asked": [{"number": n, "place": place, "seen": sides(seen[n], after[places.index(place)])}
                       for n, place in gaps],
@@ -241,13 +270,16 @@ def work_out(reply, seed, places, gaps):
 def replays(record, path):
     """Whether a record still says what its reply said, about the pictures that were shown."""
     names = record["pictures"]
-    places = sorted({NAME.fullmatch(name.split("/")[1])[1] for name in names})
-    said = work_out(record["reply"], record["seed"], places, record["gaps"])
+    shots = [{name.split("/")[1] for name in names if name.startswith(side)} for side in ("before/", "after/")]
+    strips = {NAME.fullmatch(shot)[1] for shot in shots[0] if NAME.fullmatch(shot)[2]}
+    said = work_out(record["reply"], record["seed"], changed_shots(names), record["gaps"])
     if record["reply"] is None:
         said["why"] = record["why"]
-    return bool(names) and all(record[key] == value for key, value in said.items()) \
+    return bool(names) and shots[0] == shots[1] and bool(strips or record["subject"] == "detail") \
+        and bool(record["commits"]) != record["trial"] and all(record[key] == value for key, value in said.items()) \
         and set(record["closes"]) <= {number for number, _ in record["gaps"]} \
-        and all(hashlib.sha256((path / name).read_bytes()).hexdigest() == digest for name, digest in names.items())
+        and all(hashlib.sha256((path / name).read_bytes()).hexdigest() == digest["file"]
+                for name, digest in names.items())
 
 
 def load_records(base, saver, painter):
@@ -260,8 +292,7 @@ def load_records(base, saver, painter):
         try:
             record = json.loads((path / "record.json").read_text(encoding="utf-8"))
             whole = (record["saver"], record["painter"], record["pass"], record["try"]) == \
-                (saver, painter, int(name[2]), int(name[3])) and replays(record, path) and \
-                isinstance(record["commits"], list)
+                (saver, painter, int(name[2]), int(name[3])) and replays(record, path)
         except (OSError, ValueError, LookupError, TypeError, AttributeError):
             whole = False
         if not whole:
@@ -348,15 +379,22 @@ def one_run(base, saver, painter, timeout):
     def stop(number, _):
         sys.exit(128 + number)
 
+    folder = base / saver
+    folder.mkdir(parents=True, exist_ok=True)
     was = {name: signal.signal(name, stop) for name in (signal.SIGTERM, signal.SIGINT)}
+    held = os.open(folder, os.O_RDONLY)
     try:
-        dispatch.lock_section(base / saver / f"{painter}-passes.md", timeout)
-    except dispatch.Refused:
-        raise Refused("another pass of this painter is running") from None
-    try:
+        # The dispatcher's lock is in the temporary folder, which two sessions may not share. This one is on the records
+        # themselves, and the kernel lets it go when the run ends, however it ends.
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            dispatch.lock_section(folder / f"{painter}-passes.md", timeout)
+        except (dispatch.Refused, BlockingIOError):
+            raise Refused("another pass of this saver is running") from None
         yield
     finally:
         dispatch._release_held()
+        os.close(held)
         for name, handler in was.items():
             signal.signal(name, handler)
 
@@ -460,6 +498,8 @@ def run_pass(args, base):
         if set(commits) & set(old["commits"]):
             raise Refused(f"--from reaches back into pass {old['pass']}, which counts already: begin after "
                           f"{old['commits'][-1][:12]}, with the pictures before taken there")
+    if args.ask and not (args.ask.is_file() and args.ask.stat().st_size <= MAX_QUESTION):
+        raise Refused(f"{args.ask} is no file of at most {MAX_QUESTION} bytes")
     question = args.ask.read_text(encoding="utf-8").strip() if args.ask else ""
     seed = random.SystemRandom().randrange(2 ** 32) if args.seed is None else args.seed
     shown, kept, newest = [], {}, []
@@ -472,12 +512,19 @@ def run_pass(args, base):
                     newest.append((f"place-{n}{frame}.png", two))
         for name_, one, two in shots:
             kept[f"before/{name_}"], kept[f"after/{name_}"] = one, two
-    pictures = {picture: hashlib.sha256(data).hexdigest() for picture, data in sorted(kept.items())}
-    if any(old["pictures"] == pictures and old["verdict"] != "unavailable" for old in records):
-        raise Refused("these very pictures were judged already: take them again after the change")
+    pictures = {picture: fingerprint(data) for picture, data in sorted(kept.items())}
+    changed = changed_shots(pictures)
+    new = set().union(*changed.values())
+    if not new:
+        raise Refused("every picture looks the same before and after: there is nothing to judge")
+    judged = [(old, set().union(*changed_shots(old["pictures"]).values()))
+              for old in records if old["verdict"] != "unavailable"]
+    if any(new & seen for old, seen in judged if counts(old)) or new <= set().union(*(seen for _, seen in judged)):
+        raise Refused("these pictures were judged already, whatever they are called now: "
+                      "take them again after the change")
     text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked), shown, args.timeout)
     gaps = [[gap["number"], gap["place"]] for gap, _ in asked]
-    said = work_out(text, seed, places, gaps)
+    said = work_out(text, seed, changed, gaps)
     # Asked apart, once the verdict stands, so nothing in the question can colour it.
     answer, unanswered = ask_reviewer(reviewer, fill_question(question, newest), newest, args.timeout) \
         if question and said["verdict"] != "unavailable" else (None, None)
@@ -485,7 +532,8 @@ def run_pass(args, base):
         "saver": args.saver, "painter": args.painter, "pass": args.number,
         "try": 1 + max((old["try"] for old in records if old["pass"] == args.number), default=0),
         "made": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "subject": args.subject, "closes": sorted(args.closes), "writer": args.writer, "commits": commits,
+        "subject": args.subject, "closes": sorted(args.closes), "writer": args.writer,
+        "commits": commits, "trial": args.trial,
         "reviewer": name, "cli": reviewer["cli"], "model": reviewer["model"], "effort": reviewer.get("effort"),
         "seed": seed, "gaps": gaps, "reply": text, **said, "why": why or said["why"],
         "question": question, "answer": answer, "unanswered": unanswered, "pictures": pictures}
@@ -497,7 +545,7 @@ def run_pass(args, base):
         print(f"  {pair['place']}: {'equal' if pair['better'] == 'equal' else pair['better'] + ' is better'}")
     if record["verdict"] == "better" and not counted:
         print("  better, and the change stays, but a gap it names is still seen: the pass does not count yet")
-    now = standing(load_records(base, args.saver, args.painter))
+    now = standing([*records, record])
     if record["verdict"] == "unavailable" and now["silent"] % SILENT == 0:
         print(f"no verdict {now['silent']} times in a row: park the section on its reviewer and take other work")
         return 3
@@ -515,14 +563,9 @@ def gap_title(saver, painter, number):
     return f"({saver} {painter} gap {number})"
 
 
-def section_named(ending):
-    """The section of the todo tree whose title ends so, or None: filing that stopped half way is found again."""
-    for path in sorted((ROOT / "todo").rglob("TODO-*.md")):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            found = re.fullmatch(r"## (\d+)\. .*" + re.escape(ending), line)
-            if found:
-                return f"{path.relative_to(ROOT).as_posix()} §{found[1]}"
-    return None
+def section_named(saver, painter, number):
+    """The section that `--filed` would take for this gap, or None: filing that stopped half way is found again."""
+    return next((ref for ref, row in sections().items() if bears(row, saver, painter, number)), None)
 
 
 def show_status(args, base):
@@ -540,7 +583,7 @@ def show_status(args, base):
         for number, gap in now["gaps"].items():
             where = filed.get(number)
             if state == "file" and not where:
-                made = section_named(gap_title(saver, painter, number))
+                made = section_named(saver, painter, number)
                 where = f"not filed, but {made} bears its name" if made else \
                     f"not filed; its section's title ends in {gap_title(saver, painter, number)}"
             print(f"  gap {number}, {gap['place']}: {gap['what']}" + (f" [{where}]" if where else ""))
