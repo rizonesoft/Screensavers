@@ -104,6 +104,8 @@ The order and look follow the README of Impossible SDK. It names only what is on
 
 Operator, 2026-12-22 21:57: "For Brand, Fonts, Screensavers, its GitHub pages should showcase all the assets in a clever way with drift detection and repair for all assets". GitHub Pages is on with the build type workflow, and `screensavers.impossibleos.co` points to it.
 
+**Requests that end with this section:** `1798054539685880-71b187` (the website), `1798056287269833-196a11` (the texts), `1798057112462357-402054` (the icon) and `1798058744387930-c44729` (the link in the README and in GitHub's website field). All are built and wait for the publication.
+
 The six run live in the page from `engine/`, compiled to WebAssembly, so the website cannot differ from the program. `design/screensavers.html` stands in for a saver until its painter is verified, and the page says which is which.
 
 **Corrected 2026-12-23:** All six CPU painters are verified (D01 T01 §2, §3, §7, §14, §15, §16), so all six run from `engine/` and nothing stands in. The page runs the host's own loop too, `src/saver.c`, which keeps the pace and draws smaller when a device is slow. The site kit is the one the family's sites have, `tools/common/` of Impossible Icons, copied byte for byte. It needs no newer SDK and no picture of §2, so this section waits for neither. A lane asked for the website next, which the operator's words above already ask for, so §3 and §4 move to phase 0.
@@ -139,6 +141,8 @@ The six run live in the page from `engine/`, compiled to WebAssembly, so the web
 > **Started:** 2026-12-23T20:45Z
 
 Operator, 2026-12-22: "everything should be kept in sync, and there should be no drift. So implement the mechanisms for this. We also need to implement mechanisms for doc and GitHub pages drift." The operator, 2026-12-23: "please make sure that all repos push promptly when it is safe or appropriate."
+
+**Request that ends with this section:** `1798058048824566-46263b` (each new look follows by itself).
 
 **Corrected 2026-12-23:** The shared check and repair is `tools/common/drift.py` of the site kit, which §3 copied from Impossible Icons, and not a tool of the SDK. It reads the `rows` of `family.json`, and only the website and the links have a row today. The icons come from Impossible Icons now, and the banners stay with Impossible Brand. Brand is the maker of `identity/`'s banners at `identity/programs/screensavers/`. README and docs are written by hand here, so there is no made part of them to renew until §2: what a check can hold is their pictures, links and names. The program's own Build tests the program, so a repair may only touch what the website, the README and the desktop shortcuts show.
 

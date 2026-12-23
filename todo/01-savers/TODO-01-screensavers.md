@@ -179,6 +179,8 @@ Glyphfall is approved with its blue. It is a grid of cells, so the CPU painter d
 
 Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave at once.
 
+**Requests that end with this section:** `1797993870857196-6b1efd`, `1798011020098154-532192` and `1798015428843695-71ee26` (the SDK contribution and its adoption).
+
 **Phase:** 2
 **Needs:** windows-host, display-session
 **Requested-by:** impossible/apps 1797807405279666-5fda2b
