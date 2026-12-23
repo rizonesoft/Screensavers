@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="identity/banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="identity/banner-light.png">
+  <img alt="Impossible Screensavers. Six living scenes: Silk, Aurora, Drift, Starfield, Glyphfall and Clock. Beside the name, a small picture of each and the program's icon." src="identity/banner-light.png" width="100%">
+</picture>
+
 # Screensavers
 
 A program for Windows and, later, Impossible OS, built on Impossible SDK. Status: started, no release yet.
