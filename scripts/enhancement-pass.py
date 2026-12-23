@@ -10,13 +10,14 @@ touches neither the findings files nor the caps of .conclave/reviewers.toml.
     python3 scripts/enhancement-pass.py --status [--saver drift] [--painter gpu]
     python3 scripts/enhancement-pass.py --saver drift --painter gpu --filed 3 "D01 T05 §40"
 
-Exit codes: 0 the pass counts (or the status is clean or filed), 1 it does not, 2 refused, 3 three times in a row no
-verdict: park the section and take other work.
+Exit codes: 0 the pass counts (or the status is clean or filed), 1 it does not, 2 refused, 3 three times no verdict or
+three tries of one of the first three passes that did not count: park the section and take other work.
 """
 import argparse
 import contextlib
 import datetime
 import functools
+import hashlib
 import importlib.util
 import json
 import os
@@ -142,7 +143,7 @@ def find_pairs(before, after):
 
 # The prompt and the reply
 
-def fill_prompt(pairs, asked, question):
+def fill_prompt(pairs, asked):
     lines, form, count = [], [], 0
     for n, (_, shots) in enumerate(pairs, 1):
         form.append(f"PAIR {n}: <a better | b better | a much better | b much better | equal>")
@@ -157,18 +158,15 @@ def fill_prompt(pairs, asked, question):
                 + "\n".join(f"- GAP {gap['number']}, pair {pair}: {gap['what']}" for gap, pair in asked))
         form += [f"GAP {gap['number']}: seen in <a | b | both | neither>" for gap, _ in asked]
     form += ["NEW GAPS:", "<none, or one line a gap: pair <n> <a | b | both>: <what>>"]
-    if question:
-        form += ["ANSWERS:", "<your answers to the further question>"]
     form.append("END")
     text = (ROOT / "docs" / "enhancement-pass-prompt.md").read_text(encoding="utf-8").split("\n---\n", 1)[1].strip()
     parts = {"{pictures}": "\n".join(lines), "{gaps}": gaps,
-             "{question}": f"A further question, answered under ANSWERS:\n\n{question.strip()}" if question else "",
              "{form}": "\n".join(form)}
     text = re.sub("|".join(map(re.escape, parts)), lambda found: parts[found.group()], text)
     return re.sub(r"\n{3,}", "\n\n", text) + "\n"
 
 
-def read_reply(text, pairs, asked, question):
+def read_reply(text, pairs, asked):
     """(preferences by pair, where each asked gap is seen, new gaps), or Refused with what the reply lacks."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if not lines or lines[-1] != "END":
@@ -177,10 +175,6 @@ def read_reply(text, pairs, asked, question):
         raise Refused("it has no single NEW GAPS: block")
     cut = lines.index("NEW GAPS:")
     head, tail = lines[:cut], lines[cut + 1:-1]
-    if question:
-        if "ANSWERS:" not in tail or tail[-1] == "ANSWERS:":
-            raise Refused("it has no ANSWERS: block")
-        tail = tail[:tail.index("ANSWERS:")]
     prefers, seen, new = {}, {}, []
     for line in head:
         pair = re.fullmatch(r"PAIR ([0-9]{1,3}): (?:([ab]) (?:much )?better|equal)", line)
@@ -191,14 +185,14 @@ def read_reply(text, pairs, asked, question):
         if int(key) in into:
             raise Refused(f"it answers {line.split(':')[0]} twice")
         into[int(key)] = value
-    if set(prefers) != set(range(1, len(pairs) + 1)):
+    if set(prefers) != set(range(1, pairs + 1)):
         raise Refused("it does not answer every pair once")
-    if set(seen) != {gap["number"] for gap, _ in asked}:
+    if set(seen) != set(asked):
         raise Refused("it does not answer every gap once")
     if tail != ["none"]:
         for line in tail:
             gap = re.fullmatch(r"(?:- )?pair ([0-9]{1,3}) (a|b|both): (\S.*)", line)
-            if not gap or not 1 <= int(gap[1]) <= len(pairs):
+            if not gap or not 1 <= int(gap[1]) <= pairs:
                 raise Refused(f"it names a gap in another form: {line[:80]!r}")
             new.append((int(gap[1]), gap[2], gap[3][:300]))
         if not new:
@@ -217,7 +211,44 @@ def judge(prefers):
     return "worse" if "before" in said else "better" if "after" in said else "equal"
 
 
+def draw_order(seed, pairs):
+    """Which letter of each pair is the picture after the change. `random()` of a seed is the same in every Python."""
+    draw = random.Random(seed)
+    return ["ab"[draw.random() < 0.5] for _ in range(pairs)]
+
+
+def work_out(reply, seed, places, gaps):
+    """What a reply says once the order is known. `gaps` are the numbers and places of the gaps it was asked about.
+    The run writes this down, and every later reading of the record works it out again and compares."""
+    after = draw_order(seed, len(places))
+    said = {"after_is": after, "verdict": "unavailable", "why": None, "pairs": [], "asked": [], "new_gaps": []}
+    if reply is None:
+        return said
+    try:
+        prefers, seen, new = read_reply(reply, len(places), [number for number, _ in gaps])
+    except Refused as lack:
+        return said | {"why": f"the reply was not used: {lack}"}
+    pairs = [{"place": place, "better": sides(prefers[n], after[n - 1])} for n, place in enumerate(places, 1)]
+    return said | {"verdict": judge({pair["place"]: pair["better"] for pair in pairs}), "pairs": pairs,
+            "asked": [{"number": n, "place": place, "seen": sides(seen[n], after[places.index(place)])}
+                      for n, place in gaps],
+            "new_gaps": [{"place": places[n - 1], "seen": sides(side, after[n - 1]), "what": what}
+                         for n, side, what in new]}
+
+
 # The records
+
+def replays(record, path):
+    """Whether a record still says what its reply said, about the pictures that were shown."""
+    names = record["pictures"]
+    places = sorted({NAME.fullmatch(name.split("/")[1])[1] for name in names})
+    said = work_out(record["reply"], record["seed"], places, record["gaps"])
+    if record["reply"] is None:
+        said["why"] = record["why"]
+    return bool(names) and all(record[key] == value for key, value in said.items()) \
+        and set(record["closes"]) <= {number for number, _ in record["gaps"]} \
+        and all(hashlib.sha256((path / name).read_bytes()).hexdigest() == digest for name, digest in names.items())
+
 
 def load_records(base, saver, painter):
     """Every try on a painter, in the order they were made. A record that is not whole is refused by name."""
@@ -229,15 +260,9 @@ def load_records(base, saver, painter):
         try:
             record = json.loads((path / "record.json").read_text(encoding="utf-8"))
             whole = (record["saver"], record["painter"], record["pass"], record["try"]) == \
-                (saver, painter, int(name[2]), int(name[3])) and \
-                record["verdict"] in ("better", "equal", "worse", "unavailable") and \
-                isinstance(record["closes"], list) and \
-                record["pictures"] and all((path / picture).is_file() for picture in record["pictures"]) and \
-                (record["verdict"] == "unavailable" or (record["pairs"] and
-                 judge({k: p["better"] for k, p in enumerate(record["pairs"])}) == record["verdict"] and
-                 all({"number", "seen"} <= set(gap) for gap in record["asked"]) and
-                 all({"place", "seen", "what"} <= set(gap) for gap in record["new_gaps"])))
-        except (OSError, ValueError, KeyError, TypeError):
+                (saver, painter, int(name[2]), int(name[3])) and replays(record, path) and \
+                isinstance(record["commits"], list)
+        except (OSError, ValueError, LookupError, TypeError, AttributeError):
             whole = False
         if not whole:
             raise Refused(f"{path} is no whole record")
@@ -253,7 +278,8 @@ def counts(record):
 
 
 def standing(records):
-    """What the tries of one painter add up to."""
+    """What the tries of one painter add up to. One of the first three passes is never spent: the saver owes three
+    that left it better. An extra pass is, after three tries that did not count, and its gaps stay open."""
     counted = {r["pass"]: r for r in records if counts(r)}
     failed = {}
     gaps, number = {}, 0
@@ -270,19 +296,15 @@ def standing(records):
             # What was not better is taken out again, so only what the picture before already had stays with it.
             if gap["seen"] in ("both", "after" if stays else "before"):
                 gaps[number] = {"number": number, "place": gap["place"], "what": gap["what"], "pass": record["pass"]}
-    spent = {n for n, tries in failed.items() if tries >= TRIES and n not in counted}
+    spent = {n for n, tries in failed.items() if n > NEEDED and tries >= TRIES and n not in counted}
     used = set(counted) | spent
     following = next((n for n in range(1, MOST + 1) if n not in used), None)
-    if following is None and not gaps and len(counted) < NEEDED:
-        number += 1
-        gaps[number] = {"number": number, "place": None, "pass": MOST,
-                        "what": f"only {len(counted)} of {MOST} passes left the picture better"}
     silent = 0
     for record in reversed(records):
         if record["verdict"] != "unavailable":
             break
         silent += 1
-    return {"counted": counted, "spent": spent, "gaps": gaps, "next": following, "silent": silent}
+    return {"counted": counted, "failed": failed, "spent": spent, "gaps": gaps, "next": following, "silent": silent}
 
 
 def load_filed(base, saver, painter):
@@ -309,8 +331,11 @@ def state_of(now, filed):
 
 def write_whole(path, text):
     stage = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    stage.write_text(text, encoding="utf-8", newline="\n")
-    os.replace(stage, path)
+    try:
+        stage.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(stage, path)
+    finally:
+        stage.unlink(missing_ok=True)
 
 
 @contextlib.contextmanager
@@ -365,7 +390,8 @@ def ask_reviewer(reviewer, prompt, pictures, timeout):
     try:
         attached = []
         # The dispatcher starts a reviewer in the repository. This one starts in the room, and is told so as well.
-        enter = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:], cwd=sys.argv[1]))"]
+        enter = [sys.executable, "-c",
+                 "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:], cwd=sys.argv[1]))"]
         for name, data in pictures:
             (room / name).write_bytes(data)
             attached += ["-i", str(room / name)]
@@ -382,14 +408,23 @@ def ask_reviewer(reviewer, prompt, pictures, timeout):
         dispatch.remove_scratch(said)
 
 
+def fill_question(question, pictures):
+    names = "\n".join(f"{n}. {name}" for n, (name, _) in enumerate(pictures, 1))
+    return ("You are shown pictures of a screensaver, attached in this order:\n\n" + names + "\n\nJudge them alone: "
+            "you need no file, no tool and no command. Answer this question about them, in plain text and as briefly "
+            "as it allows:\n\n" + question + "\n")
+
+
 def commits_since(rev):
-    done = subprocess.run(["git", "rev-list", "--reverse", "--end-of-options", f"{rev}..HEAD"], cwd=ROOT, capture_output=True, text=True,
-                          check=False)
-    if done.returncode:
-        raise Refused(f"--from {rev} is no commit")
-    if not done.stdout.split():
+    def git(*words):
+        return subprocess.run(["git", *words], cwd=ROOT, capture_output=True, text=True, check=False)
+
+    if git("merge-base", "--is-ancestor", "--end-of-options", rev, "HEAD").returncode:
+        raise Refused(f"--from {rev} is no commit that HEAD builds on")
+    commits = git("rev-list", "--reverse", "--end-of-options", f"{rev}..HEAD").stdout.split()
+    if not commits:
         raise Refused(f"there is no commit after {rev}: the change is committed before it is judged")
-    return done.stdout.split()
+    return commits
 
 
 def run_pass(args, base):
@@ -403,14 +438,17 @@ def run_pass(args, base):
     reviewer = pin["reviewers"][name]
     if reviewer["cli"] != "codex":
         raise Refused(f"the reviewer's CLI {reviewer['cli']} is given no pictures by this script")
-    now = standing(load_records(base, args.saver, args.painter))
+    records = load_records(base, args.saver, args.painter)
+    now = standing(records)
     if args.number != now["next"]:
         raise Refused(f"pass {args.number} cannot be run: " + (
             f"pass {now['next']} is the next one" if now["next"] else f"all {MOST} passes were made"))
-    if args.number > NEEDED and not now["gaps"] and len(now["counted"]) >= NEEDED:
+    if args.number > NEEDED and not now["gaps"]:
         raise Refused("no clear gap is open, so there is no extra pass to make")
     pairs = find_pairs(args.before, args.after)
     places = [place for place, _ in pairs]
+    if args.subject != "detail" and all(len(shots) == 1 for _, shots in pairs):
+        raise Refused(f"a pass on movement is judged by at least one strip of {STRIP} frames")
     asked = [(gap, places.index(gap["place"]) + 1) for gap in now["gaps"].values() if gap["place"] in places]
     unknown = set(args.closes) - {gap["number"] for gap, _ in asked}
     if unknown:
@@ -418,41 +456,39 @@ def run_pass(args, base):
     if args.number > NEEDED and now["gaps"] and not args.closes:
         raise Refused("an extra pass names the open gaps it closes with --closes <n>")
     commits = [] if args.trial else commits_since(args.since)
-    question = args.ask.read_text(encoding="utf-8") if args.ask else ""
+    for old in now["counted"].values():
+        if set(commits) & set(old["commits"]):
+            raise Refused(f"--from reaches back into pass {old['pass']}, which counts already: begin after "
+                          f"{old['commits'][-1][:12]}, with the pictures before taken there")
+    question = args.ask.read_text(encoding="utf-8").strip() if args.ask else ""
     seed = random.SystemRandom().randrange(2 ** 32) if args.seed is None else args.seed
-    draw = random.Random(seed)
-    after = [draw.choice("ab") for _ in pairs]
-    shown, kept = [], {}
-    for n, ((_, shots), newer) in enumerate(zip(pairs, after), 1):
+    shown, kept, newest = [], {}, []
+    for n, ((_, shots), newer) in enumerate(zip(pairs, draw_order(seed, len(pairs)), strict=True), 1):
         for side in "ab":
             for k, (_, one, two) in enumerate(shots, 1):
                 frame = f"-{k}" if len(shots) > 1 else ""
                 shown.append((f"pair-{n}-{side}{frame}.png", two if side == newer else one))
+                if side == newer:
+                    newest.append((f"place-{n}{frame}.png", two))
         for name_, one, two in shots:
             kept[f"before/{name_}"], kept[f"after/{name_}"] = one, two
-    text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked, question), shown, args.timeout)
+    pictures = {picture: hashlib.sha256(data).hexdigest() for picture, data in sorted(kept.items())}
+    if any(old["pictures"] == pictures and old["verdict"] != "unavailable" for old in records):
+        raise Refused("these very pictures were judged already: take them again after the change")
+    text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked), shown, args.timeout)
+    gaps = [[gap["number"], gap["place"]] for gap, _ in asked]
+    said = work_out(text, seed, places, gaps)
+    # Asked apart, once the verdict stands, so nothing in the question can colour it.
+    answer, unanswered = ask_reviewer(reviewer, fill_question(question, newest), newest, args.timeout) \
+        if question and said["verdict"] != "unavailable" else (None, None)
     record = {
         "saver": args.saver, "painter": args.painter, "pass": args.number,
-        "try": 1 + max((r["try"] for r in load_records(base, args.saver, args.painter) if r["pass"] == args.number),
-                       default=0),
+        "try": 1 + max((old["try"] for old in records if old["pass"] == args.number), default=0),
         "made": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "subject": args.subject, "closes": sorted(args.closes), "writer": args.writer, "commits": commits,
         "reviewer": name, "cli": reviewer["cli"], "model": reviewer["model"], "effort": reviewer.get("effort"),
-        "seed": seed, "after_is": after, "question": question, "reply": text,
-        "verdict": "unavailable", "why": why, "pairs": [], "asked": [], "new_gaps": [], "pictures": sorted(kept)}
-    if text is not None:
-        try:
-            prefers, seen, new = read_reply(text, pairs, asked, question)
-        except Refused as lack:
-            record["why"] = f"the reply was not used: {lack}"
-        else:
-            record["pairs"] = [{"place": place, "better": sides(prefers[n], after[n - 1])}
-                               for n, place in enumerate(places, 1)]
-            record["asked"] = [{"number": gap["number"], "seen": sides(seen[gap["number"]], after[pair - 1])}
-                               for gap, pair in asked]
-            record["new_gaps"] = [{"place": places[n - 1], "seen": sides(side, after[n - 1]), "what": what}
-                                  for n, side, what in new]
-            record["verdict"] = judge({pair["place"]: pair["better"] for pair in record["pairs"]})
+        "seed": seed, "gaps": gaps, "reply": text, **said, "why": why or said["why"],
+        "question": question, "answer": answer, "unanswered": unanswered, "pictures": pictures}
     where = publish(base, record, kept)
     counted = counts(record)
     print(f"{where.relative_to(ROOT) if where.is_relative_to(ROOT) else where}: {record['verdict']}"
@@ -464,6 +500,11 @@ def run_pass(args, base):
     now = standing(load_records(base, args.saver, args.painter))
     if record["verdict"] == "unavailable" and now["silent"] % SILENT == 0:
         print(f"no verdict {now['silent']} times in a row: park the section on its reviewer and take other work")
+        return 3
+    if not counted and args.number <= NEEDED and record["verdict"] != "unavailable" \
+            and now["failed"][args.number] % TRIES == 0:
+        print(f"{now['failed'][args.number]} tries of pass {args.number} did not count, and the saver owes it: park "
+              "the section, take other work and come back to it with another idea")
         return 3
     return 0 if counted else 1
 
@@ -502,7 +543,7 @@ def show_status(args, base):
                 made = section_named(gap_title(saver, painter, number))
                 where = f"not filed, but {made} bears its name" if made else \
                     f"not filed; its section's title ends in {gap_title(saver, painter, number)}"
-            print(f"  gap {number}, {gap['place'] or 'the painter'}: {gap['what']}" + (f" [{where}]" if where else ""))
+            print(f"  gap {number}, {gap['place']}: {gap['what']}" + (f" [{where}]" if where else ""))
         if state == "filed":
             print("  its section may be stamped; the saver is done when the sections named above are stamped too")
     return 0 if good else 1
@@ -543,12 +584,12 @@ def main(argv=None):
     parser.add_argument("--filed", nargs=2, metavar=("GAP", "SECTION"), help="Name the section a gap was filed as")
     parser.add_argument("--pass", type=int, dest="number", metavar="N", help=f"The pass to run, 1 to {MOST}")
     parser.add_argument("--writer", help="Who made the change: the pin routes it to its reviewer")
-    parser.add_argument("--subject", help="What the pass is about: detail, movement, or in a few words")
+    parser.add_argument("--subject", choices=("detail", "movement", "both"), help="What the pass makes better")
     parser.add_argument("--closes", type=int, action="append", default=[], metavar="GAP", help="An open gap it closes")
     parser.add_argument("--from", dest="since", metavar="COMMIT", help="The commit before the change")
     parser.add_argument("--before", type=Path, help="The folder with the pictures before the change")
     parser.add_argument("--after", type=Path, help="The folder with the same pictures after it")
-    parser.add_argument("--ask", type=Path, metavar="FILE", help="A further question; its answer changes no verdict")
+    parser.add_argument("--ask", type=Path, metavar="FILE", help="A further question on the pictures after")
     parser.add_argument("--trial", action="store_true", help="Write to docs/enhancements/trial and count for nothing")
     parser.add_argument("--seed", type=int, help="Draw the order again as a record says")
     parser.add_argument("--timeout", type=int, default=1200, help="Seconds the reviewer may take")
@@ -565,7 +606,7 @@ def main(argv=None):
         missing = [{"number": "pass", "since": "from"}.get(name, name) for name in wanted if not getattr(args, name)]
         if missing:
             raise Refused(f"it needs --{', --'.join(missing)}")
-        with one_run(base, args.saver, args.painter, args.timeout):
+        with one_run(base, args.saver, args.painter, 2 * args.timeout):
             return file_gap(args, base) if args.filed else run_pass(args, base)
     except (Refused, review_pin.Refused, OSError, UnicodeDecodeError) as why:
         print(f"enhancement-pass: {why}", file=sys.stderr)

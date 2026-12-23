@@ -3,8 +3,8 @@
  "painter": "gpu",
  "pass": 1,
  "try": 1,
- "made": "2026-12-23T16:51:36Z",
- "subject": "a planted blur taken away, and a pair that is the same",
+ "made": "2026-12-23T17:56:58Z",
+ "subject": "detail",
  "closes": [],
  "writer": "claude",
  "commits": [],
@@ -12,13 +12,13 @@
  "cli": "codex",
  "model": "gpt-6.3-astra",
  "effort": "medium",
- "seed": 1155563601,
+ "seed": 1555183722,
+ "gaps": [],
+ "reply": "PAIR 1: equal\nPAIR 2: a much better\nNEW GAPS:\npair 1 both: Anemone tentacles look stiff and uniformly spaced\npair 1 both: Clownfish look unnaturally flat against the coral\npair 2 both: Repeated clusters of identical tube sponges\npair 2 a: Rock surface looks artificially mottled\nEND",
  "after_is": [
   "a",
-  "b"
+  "a"
  ],
- "question": "",
- "reply": "PAIR 1: equal\nPAIR 2: b much better\nNEW GAPS:\npair 1 both: Anemone tentacles look unnaturally uniform and rigid\npair 1 both: Yellow tube sponges have angular outlines\npair 2 b: Sea fans look flat and paper-thin\npair 2 b: Repetitive circular patterns on the reef surface\nEND",
  "verdict": "better",
  "why": null,
  "pairs": [
@@ -36,28 +36,31 @@
   {
    "place": "reef-168s",
    "seen": "both",
-   "what": "Anemone tentacles look unnaturally uniform and rigid"
+   "what": "Anemone tentacles look stiff and uniformly spaced"
   },
   {
    "place": "reef-168s",
    "seen": "both",
-   "what": "Yellow tube sponges have angular outlines"
+   "what": "Clownfish look unnaturally flat against the coral"
+  },
+  {
+   "place": "reef-660s",
+   "seen": "both",
+   "what": "Repeated clusters of identical tube sponges"
   },
   {
    "place": "reef-660s",
    "seen": "after",
-   "what": "Sea fans look flat and paper-thin"
-  },
-  {
-   "place": "reef-660s",
-   "seen": "after",
-   "what": "Repetitive circular patterns on the reef surface"
+   "what": "Rock surface looks artificially mottled"
   }
  ],
- "pictures": [
-  "after/reef-168s.png",
-  "after/reef-660s.png",
-  "before/reef-168s.png",
-  "before/reef-660s.png"
- ]
+ "question": "Which kinds of animal and plant can you name in these pictures?",
+ "answer": "Clownfish, sea anemones, corals, sea fans, tube sponges and seaweed.",
+ "unanswered": null,
+ "pictures": {
+  "after/reef-168s.png": "c40864845b92d21a67ef89e64ff7e2f681ecabc6a99365fc7cf18a85b4452d62",
+  "after/reef-660s.png": "a20c999d1fbd587a70f4f6d537de86ca78c1d668faecefe719f417b5d44a1c1c",
+  "before/reef-168s.png": "c40864845b92d21a67ef89e64ff7e2f681ecabc6a99365fc7cf18a85b4452d62",
+  "before/reef-660s.png": "95f22557b07c33b827632fdd0adf15598159eaa254c3f5f5fc2fd60392fbf6b2"
+ }
 }
