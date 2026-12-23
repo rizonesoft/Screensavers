@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 27 | Checklist items: 280
+Sections: 27 | Checklist items: 281
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -37,7 +37,7 @@ Sections: 27 | Checklist items: 280
 | [ ]    | D01 T05 §5  | What the operator asked of the older fish, checked on the new | none  | 7     |
 | [ ]    | D01 T05 §6  | A manta with a body and a turtle with limbs                   | none  | 10    |
 | [ ]    | D01 T05 §7  | Every animal named by a reader who is not told                | none  | 7     |
-| [ ]    | D01 T06 §3  | Website where the six savers run                              | none  | 9     |
+| [ ]    | D01 T06 §3  | Website where the six savers run                              | none  | 10    |
 | [ ]    | D01 T06 §4  | In step with the family                                       | none  | 5     |
 
 ### Phase 1: Engine and CPU painters
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 20/127 verified sections, 9 withdrawn, 14 ready to run now.
 
-Checklist: 170/997 items completed (includes Commit items).
+Checklist: 170/998 items completed (includes Commit items).
