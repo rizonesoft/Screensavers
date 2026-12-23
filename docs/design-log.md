@@ -414,3 +414,29 @@ The seams, the same two places from the same camera, before on the left:
 - **Film** of 148 to 158 seconds at 30 frames a second, read at 320 x 180: two frames that follow one another differ by a mean of 1.85 steps and 2.86 at most, no quarter of the screen changes its mean by over 1.18 of a step, and nothing flashes. Drawn by the software renderer; the dive was still never timed on a graphics card.
 
 What was tried and does not work as a measure, so that it is not tried again: counting thin dark pixels over the whole picture. Branches of coral outnumber the seams, and the count hardly moves (4.03 to 4.00 percent at 986 seconds) though the seams are gone. Comparing the old and the new painter from the same camera, and looking where they differ most, shows them at once.
+
+## 2026-12-23: The dive's reference frames (`D01 T05 §1`)
+
+The sixteen states of the dive are reference frames now, in `design/frames/living/`. Fifteen are inside `LIMITS["drift"]` of the approved pictures of 2026-12-22, and the one at 3706 seconds is equal to its picture. The one at 3546 seconds is close enough by the operator's rule in `design/SPEC.md` "Pixel acceptance", as told below.
+
+They are drawn in Firefox. The same page gave other pictures in Chromium: 12 percent of the garden's pixels were over 2 steps off. The causes, in the order they were found:
+
+- **The renderer's own sine.** Chromium's software renderer is wrong by up to 0.00019 in a sine, and Mesa by 0.00039 in an arcsine. A ball of sardines that has circled for an hour stood elsewhere, and a coral took its tilt from a small difference of large sines. The page has its own sine now, right to 0.000001, for every place in the dive.
+- **Half floats.** The places of the corals are kept in steps of 1.5 cm. Chromium's renderer rounds to the nearest step and Mesa cuts the rest off, so corals stood a pixel or two apart and one took another colour. The page cuts the rest off itself now.
+- **Coarser edges, which stay.** Chromium's renderer places the corner of a triangle to a 16th of a pixel and Mesa to a 256th. Branches of coral are thinner than a pixel, so 9.2 percent of the garden still differs by over 2 steps. Nothing stands elsewhere. Smoothing from the centroid made it worse, no alpha to coverage helped by under 1 percent, and corners put on Chromium's grid only made both coarse.
+
+Codex saw 13 of Chromium's pictures beside the approved ones, in a random order and without labels. It found nothing missing or misplaced, and called two of Chromium's slightly worse for their edges: the sunfish's fin at 660 seconds and the sea fan at 986. So Firefox draws the frames, and Chromium is held to one and a half times what is measured here:
+
+| Chromium against the frames | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
+| --- | --- | --- | --- | --- |
+| 168 s | 9.200 | 4.815 | 1.184 | 1.467 |
+| 986 s | 5.584 | 2.911 | 0.502 | 0.878 |
+| 1306 s | 0.232 | 0.058 | 0.014 | 0.179 |
+| 2906 s | 4.163 | 1.214 | 0.139 | 0.489 |
+
+**The state at 3546 seconds** is 2.160, 1.655, 0.788 and 0.531 off its approved picture. The ball of sardines is in its place, with the same size, density and colour, and single sardines in it stand elsewhere. The approved picture was drawn with the renderer's inexact sine, and after an hour of circling its error shows. Codex, shown both without labels: "Neither picture looks worse." `HELD` in `design/check_preview.py` holds it to one and a half times these numbers.
+
+| 3546 s | Picture |
+| --- | --- |
+| Approved | ![Approved](design-log/drift-dive/drift-dive-3546.png) |
+| Frame | ![Frame](../design/frames/living/drift-dive-3546.png) |

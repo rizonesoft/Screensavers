@@ -43,7 +43,7 @@ def staged(page):
     """The page with one animal in place of the dive's company, in still open water. Everything it is drawn with is the page's own."""
     for old, new in (
             ("const dive=driftLive&&HDR?diveCam(t):null,", "const dive=driftLive&&HDR?{yaw:0,pitch:0,roll:0,eye:[0,-9,0],base:0,chapter:0}:null,"),
-            ("function drawCast(cam,q,PATH,VIEW,LIT){", STUDIO + "function drawCast(cam,q,PATH,VIEW,LIT){return drawCloseUp(cam,q,VIEW,LIT)\n")):
+            ("function drawCast(cam,q,VIEW,LIT){", STUDIO + "function drawCast(cam,q,VIEW,LIT){return drawCloseUp(cam,q,VIEW,LIT)\n")):
         if page.count(old) != 1:
             raise SystemExit(f"dive_closeup: the page has changed: {old!r}")
         page = page.replace(old, new)

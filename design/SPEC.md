@@ -387,7 +387,7 @@ The review page's cards, decisions, Pause, Export and version number belong to t
 
 Run `python3 design/check_preview.py`. It draws 22 states of the page at 960 x 540 with Chromium's software renderer and compares them with `frames/`. The program proves itself with `--candidate DIR`, a folder of its own frames under the same names, and `--savers` names the savers it already draws.
 
-Use `python3 design/check_preview.py --living` for the separate living references in `frames/living/`. Silk is drawn at 12, 38, 70 and 140 seconds. The same limits and planted differences apply.
+Use `python3 design/check_preview.py --living` for the separate living references in `frames/living/`. Silk is drawn at 12, 38, 70 and 140 seconds, and Drift's dive at 26, 168, 266, 346, 660, 986, 1146, 1306, 1786, 1946, 2586, 2906, 3386, 3546, 3706 and 3866 seconds. The dive is drawn in Firefox, whose software renderer gives the approved pictures. Chromium's gives thin coral coarser edges. `--savers drift` or `--savers silk` takes one of the two. A page that draws the approved sea in place of the dive is refused. `--write` writes nothing when a dive state is not the approved picture of `docs/design-log/drift-dive/` again. The same limits and planted differences apply.
 
 States: each saver at 3, 38 and 140 seconds, Drift at 345 and 490 seconds (so every one of Drift's nine kinds appears in at least one reference state), Glyphfall in `#3DDC84`, and Clock in 12 hours. Clock's time is 10:08:36 on 17 December 2026.
 

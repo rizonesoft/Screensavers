@@ -10,8 +10,8 @@
 Use --living for the separate living references in design/frames/living.
 Add --savers silk clock to any of them for those savers alone.
 
-Needs Pillow and NumPy for offline candidate comparison, plus Python Playwright with Chromium to draw the page.
-The page is drawn by Chromium's software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
+Needs Pillow and NumPy for offline candidate comparison, plus Python Playwright with Chromium to draw the page, and Firefox
+for the dive. The page is drawn by a software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
 design/SPEC.md, "Pixel acceptance", says how.
 """
 import argparse
@@ -27,6 +27,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 FRAMES = HERE / "frames"
 SAVERS = ["silk", "aurora", "drift", "starfield", "glyphfall", "clock"]
 MAX_WIDTH = 7680
@@ -37,9 +38,24 @@ STATES |= {"drift-345": ("drift", 345, ""), "drift-490": ("drift", 490, ""),
            "glyphfall-38-green": ("glyphfall", 38, "colour='#3ddc84'"),
            "clock-38-12h": ("clock", 38, "document.querySelector('#hour').checked=false")}
 LIVING = {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 140)}
+LIVING |= {f"drift-dive-{t}": ("drift", t, "driftLive=1")
+           for t in (26, 168, 266, 346, 660, 986, 1146, 1306, 1786, 1946, 2586, 2906, 3386, 3546, 3706, 3866)}
+# Without a half-float target the page draws the approved sea in place of the dive, by design. That is no picture of the dive.
+RAN = {"driftLive=1": "castPrograms['water~dive']?.gl === programs"}
+# The dive is drawn in Firefox, whose renderer places a corner to a 256th of a pixel, as the approved pictures have it. Chromium's
+# takes a 16th, and thousands of thin branches of coral come out coarser.
+IN_FIREFOX = {"driftLive=1"}
+FIREFOX = {"webgl.force-enabled": True, "webgl.forbid-software": False, "webgl.angle.force-warp": sys.platform == "win32"}
+CHROMIUM = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 # The largest share of pixels, in percent, whose worst channel differs by more than 2, 8 and 24 of 255; and the mean.
 LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "drift": (2.2, 0.9, 0.16, 0.6),
           "starfield": (3.3, 0.6, 0.11, 0.6), "glyphfall": (4.4, 0.9, 0.33, 1.1), "clock": (2.3, 1.1, 0.35, 1.3)}
+
+# The pictures the operator approved, by the setting that draws them. No living frame is written that is not one of these again.
+APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png")}
+# A state may be further off, by one and a half times what is written here, only when design/SPEC.md, "Pixel acceptance", calls it
+# close enough. 3546 s: docs/design-log.md, "The dive's reference frames".
+HELD = {"drift-dive-3546": (2.16, 1.655, 0.788, 0.531)}
 
 
 def parse_size(raw):
@@ -471,25 +487,42 @@ def draw(size, only=None, states=STATES):
             "(install playwright + chromium, or pass --candidate DIR for offline comparison)"
         ) from exc
     made = {}
+    wanted = {state: row for state, row in states.items() if not only or state in only}
     with sync_playwright() as play:
-        browser = play.chromium.launch(channel="chromium", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        page = browser.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
-        page.set_default_timeout(300000)
-        faults = []
-        page.on("pageerror", lambda error: faults.append(str(error)))
-        for state, (name, t, setting) in states.items():
-            if only and state not in only:
-                continue
-            page.goto((HERE / "screensavers.html").as_uri())
-            page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
-            # The page's own loop ends first: its last turn would set the clock to the time of day.
-            page.evaluate("() => { frame = () => {}; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))) }")
-            page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = {SAVERS.index(name)}; time = {t}; {setting}; "
-                          f"now = {NOW}; paint(stage.firstChild, active) }}")
-            made[state] = np.asarray(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
-            if faults or page.evaluate("gl.isContextLost() || gl.getError() !== 0"):
-                raise SystemExit(f"check_preview: {state}: the page did not draw: {faults}")
-        browser.close()
+        for firefox in (False, True):
+            some = {state: row for state, row in wanted.items() if (row[2] in IN_FIREFOX) == firefox}
+            if some:
+                browser = (play.firefox.launch(firefox_user_prefs=FIREFOX) if firefox
+                           else play.chromium.launch(channel="chromium", args=CHROMIUM))
+                made |= _draw_in(browser, size, some)
+                browser.close()
+    return {state: made[state] for state in wanted}
+
+
+def _draw_in(browser, size, states):
+    made = {}
+    page = browser.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
+    page.set_default_timeout(300000)
+    faults = []
+    page.on("pageerror", lambda error: faults.append(str(error)))
+    # The page draws again after a lost context, so a picture taken in between looks like any other.
+    page.add_init_script("""const make = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function(...args) {
+            this.addEventListener('webglcontextlost', () => { window.contextLost = true })
+            return make.apply(this, args)
+        }""")
+    for state, (name, t, setting) in states.items():
+        page.goto((HERE / "screensavers.html").as_uri())
+        page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
+        # The page's own loop ends first: its last turn would set the clock to the time of day.
+        page.evaluate("() => { frame = () => {}; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))) }")
+        page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = {SAVERS.index(name)}; time = {t}; {setting}; "
+                      f"now = {NOW}; paint(stage.firstChild, active) }}")
+        made[state] = np.asarray(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
+        if faults or page.evaluate("!!window.contextLost || gl.isContextLost() || gl.getError() !== 0"):
+            raise SystemExit(f"check_preview: {state}: the page did not draw: {faults}")
+        if setting in RAN and not page.evaluate(RAN[setting]):
+            raise SystemExit(f"check_preview: {state}: the page drew the approved picture, not the one asked for")
     return made
 
 
@@ -499,14 +532,30 @@ def metrics(want, got):
     return (*(float((off > level).mean() * 100) for level in (2, 8, 24)), float(off.mean()))
 
 
-def compare(name, want, got):
+def compare(name, want, got, limits=None):
     """What is wrong with a frame, or None."""
     if want.shape != got.shape:
         return f"is {got.shape[1]}x{got.shape[0]}, not {want.shape[1]}x{want.shape[0]}"
     seen = metrics(want, got)
     over = [f"{what} {value:.3f} over {limit}" for what, value, limit in
-            zip(("% by more than 2", "% by more than 8", "% by more than 24", "mean"), seen, LIMITS[name]) if value > limit]
+            zip(("% by more than 2", "% by more than 8", "% by more than 24", "mean"), seen, limits or LIMITS[name]) if value > limit]
     return ", ".join(over) or None
+
+
+def held(name, want, got, measured=None):
+    """compare(), for a frame that may be one and a half times as far off as was measured."""
+    limits = LIMITS[name] if measured is None else tuple(max(pair) for pair in zip(LIMITS[name], (1.5 * was for was in measured)))
+    return compare(name, want, got, limits)
+
+
+def unlike_approved(state, frame):
+    """What is wrong with a living frame beside the picture the operator approved, or None."""
+    name, t, setting = LIVING[state]
+    if setting not in APPROVED:
+        return None
+    folder, file = APPROVED[setting]
+    want = load_rgb_image(ROOT / "docs/design-log" / folder / file.format(t=t), f"approved {state}")
+    return held(name, want, frame, HELD.get(state))
 
 
 def controls(frames, states=STATES):
@@ -577,14 +626,20 @@ def main():
             raise SystemExit("check_preview: --write only updates 960x540 design/frames; use --size WxH --out DIR for alternate sizes")
         frames_dir = check_safe_dir(references, "design/frames", must_exist=False)
         frames_dir.mkdir(parents=True, exist_ok=True)
+        drawn = draw((960, 540), wanted, states)
+        unlike = [f"{state}: {fault}" for state, frame in drawn.items() if args.living and (fault := unlike_approved(state, frame))]
+        if unlike:
+            raise SystemExit("check_preview: not the approved picture, and nothing was written:\n" + "\n".join(unlike))
         write_entries = [
             (check_safe_child_file(frames_dir, f"{state}.png", f"--write {state}"), Image.fromarray(frame))
-            for state, frame in draw((960, 540), wanted, states).items()
+            for state, frame in drawn.items()
         ]
         try:
             atomic_save_png_set(write_entries, optimize=True)
         except OSError as exc:
             raise SystemExit(f"check_preview: failed writing --write set: {exc}") from exc
+    else:
+        drawn = None
     frames_dir = check_safe_dir(args.frames, "--frames", must_exist=True)
     if args.candidate is not None:
         cand_dir = check_safe_dir(args.candidate, "--candidate", must_exist=True)
@@ -630,6 +685,11 @@ def main():
                         got[state] = load_rgb_image(cand_path, f"candidate {state}")
         except OSError as exc:
             raise SystemExit(f"check_preview: cannot access --candidate ({cand_dir}): {exc}") from exc
+    elif drawn is not None:
+        # What was just written, read back: the page is not drawn a second time.
+        got = drawn
+        faults += [f"{state}: the file is not the picture that was drawn" for state in wanted
+                   if state in got and not np.array_equal(frames[state], got[state])]
     else:
         got = draw(size, wanted, states)
 

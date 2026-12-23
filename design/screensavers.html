@@ -1062,6 +1062,16 @@ const CAST_FLEX=`uniform vec4 wv;uniform float mode,openp,sail;
   b+=.17*turn*u*u;s+=.34*turn*u;float L=sqrt(1.+s*s);
   p=vec3(f.x+f.z*s/L,f.y,b+f.z/L);n=normalize(vec3((g.x+g.z*s)/L,g.y,(g.z-g.x*s)/L));}`
 const CAST_OUT=`out vec3 W,M,L,Fw,Up,Q;out float K,id,hue,scar,lit;`
+// Where an animal swims and a coral stands is worked out with a sine of the page's own. GLSL ES promises no accuracy for sin, cos and asin, and two software renderers differ by .0004:
+// a fish that takes its turn from the change of its speed leans by chance then, a bait ball that has circled for an hour stands elsewhere, and a coral
+// jumps to the next step of the half floats that hold its place (KEPT). So the reef's shape is worked out with it too.
+const EXACT=`
+ float sn(float x){float k=floor(x*.15915494+.5),r=(x-k*6.28125)-k*.0019353072;r=r>1.5707963?3.1415927-r:r<-1.5707963?-3.1415927-r:r;float s=r*r;
+ return r+r*s*(-.16666667+s*(.0083333333+s*(-.00019841270+s*(2.7557319e-6-s*2.5052108e-8))));}
+ float cs(float x){return sn(x+1.5707963);}
+ float arcsn(float y){float z=abs(y),q=z>.5?sqrt(.5*(1.-z)):z,s=q*q;
+ float a=q+q*s*(.16666667+s*(.075+s*(.044642857+s*(.030381944+s*(.022372159+s*(.017352764+s*(.01396484+s*(.011551800+s*.0097616095))))))));return (y<0.?-1.:1.)*(z>.5?1.5707963-2.*a:a);}`
+const LANE=EXACT+PATH.replaceAll('sin(','sn(')
 // A school. A fish keeps its place only loosely, gives way to anything big, and comes and goes along its own course: enter is where it is in its stay.
 const SCHOOL_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float part;layout(location=3)in vec3 q;layout(location=4)in vec4 r;layout(location=5)in vec4 e;
  uniform vec4 form,crowd,shy[12],stay,ball;uniform vec3 swim;uniform float ox;`+CAST_OUT+CAST_FLEX+`
@@ -1070,15 +1080,15 @@ const SCHOOL_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(
  vec3 place(float tt){
   if(ball.w>0.){
    // A bait ball: every fish circles the middle on a shell of its own, tilted and at its own pace, and the whole ball breathes and leans.
-   float R=ball.w*(.30+.75*pow(r.x,.42)),lat=asin(clamp(2.*r.y-1.,-1.,1.))*.86+.16*sin(tt*.31+e.y*20.),w=1.55/max(.5,R*cos(lat))*(.85+.3*e.x),an=e.z*6.2831853+w*tt+.5*sin(lat*3.+tt*.4);
-   vec3 p=vec3(cos(an)*cos(lat),sin(lat)*.86,sin(an)*cos(lat))*R*(1.+.10*sin(tt*.55+an*2.+lat*3.));
+   float R=ball.w*(.30+.75*pow(r.x,.42)),lat=arcsn(clamp(2.*r.y-1.,-1.,1.))*.86+.16*sn(tt*.31+e.y*20.),w=1.55/max(.5,R*cs(lat))*(.85+.3*e.x),an=e.z*6.2831853+w*tt+.5*sn(lat*3.+tt*.4);
+   vec3 p=vec3(cs(an)*cs(lat),sn(lat)*.86,sn(an)*cs(lat))*R*(1.+.10*sn(tt*.55+an*2.+lat*3.));
    float g=tt-stay.x;p*=1.+2.2*smoothstep(stay.y-16.,stay.y,g);
-   return dodge(ball.xyz+p+vec3(stay.z*(-34.*(1.-smoothstep(0.,24.,g))+34.*smoothstep(stay.y-22.,stay.y,g)),.35*sin(tt*.23),0.));}
+   return dodge(ball.xyz+p+vec3(stay.z*(-34.*(1.-smoothstep(0.,24.,g))+34.*smoothstep(stay.y-22.,stay.y,g)),.35*sn(tt*.23),0.));}
   float s=tt-crowd.x*r.x;vec3 c=course(s,tt),fw=normalize(course(s+.25,tt+.25)-course(s-.25,tt-.25)),sd=normalize(cross(fw,vec3(0,1,0)));
-  vec2 v=vec2(r.y+e.z,r.z+e.w)-1.;float w=(e.x-.5)*2.*swim.y*tt+e.w*6.2831853;v=mat2(cos(w),sin(w),-sin(w),cos(w))*v;
-  vec2 off=v*crowd.yz*(.8+.3*sin(s*.21));
-  off+=swim.x*form.x*vec2(sin(tt*.31+e.x*40.)+.6*sin(tt*.17+e.z*30.),.5*sin(tt*.27+e.y*40.)+.3*sin(tt*.13+e.w*20.));
-  return dodge(c+sd*off.x+vec3(0,1,0)*off.y+fw*((r.w-.5)*crowd.w+swim.x*form.x*1.2*sin(tt*.15+e.y*50.)));}
+  vec2 v=vec2(r.y+e.z,r.z+e.w)-1.;float w=(e.x-.5)*2.*swim.y*tt+e.w*6.2831853;v=mat2(cs(w),sn(w),-sn(w),cs(w))*v;
+  vec2 off=v*crowd.yz*(.8+.3*sn(s*.21));
+  off+=swim.x*form.x*vec2(sn(tt*.31+e.x*40.)+.6*sn(tt*.17+e.z*30.),.5*sn(tt*.27+e.y*40.)+.3*sn(tt*.13+e.w*20.));
+  return dodge(c+sd*off.x+vec3(0,1,0)*off.y+fw*((r.w-.5)*crowd.w+swim.x*form.x*1.2*sn(tt*.15+e.y*50.)));}
  void main(){float size=form.x*(.86+.28*e.x),h=.16;vec3 c=place(t),p1=place(t+h),p0=place(t-h),vel=(p1-p0)/(2.*h),acc=(p1-2.*c+p0)/(h*h);float speed=length(vel);
   vec3 hv=vel;float hl=length(hv.xz)+.02;hv.y=clamp(hv.y,-.34*hl,.34*hl);
   vec3 fw=normalize(hv),sd=normalize(cross(fw,vec3(0,1,0))),up=cross(sd,fw);
@@ -1413,21 +1423,21 @@ const VISITS={
 // ---- The reef. Its large shape is a few sines and the numbers of the places along it (FORMS), so it never runs out and never repeats; the ground's detail is one baked tile;
 // colonies are real shapes standing on it. ride is where the viewer is along the reef.
 const SIDES=2,LANDW=128,LANDN=280
-const REEF=`uniform sampler2D ground;uniform float ride,form0,phase,wallSide;uniform vec4 formA[5],formB[5];uniform vec4 farSide;
+const REEF=EXACT+`uniform sampler2D ground;uniform float ride,form0,phase,wallSide;uniform vec4 formA[5],formB[5];uniform vec4 farSide;
  // The shape of the rock at X, melted between the two places it lies between.
  void formAt(float X,out vec4 A,out vec4 B,out float two){float u=(X-form0)/75.;int i=int(clamp(floor(u),0.,3.));float f=smoothstep(.20,.80,clamp(u-float(i),0.,1.));A=mix(formA[i],formA[i+1],f);B=mix(formB[i],formB[i+1],f);
   float f0=farSide[i],f1=i<3?farSide[i+1]:0.;two=smoothstep(.05,.55,mix(f0,f1,f));}
  float knoll(float X){float u=(X-form0)/75.,h=0.;int c=int(clamp(floor(u+.5),0.,4.));for(int i=max(0,c-1);i<=min(4,c+1);i++){vec4 b=formB[i];float d=(X-form0-75.*float(i)-b.y)/max(1.,b.z);h+=b.x*exp(-d*d);}return h;}
- float pres(float X){vec4 A,B;float two;formAt(X,A,B,two);float p=smoothstep(.02,.80,A.x+.10*sin(X*.19+phase));return wallSide<0.?p*two:p;}
+ float pres(float X){vec4 A,B;float two;formAt(X,A,B,two);float p=smoothstep(.02,.80,A.x+.10*sn(X*.19+phase));return wallSide<0.?p*two:p;}
  float sandAt(float X){vec4 A,B;float two;formAt(X,A,B,two);return B.w;}
  // The reef as a sheet: v runs up the wall from the deep (0) to the crest (0.6) and back over the reef's top (1). s is the way along it in metres,
  // so the ground's detail is never stretched. Where the ground is sand it has no wall: it runs down towards the viewer as a slope, and a meadow in front lies on it without a step. Grooves cut the wall and spurs stand out between them. A canyon has a second wall, facing the first.
- vec3 wall(float X0,float v,out float s){vec4 A,B;float two;formAt(X0,A,B,two);float r=pres(X0),X=X0+phase+(wallSide<0.?211.:0.),gr=pow(.5+.5*sin(X*.55+1.3*sin(X*.19)),2.)*A.w,
-   zc=-17.2-3.6*sin(X*.047+1.)-1.4*sin(X*.13)-2.4*gr-9.*(1.-r)+A.z,top=mix(-44.,-9.6+1.2*sin(X*.071)+.8*sin(X*.23)-1.4*gr+A.y+knoll(X0)*(wallSide<0.?.5:1.)+(.34*sin(X*1.31+2.*sin(X*.37))+.24*sin(X*2.63+1.))*(1.-B.w),r);
-  if(A.z>6.){float q=smoothstep(6.,8.,A.z);zc=mix(zc,-8.5-1.4*sin(X*.11+1.)-.8*sin(X*.31)-1.1*gr-14.*(1.-r),q);}
+ vec3 wall(float X0,float v,out float s){vec4 A,B;float two;formAt(X0,A,B,two);float r=pres(X0),X=X0+phase+(wallSide<0.?211.:0.),gr=pow(.5+.5*sn(X*.55+1.3*sn(X*.19)),2.)*A.w,
+   zc=-17.2-3.6*sn(X*.047+1.)-1.4*sn(X*.13)-2.4*gr-9.*(1.-r)+A.z,top=mix(-44.,-9.6+1.2*sn(X*.071)+.8*sn(X*.23)-1.4*gr+A.y+knoll(X0)*(wallSide<0.?.5:1.)+(.34*sn(X*1.31+2.*sn(X*.37))+.24*sn(X*2.63+1.))*(1.-B.w),r);
+  if(A.z>6.){float q=smoothstep(6.,8.,A.z);zc=mix(zc,-8.5-1.4*sn(X*.11+1.)-.8*sn(X*.31)-1.1*gr-14.*(1.-r),q);}
   vec3 p;
-  if(v<.6){float g=v/.6,y=mix(top-19.,top,1.-pow(max(0.,1.-g),1.25)),b=1.-g;s=g*19.;p=vec3(X0,y,zc+mix(mix(6.6,2.6,smoothstep(6.,8.,A.z))*pow(b,1.5),16.*pow(b,.55),smoothstep(.5,1.,B.w))+1.5*sin(y*.55+X*.21)*b+.9*sin(y*1.3-X*.37)*(1.-g*g));}
-  else{float h=(v-.6)/.4,z=zc-34.*pow(h,1.55);s=19.+(zc-z);p=vec3(X0,top-1.1*sin(3.14159*min(1.,h*2.4))*.6+.7*sin(X*.31+z*.4)*min(1.,h*6.)*(1.-.7*B.w)+.035*(zc-z),z);}
+  if(v<.6){float g=v/.6,y=mix(top-19.,top,1.-pow(max(0.,1.-g),1.25)),b=1.-g;s=g*19.;p=vec3(X0,y,zc+mix(mix(6.6,2.6,smoothstep(6.,8.,A.z))*pow(b,1.5),16.*pow(b,.55),smoothstep(.5,1.,B.w))+1.5*sn(y*.55+X*.21)*b+.9*sn(y*1.3-X*.37)*(1.-g*g));}
+  else{float h=(v-.6)/.4,z=zc-34.*pow(h,1.55);s=19.+(zc-z);p=vec3(X0,top-1.1*sn(3.14159*min(1.,h*2.4))*.6+.7*sn(X*.31+z*.4)*min(1.,h*6.)*(1.-.7*B.w)+.035*(zc-z),z);}
   if(wallSide<0.)p.z=-p.z;return p;}
  vec3 wallN(float X,float v){float s;vec3 a=wall(X+.25,v,s)-wall(X-.25,v,s),b=wall(X,min(1.,v+.03),s)-wall(X,max(0.,v-.03),s);return normalize(cross(a,b)*(wallSide<0.?-1.:1.)+vec3(0,1e-5,0));}
  // The relief is read from the three axes and melted by how the rock lies, so it is never drawn out, on a floor, a wall or a cliff's side. A is the place, N the rock's own slope.
@@ -1436,7 +1446,11 @@ const REEF=`uniform sampler2D ground;uniform float ride,form0,phase,wallSide;uni
  float relief(vec3 A,vec3 N,float S,float lod){vec3 w=facing(N);float h=0.;for(int i=0;i<3;i++)if(w[i]>.02)h+=w[i]*textureLod(ground,planeAt(i,A)/S,lod).r;return h;}
  vec3 along(){return vec3(phase+(wallSide<0.?97.:0.)+60.,80.,140.);}
  vec3 reefAt(float X,float v,out vec3 p,out vec3 n){float s;p=wall(X,v,s);n=wallN(X,v);float soft=1.-.75*sandAt(X);vec3 A=p+along();return p+n*soft*(2.3*(relief(A,n,24.,0.)-.42)+1.6*(relief(A,n,83.,2.)-.45));}`
-const GROUND_FS=`in vec2 uv;out vec4 o;
+// The places of the corals and the rock's detail are kept in half floats, in steps of 1.5 cm where the corals stand. One renderer rounds to the nearest step
+// and another cuts the rest off, and a coral stands a pixel or two elsewhere or takes another colour. So the rest is cut off here: what is kept is the same everywhere.
+const KEPT=`vec4 kept(vec4 v){return uintBitsToFloat(floatBitsToUint(v)&0xffffe000u);}
+`
+const GROUND_FS=KEPT+`in vec2 uv;out vec4 o;
  float hh(vec2 p,float n){return h1(floor(mod(floor(p+.5),n)+.5)+n*3.);}
  float tn(vec2 p,float n){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hh(i,n),hh(i+vec2(1,0),n),f.x),mix(hh(i+vec2(0,1),n),hh(i+vec2(1,1),n),f.x),f.y);}
  // Mounds: the round heads of massive corals, each with its own size and colour. Two that meet leave a groove between them, as living corals do, and never share an edge.
@@ -1444,7 +1458,7 @@ const GROUND_FS=`in vec2 uv;out vec4 o;
  void main(){vec2 p=uv;float f=0.,a=.5,n=6.;for(int k=0;k<6;k++){f+=a*tn(p*n+float(k)*7.,n);n*=2.;a*=.52;}
   vec3 b=heads(p*10.,10.,3.),c=heads(p*26.,26.,11.),d=heads(p*64.,64.,23.);
   float on=smoothstep(.36,.62,f),h=.55*f+on*(b.x*.55+c.x*.24)+d.x*.055+.02*tn(p*190.,190.);
-  float hb=b.x*.55,hc=c.x*.24,id=hb>hc?b.y:c.y+.001,in_=min(hb>hc?b.z:c.z,abs(hb-hc)*16.);o=vec4(h,id,clamp(in_,0.,1.)*on,f);}`
+  float hb=b.x*.55,hc=c.x*.24,id=hb>hc?b.y:c.y+.001,in_=min(hb>hc?b.z:c.z,abs(hb-hc)*16.);o=kept(vec4(h,id,clamp(in_,0.,1.)*on,f));}`
 // A sheet of points joined by an index, so that each point is worked out once.
 function sheet(nx,nz,sets){const m=mesh(sets),I=new Uint32Array(nx*nz*6);let k=0;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const a=i*(nz+1)+j,b=a+nz+1;I.set([a,b,a+1,a+1,b,b+1],k);k+=6}
  gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);gl.bindVertexArray(null);return {vao:m.vao,count:I.length}}
@@ -1529,7 +1543,7 @@ const SPOT_VS=`layout(location=3)in vec4 r;layout(location=4)in vec4 e;uniform f
  void main(){float X=ride+mod(r.x*124.-ride,124.)-62.,v=kind>1.5&&kind<2.5?.32+.27*r.y:kind<.5?.42+.36*r.y:kind>4.5?.34+.44*r.y:.40+.42*r.y;vec3 g,q0,p=reefAt(X,v,q0,g);
   float s=size*(.50+1.0*e.x*e.x)*smoothstep(.12,.50,pres(X))*(1.-step(e.y*.85+.15,sandAt(X)*.92));val=gl_VertexID==0?vec4(p.y,p.z,s,0.):vec4(g,0.);
   gl_PointSize=1.;gl_Position=vec4((vec2(float(gl_InstanceID),kind*2.+float(gl_VertexID)+(wallSide<0.?12.:0.))+.5)/vec2(256.,12.)-1.,0.,1.);}`
-const SPOT_FS=`in vec4 val;out vec4 o;void main(){o=val;}`
+const SPOT_FS=KEPT+`in vec4 val;out vec4 o;void main(){o=kept(val);}`
 const CORAL_VS=`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec3 q;layout(location=3)in vec4 r;layout(location=4)in vec4 e;uniform sampler2D spots;uniform float size,kind;out vec3 W,M,Q;out vec4 E;out float up;
  void main(){float X=ride+mod(r.x*124.-ride,124.)-62.;int row=int(kind)*2+(wallSide<0.?12:0);vec4 A=texelFetch(spots,ivec2(gl_InstanceID,row),0);vec3 g=texelFetch(spots,ivec2(gl_InstanceID,row+1),0).xyz,p=vec3(X,A.xy);float s=A.z;if(s<.02||A.y>900.){gl_Position=vec4(2,2,2,1);W=M=Q=vec3(0);E=vec4(0);up=0.;return;}
   vec3 u=normalize(mix(vec3(0,1,0),g,kind>1.5&&kind<2.5?.80:kind<.5?.30:.45));
@@ -1549,11 +1563,12 @@ const CORAL_FS=`in vec3 M,Q;in vec4 E;in float up;out vec4 o;uniform float kind;
  else if(kind<4.5){alb=E.w<.4?vec3(.58,.44,.13):E.w<.7?vec3(.44,.12,.24):vec3(.52,.50,.42);ao=mix(.35,1.,Q.x);}
  else{alb=E.w<.35?vec3(.22,.21,.12):E.w<.7?vec3(.31,.21,.12):E.w<.88?vec3(.26,.17,.27):vec3(.18,.24,.27);alb=mix(alb,vec3(.50,.47,.36),Q.z*.5);ao=mix(.22,1.,Q.x);}
  alb*=(.80+.40*pol*near+.20*(1.-near))*(.8+.4*f)*(.85+.3*E.z);n=normalize(n+(vec3(pol,f,pol)-.5)*.35*near);
- o=vec4(veil(lamp(alb,n,V,ao,.012,extra)),alpha);}`
+ // The share of a pixel that is covered is defined from 0 to 1. A renderer may read past its table with any other value: Chromium's software renderer ends.
+ alpha=alpha>0.?min(alpha,1.):0.; o=vec4(veil(lamp(alb,n,V,ao,.012,extra)),alpha);}`
 // Reef fish: a cloud of anthias and chromis over the crest, which draws in to the coral when something big goes by.
 const TINY_VS=`layout(location=0)in vec3 a;layout(location=1)in vec4 r;layout(location=2)in vec4 e;out vec3 W,C;out float sh;uniform float alarm;
  vec3 pl(float tt){float X=ride+mod(r.x*124.-ride,124.)-62.;X=floor(X/6.)*6.+3.+(fract(r.x*613.)-.5)*4.6;float s;vec3 p=wall(X,.50+.16*r.y,s),n=wallN(X,.50+.16*r.y);float far=(.9+2.2*r.z*r.z)*(1.-.70*alarm);p+=normalize(n+vec3(0,.8,0))*(far+.7);
-  return p+vec3(.55*sin(tt*(.5+.5*e.x)+e.y*40.)+.2*sin(tt*1.7+e.z*30.),.22*sin(tt*(.7+.4*e.w)+e.x*50.),.5*cos(tt*(.45+.4*e.z)+e.w*40.));}
+  return p+vec3(.55*sn(tt*(.5+.5*e.x)+e.y*40.)+.2*sn(tt*1.7+e.z*30.),.22*sn(tt*(.7+.4*e.w)+e.x*50.),.5*cs(tt*(.45+.4*e.z)+e.w*40.));}
  void main(){vec3 c=pl(t),v=pl(t+.1)-pl(t-.1);v.x-=.12;vec3 f=normalize(vec3(v.x,v.y*.4,v.z)),s=normalize(cross(f,vec3(0,1,0))),u=cross(s,f);float X=c.x,sz=(.050+.045*e.x)*smoothstep(.40,.7,pres(X));vec3 p=a;p.z+=.12*(.5-p.x)*(.5-p.x)*sin(t*(13.+6.*e.y)+e.z*30.-p.x*4.);
   W=c+sz*2.*(f*p.x+u*p.y+s*p.z);sh=a.y;C=e.w<.55?mix(vec3(.95,.34,.08),vec3(.90,.30,.42),e.x):mix(vec3(.10,.42,.60),vec3(.14,.16,.22),step(.9,e.w));gl_Position=view(W);if(sz<.03)gl_Position=vec4(2,2,2,1);}`
 const TINY_FS=`in vec3 C;in float sh;out vec4 o;void main(){vec3 V=normalize(W-eye);o=vec4(veil(lamp(C,normalize(vec3(-V.x,.35+sh,-V.z)),V,1.,.1,vec3(0))),1);}`
@@ -1623,7 +1638,7 @@ const PLACED_FS=`in vec3 M,Q;in vec4 E;in float up;out vec4 o;uniform float kind
   else{alb=vec3(.46,.43,.36)*(.6+.6*f);ao=mix(.4,1.,Q.x);}}
  alb*=.86+.28*pol;n=normalize(n+(vec3(pol,f,pol)-.5)*.22);o=vec4(veil(lamp(alb,n,V,ao,shine,extra)),1);}`
 const GLAND_VS=`layout(location=0)in vec3 a;uniform vec3 origin,shape;uniform vec2 wide;out vec3 W,G,A,N0,D;
- float bump(vec2 u,float g){return .30*sin(u.x*1.35+g*2.1)*cos(u.y*1.7+g)+.16*sin(u.x*2.9-u.y*2.2+g*5.)+.08*sin(u.x*6.1+u.y*4.7+g);}
+ float bump(vec2 u,float g){return .30*sn(u.x*1.35+g*2.1)*cs(u.y*1.7+g)+.16*sn(u.x*2.9-u.y*2.2+g*5.)+.08*sn(u.x*6.1+u.y*4.7+g);}
  float reach(vec2 u){return sqrt(u.x*u.x/25.+u.y*u.y/(u.y<0.?(shape.y<-.3?6.:60.):8.5));}
  float lie(vec2 u,float g){float r=reach(u),d=1.-r,lo=max(0.,shape.y),hi=max(0.,-shape.y);return -4.6*pow(smoothstep(-.05+.75*lo,1.25,r),1.35)-23.*pow(smoothstep(.96,1.75,r),1.15)+(.55*clamp(d,0.,1.)+2.1*hi*pow(max(0.,1.-r*r),2.))*(1.-.8*lo)+bump(u,g)*(.55+.45*smoothstep(-.4,.4,d))*(1.-.72*lo-.6*hi);}
  vec3 lay(vec2 u,float g){float r=reach(u);vec3 p=vec3(u.x,lie(u,g),u.y);p.xz*=1.+1.1*max(0.,r-1.)*max(0.,r-1.)+.35*max(0.,r-1.);if(p.z<0.)p.z*=wide.y;p.xz*=wide.x;return p;}
@@ -1835,8 +1850,8 @@ const castOf=id=>(castMesh??={})[id]??=mesh(makeCast(CAST[id]))
 const schoolOf={}
 function drawOne(cam,q,VIEW,LIT,m,day){const D=CAST[m.id],f=castProgram('fish','one',HEAD+WATER+VIEW+SINGLE_VS,HEAD+NOISE+WATER+LIT+CAST_FS),g=castOf(m.id)
  use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,at:m.at,fwd:m.fwd,upv:m.up,seed:m.seed,size:m.size,beat:m.beat,ampl:m.amp,turn:m.turn||0,wv:D.wave,mode:D.mode||0,openp:1,sail:m.sail??1,dark:m.dark??0,sp:D.sp,eyeAt:[D.eye[0],D.eye[1],D.eye[2]],day});gl.bindVertexArray(g.vao);gl.drawArrays(gl.TRIANGLES,0,g.count)}
-function drawSchool(cam,q,PATH,VIEW,LIT,id,sc,si,shy,ox,day,ball){const stay=[cam.t-60,120,1,0];const D=CAST[id],key=id+si,extra=si==='ball'?9:si;let g=(castMesh??={})[key];if(!g){g=castMesh[key]=mesh(makeCast(D),kindSeeds(sc.n,D.sp*97+extra*31+5))}
- const f=castProgram('fish','school',HEAD+WATER+PATH+VIEW+SCHOOL_VS,HEAD+NOISE+WATER+LIT+CAST_FS)
+function drawSchool(cam,q,VIEW,LIT,id,sc,si,shy,ox,day,ball){const stay=[cam.t-60,120,1,0];const D=CAST[id],key=id+si,extra=si==='ball'?9:si;let g=(castMesh??={})[key];if(!g){g=castMesh[key]=mesh(makeCast(D),kindSeeds(sc.n,D.sp*97+extra*31+5))}
+ const f=castProgram('fish','school',HEAD+WATER+LANE+VIEW+SCHOOL_VS,HEAD+NOISE+WATER+LIT+CAST_FS)
  use(f,{...cam,waves:sea.tex,shafts:q.blur.tex,lane:sc.lane,span:sc.span,form:[sc.L,sc.beat,1,sc.amp||1],crowd:sc.crowd,swim:[.32,.045,1],shy,stay,ox,ball:ball||[0,0,0,0],wv:D.wave,mode:0,openp:1,sail:1,dark:0,sp:D.sp,eyeAt:[D.eye[0],D.eye[1],D.eye[2]],day});gl.bindVertexArray(g.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,g.count,sc.n)}
 let castSlow=null
 // Breath: a dolphin lets a burst go now and then; the bubbles wobble up and spread, and stay behind it.
@@ -1857,7 +1872,7 @@ const HEYDAY={reefshark:27,hammerhead:38,whaleshark:36,dolphin:24,mola:42,humpba
 // In a canyon everything keeps to the water between the walls; before a high wall it keeps in front of it.
 const KEEP={canyon:z=>z*.30,wall:z=>z*.25-5}
 const NOBODY=new Float32Array(48),placeAfter=s=>sceneOf(s.k+1)
-function drawCast(cam,q,PATH,VIEW,LIT){
+function drawCast(cam,q,VIEW,LIT){
  const t=cam.t,day=cam.day,com={...cam,waves:sea.tex,shafts:q.blur.tex,day};castSlow??={ray:makeRayLive(),turtle:makeTurtleCast(),jelly:makeJellyLive()}
  const places=inSight(cam,t),stirs=[],near=p=>Math.hypot(p[0]-cam.eye[0],p[1]-cam.eye[1],p[2]-cam.eye[2]);let alarmNear=0
  for(const pl of places){const {s:sc,ox,age}=pl,keep=KEEP[sc.habitat]||(z=>z),tight=sc.habitat==='canyon',put=m=>({...m,at:[m.at[0]+ox,m.at[1],keep(m.at[2])]});pl.put=put
@@ -1876,8 +1891,8 @@ function drawCast(cam,q,PATH,VIEW,LIT){
  for(const pl of places){const {s:sc,ox,age,put}=pl,seen=m=>near(m.at)<SIGHT+m.size*.6,small=drawGarden(cam,q,VIEW,LIT,day,pl,pl.alarm)
   gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
   for(const m of small)drawOne(cam,q,VIEW,LIT,m,day)
-  for(const l of pl.lanes)if(abs(l.ox-cam.eye[0])<SIGHT+abs(l.c.lane[0])+4)drawSchool(cam,q,PATH,VIEW,LIT,l.kind,l.c,l.si,l.ox===ox?pl.wide:NOBODY,l.ox,day)
-  if(pl.guests.ball)drawSchool(cam,q,PATH,VIEW,LIT,'sardine',{...SCHOOLS.sardine[0],n:1700,L:.26,beat:19},'ball',pl.pack,ox,day,BALLAT)
+  for(const l of pl.lanes)if(abs(l.ox-cam.eye[0])<SIGHT+abs(l.c.lane[0])+4)drawSchool(cam,q,VIEW,LIT,l.kind,l.c,l.si,l.ox===ox?pl.wide:NOBODY,l.ox,day)
+  if(pl.guests.ball)drawSchool(cam,q,VIEW,LIT,'sardine',{...SCHOOLS.sardine[0],n:1700,L:.26,beat:19},'ball',pl.pack,ox,day,BALLAT)
   for(const m of pl.guests){const p=put(m);if(seen(p))drawOne(cam,q,VIEW,LIT,p,day)}
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
   for(const n of pl.mantas){const m=put(n);if(near(m.at)>SIGHT+2)continue;use(castProgram('manta','cast',HEAD+WATER+VIEW+MANTA_VS,HEAD+NOISE+WATER+LIT+MANTA_FS),{...com,at:m.at,fwd:m.fwd,upv:m.up,beat:m.beat,size:1.75,own:m.own});gl.bindVertexArray(castSlow.ray.vao);gl.drawArrays(gl.TRIANGLES,0,castSlow.ray.count)}
@@ -2011,7 +2026,7 @@ function drift(t){
   vec3 haze=ambient(V)+texture(shafts,gl_FragCoord.xy/res).rgb*.55;o=vec4(mix(haze,c*1.22,exp(-x*vec3(.080,.046,.038))),alpha);}`)
  const company=chooseCompany(t)
  const sm01=(e0,e1,v)=>{const x=max(0,min(1,(v-e0)/(e1-e0)));return x*x*(3-2*x)}
- if(dive)drawCast(cam,q,PATH,VIEW,DIVE_LIT)
+ if(dive)drawCast(cam,q,VIEW,DIVE_LIT)
  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
  for(const {kind:k,age} of company){
   if(k.mode!=='fish'||dive)continue

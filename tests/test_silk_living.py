@@ -18,6 +18,8 @@ spec = importlib.util.spec_from_file_location(
 )
 preview = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(preview)
+# The living set holds other savers too: tests/test_drift_dive.py is Drift's.
+LIVING = {state: row for state, row in preview.LIVING.items() if row[0] == "silk"}
 
 
 def run_preview(*args):
@@ -50,7 +52,7 @@ class Selection(unittest.TestCase):
         )
         self.assertEqual(preview.STATES, approved)
         self.assertEqual(
-            preview.LIVING,
+            LIVING,
             {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 140)},
         )
 
@@ -126,7 +128,7 @@ class Browser(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.references = snapshot(preview.FRAMES, preview.STATES)
-        cls.references.update(snapshot(preview.FRAMES / "living", preview.LIVING))
+        cls.references.update(snapshot(preview.FRAMES / "living", LIVING))
         play = sync_playwright().start()
         cls.addClassCleanup(play.stop)
         cls.play = play
@@ -298,7 +300,7 @@ class Browser(unittest.TestCase):
 
     def test_pictures(self):
         page = self.scene()
-        for state, (_, t, _) in preview.LIVING.items():
+        for state, (_, t, _) in LIVING.items():
             ref = self.references[state]
             mockup = image(MOCKUPS / (state + ".png"))
             print(state, preview.metrics(mockup, ref))
@@ -395,7 +397,7 @@ class Browser(unittest.TestCase):
             }
         ) as browser:
             page = self.scene(browser=browser)
-            for state, (_, t, _) in preview.LIVING.items():
+            for state, (_, t, _) in LIVING.items():
                 ref = self.references[state]
                 got = self.capture(page, t, 1)
                 print(browser.version, state, preview.metrics(ref, got))
@@ -415,7 +417,7 @@ class Publication(unittest.TestCase):
             living = frames / "living"
             living.mkdir(parents=True)
             with preview.locked_dir_for_read(preview.FRAMES / "living"):
-                for state in preview.LIVING:
+                for state in LIVING:
                     shutil.copyfile(
                         preview.FRAMES / "living" / (state + ".png"),
                         living / (state + ".png"),
@@ -439,7 +441,7 @@ class Publication(unittest.TestCase):
             ):
                 for mode in ([], ["--write"]):
                     with self.assertRaisesRegex(SystemExit, "injected page failure"):
-                        run_preview("--living", *mode)
+                        run_preview("--living", "--savers", "silk", *mode)
                     self.assertEqual(contents(), before)
 
     def test_interruption_and_reader(self):
@@ -450,7 +452,7 @@ class Publication(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, ThreadPoolExecutor(1) as pool:
             folder = Path(root, "living")
             folder.mkdir()
-            paths = [folder / (state + ".png") for state in preview.LIVING]
+            paths = [folder / (state + ".png") for state in LIVING]
 
             def publish(value):
                 preview.atomic_save_png_set(
@@ -463,7 +465,7 @@ class Publication(unittest.TestCase):
                 reading.set()
                 return [
                     int(frame[0, 0, 0])
-                    for frame in snapshot(folder, preview.LIVING).values()
+                    for frame in snapshot(folder, LIVING).values()
                 ]
 
             publish(1)

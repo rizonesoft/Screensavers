@@ -50,7 +50,27 @@ def find_helper_definitions(root_dir):
     return found
 
 
+def other_ways_to_compile(html):
+    """Every line that compiles a source outside `program` and its two helpers for a second source under a known name."""
+    bad = []
+    for number, line in enumerate(html.splitlines(), 1):
+        if "createProgram" in line and not re.fullmatch(r" const p=gl\.createProgram\(\)", line):
+            bad.append(number)
+        # Anything but a call with a literal name: another id, an alias, a call through another value.
+        for m in re.finditer(r"(?<![\w$.'\"~])program\b(?!s)(?!\('[a-z0-9_]+')", re.sub(r"//.*", "", line)):
+            allowed = re.match(r"function (program|variant|castProgram)\(id,", line)
+            if not allowed or not line.startswith("program(id,vs,fs)", m.start()):
+                bad.append(number)
+    return bad
+
+
 class ShaderManifestAndSourceTests(unittest.TestCase):
+    def test_a_third_way_to_compile_is_refused(self):
+        html = HTML_PATH.read_text(encoding="utf-8")
+        for planted in ("const third=(id,vs,fs)=>program(id+'~third',vs,fs)", "const make=program", "const p=gl.createProgram();",
+                        "use(program(`rain`,FULL,HEAD))"):
+            self.assertEqual(len(other_ways_to_compile(html.replace("\nconst castPrograms={}", "\n" + planted + "\nconst castPrograms={}", 1))), 1, planted)
+
     def test_exact_32_targets_unique_symbols_and_screensavers_html_coverage(self):
         self.assertEqual(len(BS.SHADERS), 32)
         symbols = [row[3] for row in BS.SHADERS]
@@ -61,6 +81,7 @@ class ShaderManifestAndSourceTests(unittest.TestCase):
         html = HTML_PATH.read_text(encoding="utf-8")
         html_programs = set(re.findall(r"program\('([a-z0-9_]+)'", html))
         self.assertEqual(len(html_programs), 24, f"expected 24 programs in screensavers.html, got {sorted(html_programs)}")
+        self.assertEqual(other_ways_to_compile(html), [])
 
         paired_programs = {"star", "fish", "manta", "turtle", "jelly", "snow", "stars"}
         expected_targets = {("fullscreen.hlsl", "vs_5_0", "main", "shader_fullscreen_vs", "fullscreen_vs.c")}
