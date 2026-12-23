@@ -15,7 +15,6 @@ import textwrap
 import time
 import unittest
 import unittest.mock
-import warnings
 import zlib
 from pathlib import Path
 
@@ -27,23 +26,8 @@ ep = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ep)
 
 
-def pixels(data):
-    """What a viewer sees of a PNG: its size and every pixel with its transparency."""
-    with Image.open(io.BytesIO(data)) as picture:
-        return picture.size, picture.convert("RGBA").tobytes()
-
-
 def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-
-def chunks(data):
-    """The names of a PNG's chunks."""
-    at, names = 8, []
-    while at < len(data):
-        names.append(data[at + 4:at + 8])
-        at += 12 + struct.unpack(">I", data[at:at + 4])[0]
-    return names
 
 
 def mended(data):
@@ -57,16 +41,16 @@ def mended(data):
     return made + data[at:]
 
 
-def raw_png(size, depth, colour, rows, *extra, laced=0):
-    """A PNG of any kind, whole or not. Rows that are a zlib stream already are taken as they are."""
+def raw_png(size, rows, depth=8, colour=2, *extra, laced=0):
+    """A PNG, whole or not. Rows that are a zlib stream already are taken as they are."""
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", *size, depth, colour, 0, 0, laced)) \
         + b"".join(extra) + chunk(b"IDAT", rows if rows[:1] == b"\x78" else zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
-def png(shade, size=(4, 3), extra=b""):
-    """A grey PNG whose first pixel has this shade and no two rows are alike, with a note before its end."""
-    rows = b"".join(b"\0" + bytes((shade + 5 * x + 11 * y) % 256 for x in range(size[0])) for y in range(size[1]))
-    return raw_png(size, 8, 0, rows, *([chunk(b"tEXt", b"Comment\0" + extra)] if extra else []))
+def png(shade, size=(4, 3)):
+    """A picture whose first pixel has this red and no two rows are alike."""
+    return raw_png(size, b"".join(b"\0" + bytes((shade + 5 * x + 11 * y) % 256 for x in range(3 * size[0]))
+                                  for y in range(size[1])))
 
 
 # A reviewer that sees what the real one sees: the pictures and the prompt. The picture after the change is the lighter
@@ -138,7 +122,7 @@ class Passes(unittest.TestCase):
             shutil.rmtree(self.dir / folder, ignore_errors=True)
             (self.dir / folder).mkdir()
             for k, name in enumerate(names):
-                (self.dir / folder / f"{name}.png").write_bytes(png(shade + k, extra=folder.encode()))
+                (self.dir / folder / f"{name}.png").write_bytes(png(shade + k))
 
     def call(self, *args):
         out, err = io.StringIO(), io.StringIO()
@@ -185,8 +169,6 @@ class Passes(unittest.TestCase):
         given = self.given()[0]
         names = sorted([f"pair-1-{s}.png" for s in "ab"] + [f"pair-2-{s}-{k}.png" for s in "ab" for k in range(1, 9)])
         self.assertEqual(given["room"], names)
-        for name, data in given["bytes"].items():
-            self.assertEqual(chunks(bytes.fromhex(data)), [b"IHDR", b"IDAT", b"IEND"], name)
         self.assertEqual(given["cwd"], given["argv"][given["argv"].index("-C") + 1])
         self.assertFalse(Path(given["cwd"]).is_relative_to(ROOT))
         newer = self.record("1-try-1")["after_is"]
@@ -194,8 +176,8 @@ class Passes(unittest.TestCase):
             for side in "ab":
                 folder = self.dir / ("after" if side == newer[n - 1] else "before")
                 for k in ("",) if n == 1 else [f"-{k}" for k in range(1, 9)]:
-                    self.assertEqual(pixels(bytes.fromhex(given["bytes"][f"pair-{n}-{side}{k}.png"])),
-                                     pixels((folder / f"{stem}{k}.png").read_bytes()), (n, side, k))
+                    self.assertEqual(bytes.fromhex(given["bytes"][f"pair-{n}-{side}{k}.png"]),
+                                     (folder / f"{stem}{k}.png").read_bytes(), (n, side, k))
         self.assertEqual([given["shade"][f"pair-2-{newer[1]}-{k}.png"] for k in range(1, 9)], list(range(201, 209)))
         self.assertEqual(given["shade"][f"pair-1-{newer[0]}.png"], 200)
         argv = given["argv"]
@@ -217,7 +199,7 @@ class Passes(unittest.TestCase):
             "no picture": lambda: [(self.dir / f / "reef-660s.png").unlink() for f in ("before", "after")],
             "exactly 8": lambda: [change(f"{f}/fish-1s-{k}.png", whole) for f in ("before", "after") for k in (1, 2)],
             "one size": lambda: change(away, png(200, (5, 3))),
-            "no whole PNG": lambda: change(away, whole[:-20]),
+            "no plain picture": lambda: change(away, whole[:-20]),
             "plain file": lambda: [(self.dir / away).unlink(), (self.dir / away).symlink_to(self.dir / "x")],
             "no plain folder": lambda: [(self.dir / "after").rename(self.dir / "other"),
                                         (self.dir / "after").symlink_to(self.dir / "other")],
@@ -233,69 +215,59 @@ class Passes(unittest.TestCase):
         self.assertFalse(self.log.exists())
         self.assertFalse(self.records.exists())
 
-    def test_what_cannot_be_drawn_is_refused_and_every_still_png_is_shown_as_it_is(self):
-        path, one = self.dir / "one.png", (1, 1)
+    def test_only_a_plain_picture_is_taken_and_it_goes_on_as_it_is(self):
+        path, one, dot = self.dir / "one.png", (1, 1), b"\0\7\7\7"
         whole = png(200)
-        crc = bytearray(whole)
-        crc[-14] ^= 1
-        moves = io.BytesIO()
-        Image.new("L", one).save(moves, "PNG", save_all=True, append_images=[Image.new("L", one, 9)])
+        split = raw_png(one, zlib.compress(dot)[:5], 8, 2, chunk(b"IDAT", b""))
+        noted = io.BytesIO()
+        Image.new("RGB", one).save(noted, "PNG", dpi=(72, 72))
         for why, data in {
-            "another kind of file": b"GIF89a", **{f"cut at {k}": whole[:k] for k in range(len(whole))},
-            "more after its end": whole + b"junk", "two in one": whole + whole, "a wrong check sum": bytes(crc),
-            "no width": raw_png((0, 1), 8, 0, b"\0"), "too few rows": raw_png((1, 3), 8, 0, b"\0\7"),
-            "no end of its rows": raw_png(one, 8, 0, zlib.compress(b"\0\7")[:-4]),
-            "an unknown filter": raw_png(one, 8, 0, b"\5\0"), "an unknown colour": raw_png(one, 8, 5, b"\0\0"),
-            "no palette": raw_png(one, 8, 3, b"\0\0"), "too large": raw_png((7681, 4320), 1, 0, bytes(4320 * 962)),
-            "it moves": moves.getvalue(),
+            "another kind of file": b"GIF89a", "nothing": b"", "more after its end": whole + b"junk",
+            "two in one": whole + whole, "a note": noted.getvalue(), "no pixels": whole[:33] + whole[-12:],
+            "an end with something in it": whole[:-12] + chunk(b"IEND", b"x"), "half its stream": split,
+            "two heads": whole[:33] + whole[8:], "a clear colour": raw_png(one, dot, 8, 2, chunk(b"tRNS", bytes(6))),
+            "a colour profile": raw_png(one, dot, 8, 2, chunk(b"gAMA", bytes(4))),
+            "grey": raw_png(one, b"\0\7", 8, 0), "indexed": raw_png(one, b"\0\0", 8, 3, chunk(b"PLTE", b"abc")),
+            "with alpha": raw_png(one, dot + b"\7", 8, 6), "16 bit": raw_png(one, b"\0" * 7, 16),
+            "interlaced": raw_png(one, dot, laced=1), "no width": raw_png((0, 1), b"\0"), "no height": raw_png((1, 0), b""),
+            "too few rows": raw_png((1, 3), dot), "too many rows": raw_png(one, dot * 2),
+            "an unknown filter": raw_png(one, b"\5\7\7\7"), "no end of its rows": raw_png(one, zlib.compress(dot)[:-4]),
+            "more behind its rows": raw_png(one, zlib.compress(dot) + b"x"),
+            "too large": raw_png((7681, 4320), bytes(4320 * 23044)),
         }.items():
             with self.subTest(why):
                 path.write_bytes(data)
                 with self.assertRaises(ep.Refused):
                     ep.plain_png(path)
-        # Damage of any kind, with its check sums made right again, is refused or shown and never ends the run.
-        draw, laced = random.Random(5), raw_png((3, 2), 8, 0, b"\0\1\0\3\0\2\0\4\5\6", laced=1)
-        few = raw_png((9, 2), 1, 3, b"\0\1\0" * 2, chunk(b"PLTE", b"\1\2\3\4\5\6"))
-        shown = 0
+        for k in range(len(whole)):
+            path.write_bytes(whole[:k])
+            with self.assertRaises(ep.Refused, msg=f"cut at {k}"):
+                ep.plain_png(path)
+        for at in range(len(whole)):
+            path.write_bytes(whole[:at] + bytes([whole[at] ^ 1]) + whole[at + 1:])
+            with self.assertRaises(ep.Refused, msg=f"one bit wrong at {at}"):
+                ep.plain_png(path)
+        many = io.BytesIO()
+        Image.effect_noise((300, 200), 90).convert("RGB").save(many, "PNG")
+        self.assertGreater(many.getvalue().count(b"IDAT"), 1)
+        for data in (whole, many.getvalue()):
+            path.write_bytes(data)
+            self.assertEqual(ep.plain_png(path)[1], data)
+        self.assertEqual(ep.plain_png(path)[0], (300, 200))
+        # Damage of any kind with its check sums made right: what is still taken is what Pillow draws without a word.
+        draw, taken = random.Random(5), 0
         for _ in range(4000):
-            data = bytearray(draw.choice((whole, laced, few)))
+            data = bytearray(whole)
             for _ in range(draw.randint(1, 3)):
                 data[draw.randrange(8, len(data))] = draw.choice((0, 1, 255, draw.randrange(256)))
             path.write_bytes(mended(bytes(data)))
-            with contextlib.suppress(ep.Refused), warnings.catch_warnings(action="ignore"):
-                shown += bool(ep.plain_png(path))
-        self.assertTrue(0 < shown < 4000)
-        palette = chunk(b"PLTE", b"\1\2\3\4\5\6")
-        for why, (data, seen) in {
-            "clear grey": (raw_png(one, 8, 0, b"\0\7", chunk(b"tRNS", b"\0\7")), (7, 7, 7, 0)),
-            "clear colour": (raw_png(one, 8, 2, b"\0\7\7\7", chunk(b"tRNS", b"\0\7" * 3)), (7, 7, 7, 0)),
-            "palette": (raw_png(one, 8, 3, b"\0\1", palette), (4, 5, 6, 255)),
-            "clear palette": (raw_png(one, 8, 3, b"\0\1", palette, chunk(b"tRNS", b"\xff\x40")), (4, 5, 6, 64)),
-            "one bit": (raw_png(one, 1, 0, b"\0\x80"), (255, 255, 255, 255)),
-            "grey and clear": (raw_png(one, 8, 4, b"\0\7\x40"), (7, 7, 7, 64)),
-            "16 bit grey": (raw_png(one, 16, 0, b"\0\x80\x10"), (128, 128, 128, 255)),
-            "16 bit colour": (raw_png(one, 16, 2, b"\0\x80\x10\x40\0\0\0"), (128, 64, 0, 255)),
-        }.items():
-            with self.subTest(why):
-                path.write_bytes(data)
-                size, plain = ep.plain_png(path)
-                self.assertEqual((size, pixels(plain)), (one, (one, bytes(seen))))
-        # Three by two, interlaced: the first row in passes 1, 4 and 6, the second in pass 7.
-        rows = b"\0\1" + b"\0\3" + b"\0\2" + b"\0\4\5\6"
-        path.write_bytes(raw_png((3, 2), 8, 0, rows, laced=1))
-        self.assertEqual(pixels(ep.plain_png(path)[1])[1][::4], b"\1\2\3\4\5\6")
-        path.write_bytes(raw_png((3, 2), 8, 0, rows[:-4], laced=1))
-        self.assertRaises(ep.Refused, ep.plain_png, path)
-        noted = io.BytesIO()
-        Image.new("RGB", one).save(noted, "PNG", dpi=(72, 72), icc_profile=b"profile", exif=b"Exif\0\0MM")
-        path.write_bytes(noted.getvalue())
-        self.assertEqual(chunks(ep.plain_png(path)[1]), [b"IHDR", b"IDAT", b"IEND"])
-
-    def test_without_pillow_it_says_what_to_install(self):
-        with unittest.mock.patch.dict(sys.modules, {"PIL": None}):
-            self.assertEqual(self.go(1), 2)
-            self.assertIn("pip install pillow", self.said)
-            self.assertEqual(self.status()[1], "needs 3")
+            with contextlib.suppress(ep.Refused):
+                size, _ = ep.plain_png(path)
+                with Image.open(path) as picture:
+                    picture.load()
+                    self.assertEqual((picture.mode, picture.size), ("RGB", size))
+                taken += 1
+        self.assertGreater(taken, 0)
 
     def test_half_an_answer_is_no_verdict(self):
         self.shoot("reef-660s", "turtle-346s")
