@@ -40,11 +40,15 @@ STATES |= {"drift-345": ("drift", 345, ""), "drift-490": ("drift", 490, ""),
 LIVING = {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 140)}
 LIVING |= {f"drift-dive-{t}": ("drift", t, "driftLive=1")
            for t in (26, 168, 266, 346, 660, 986, 1146, 1306, 1786, 1946, 2586, 2906, 3386, 3546, 3706, 3866)}
+LIVING |= {f"aurora-living-{t}": ("aurora", t, "auroraLive=1") for t in (3, 38, 140)}
 # Without a half-float target the page draws the approved sea in place of the dive, by design. That is no picture of the dive.
-RAN = {"driftLive=1": "castPrograms['water~dive']?.gl === programs"}
+# The winter land is one shader's strength in three programs, and a program that lost it draws the approved land.
+RAN = {"driftLive=1": "castPrograms['water~dive']?.gl === programs",
+       "auroraLive=1": "['peaks', 'land', 'shore'].every(id => programs[id]?.u('fine') && gl.getUniform(programs[id].p, programs[id].u('fine')) === 1)"}
 # The dive is drawn in Firefox, whose renderer places a corner to a 256th of a pixel, as the approved pictures have it. Chromium's
 # takes a 16th, and thousands of thin branches of coral come out coarser.
-IN_FIREFOX = {"driftLive=1"}
+# It also comes closest to the approved winter land: docs/design-log.md, "Winter mountains for Aurora".
+IN_FIREFOX = {"driftLive=1", "auroraLive=1"}
 FIREFOX = {"webgl.force-enabled": True, "webgl.forbid-software": False, "webgl.angle.force-warp": sys.platform == "win32"}
 CHROMIUM = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 # The largest share of pixels, in percent, whose worst channel differs by more than 2, 8 and 24 of 255; and the mean.
@@ -52,10 +56,11 @@ LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "dr
           "starfield": (3.3, 0.6, 0.11, 0.6), "glyphfall": (4.4, 0.9, 0.33, 1.1), "clock": (2.3, 1.1, 0.35, 1.3)}
 
 # The pictures the operator approved, by the setting that draws them. No living frame is written that is not one of these again.
-APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png")}
+APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png"), "auroraLive=1": ("aurora-winter", "aurora-winter-{t}.png")}
 # A state may be further off, by one and a half times what is written here, only when design/SPEC.md, "Pixel acceptance", calls it
 # close enough. 3546 s: docs/design-log.md, "The dive's reference frames".
-HELD = {"drift-dive-3546": (2.16, 1.655, 0.788, 0.531)}
+# The two of Aurora: "Winter mountains for Aurora" there.
+HELD = {"drift-dive-3546": (2.16, 1.655, 0.788, 0.531), "aurora-living-38": (0.607, 0.026, 0.001, 0.161), "aurora-living-140": (0.603, 0.018, 0.001, 0.157)}
 
 
 def parse_size(raw):

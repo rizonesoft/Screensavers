@@ -146,7 +146,20 @@ Measured on Mesa llvmpipe (2026-12-20):
 - Height map: the first row (z = 1.4) is at most 0.014 high against 0.83; texels at the 2.2 ceiling fall from 8,957 to 764.
 - Water, 1920 x 1080, columns 950 to 1377 and rows 850 to 969: the green channel's mean step between neighbours in a row is 2.85 against 5.82, its mean second difference 4.59 against 10.56.
 - Cost: first picture at 1920 x 1080 in 6.0 s against 6.4 s, at 3840 x 2160 in 21.4 s against 17.0 s; a later frame in 0.95 s against 0.91 s and 3.45 s against 3.63 s. The 1920 x 1080 first pictures are not like for like: the approved one built its height map in that time and the winter one had built it at a smaller size.
-- Not measured: any browser, any graphics card, the HLSL, the CPU painter. Not changed: the curtains, the stars, the sky, the approved frames and `tests/test_aurora_mountains.py`.
+- Not measured then: any browser (below), any graphics card, the HLSL, the CPU painter. Not changed: the curtains, the stars, the sky, the approved frames and `tests/test_aurora_mountains.py`.
+
+**In a browser (2026-12-23).** Drawn by `design/check_preview.py` with Firefox 159 (Mesa llvmpipe) and with Chromium's SwiftShader, 960 x 540, no WebGL error in either. Off the pictures above, in percent of pixels by more than 2, 8 and 24 steps, and the mean:
+
+| State | Firefox | Chromium |
+| --- | --- | --- |
+| 3 s | 0.561, 0.024, 0.003, 0.153 | 2.305, 0.175, 0.015, 0.366 |
+| 38 s | 0.607, 0.026, 0.001, 0.161 | 2.445, 0.203, 0.008, 0.421 |
+| 140 s | 0.603, 0.018, 0.001, 0.157 | 2.458, 0.203, 0.010, 0.444 |
+
+- Firefox comes closer in every number, so it draws the reference frames `design/frames/living/aurora-living-3.png`, `-38.png` and `-140.png`. Two of them have 0.607 and 0.603 percent of pixels over 2 steps where the limit is 0.6. The cause was looked for twice, in the renderer's inexact sine and in the half floats that browsers round differently, and neither explains it. Codex, shown each pair at full size without names, found nothing missing or in another place, a few ridge-edge pixels that differ, and of both pairs: "neither looks worse". `HELD` holds the two to one and a half times what was measured.
+- Strength 1 against 0 at 38 s: a mean of 13.2 steps in the worst channel over the land. The near shore, the water's thirteen slopes (2.85 against 5.83) and the 16 passes of `land` are as on Mesa, and `tests/test_aurora_winter.py` holds them.
+- Cost in Firefox, approved against winter, height map built, beside other work on the PC (load 16): first picture 4.3 against 8.0 s at 1920 x 1080 and 22.9 against 25.5 s at 3840 x 2160, a later frame 1.07 against 1.13 s and 3.81 against 3.39 s. At 960 x 540, 1.67 against 2.33 s and 0.24 against 0.22 s.
+- Without float targets the maps are 8 bit, and the whole picture changes: at 38 s over the land by 7.4 steps for the winter land and by 8.8 for the approved one (Chromium 7.3 and 7.8), and in the sky by 4.5 to 4.9. The snow is rougher and everything stands in its place.
 
 Assets (checked 2026-12-21): Aurora uses no picture and no texture file. Its one asset is the land table the CPU painter reads, `engine/fjord_data.h`, 2240 x 352 facets baked by `tools/bake_fjord.c` from the 192 field that `node tools/peaks.js` takes out of the page. The approved table was baked again on 2026-12-21 with the two commands at the top of `tools/bake_fjord.c` and came out byte for byte the same, in under 10 seconds. The winter land needs a second table, `engine/fjord_winter_data.h`, and it is not made: it can only come out of the fixed-point `detail_winter` and `trace_winter`, which are the work of `D01 T03 §22` and do not exist yet, and a table baked from code that no test and no reviewer has seen would look finished without being proven. Its input, the 192 field, is the approved one and needs nothing new. The GPU painter needs no table: it builds the land in its shaders (`D01 T03 §23`).
 
