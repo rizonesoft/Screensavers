@@ -124,6 +124,19 @@ class Frames(unittest.TestCase):
                 self.assertIsNotNone(preview.unlike_approved(state, np.roll(got, 1, axis=1)), "a picture moved by a pixel passes")
         self.assertEqual(set(preview.HELD), {"drift-dive-3546"})
 
+    def test_every_state_that_is_further_off_shows_both_pictures(self):
+        """design/SPEC.md, "Pixel acceptance": a wider limit stands only beside the two pictures it was judged by."""
+        log = (ROOT / "docs/design-log.md").read_text(encoding="utf-8")
+        pairs = [(f"drift-dive-{t}", "chromium/", measured) for t, measured in IN_CHROMIUM.items()]
+        pairs += [(state, "", measured) for state, measured in preview.HELD.items()]
+        for state, folder, measured in pairs:
+            with self.subTest(state):
+                shown = f"design-log/drift-dive/{folder}{state}.png"
+                self.assertIn(f"]({shown})", log)
+                self.assertIn(f"](../design/frames/living/{state}.png)", log)
+                got = preview.metrics(picture(preview.FRAMES / "living" / f"{state}.png"), picture(ROOT / "docs" / shown))
+                np.testing.assert_allclose(got, measured, atol=0.001)
+
     def test_a_write_draws_once_and_reads_back(self):
         some = {state: DIVE[state] for state in list(DIVE)[:2]}
         drawn = {state: picture(PICTURES / f"{state}.png") for state in some}

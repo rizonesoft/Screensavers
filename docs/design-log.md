@@ -434,6 +434,15 @@ Codex saw 13 of Chromium's pictures beside the approved ones, in a random order 
 | 1786 s | 4.601 | 2.273 | 0.335 | 0.740 |
 | 2906 s | 4.163 | 1.214 | 0.139 | 0.489 |
 
+Both pictures of each, at full size:
+
+| State | Frame (Firefox) | Chromium |
+| --- | --- | --- |
+| 168 s | [Frame](../design/frames/living/drift-dive-168.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-168.png) |
+| 1306 s | [Frame](../design/frames/living/drift-dive-1306.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-1306.png) |
+| 1786 s | [Frame](../design/frames/living/drift-dive-1786.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-1786.png) |
+| 2906 s | [Frame](../design/frames/living/drift-dive-2906.png) | [Chromium](design-log/drift-dive/chromium/drift-dive-2906.png) |
+
 **The state at 3546 seconds** is 2.160, 1.655, 0.788 and 0.531 off its approved picture. The ball of sardines is in its place, with the same size, density and colour, and single sardines in it stand elsewhere. The approved picture was drawn with the renderer's inexact sine, and after an hour of circling its error shows. Codex, shown both without labels: "Neither picture looks worse." `HELD` in `design/check_preview.py` holds it to one and a half times these numbers.
 
 | 3546 s | Picture |
