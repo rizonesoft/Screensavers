@@ -97,6 +97,8 @@ The dive is in `design/screensavers.html` behind `driftLive`. Its sixteen pictur
 
 **Corrected 2026-12-23:** The plan review found that a renderer without `HDR` could write the approved sea as the dive's references, that Firefox and the restored context could pass on the approved sea, that a filtered Silk test would meet missing Drift files, and that the wrong seed, the small animals, `#living`, the L key and the ways to compile had no check that can fail. Each has one below.
 
+**Corrected 2026-12-23:** Chromium's software renderer does not give the approved pictures here, though this section says they came from it. Firefox's gives them. Two causes were in the page and are repaired there: the renderers' own sine, and half floats that one rounds and another cuts. What is left in Chromium is its coarser edges, so the dive's references are drawn in Firefox and Chromium is the second browser.
+
 **Build order:**
 
 1. Add the states and the frames. Done when: the check draws sixteen dive states and passes.
@@ -114,7 +116,7 @@ The dive is in `design/screensavers.html` behind `driftLive`. Its sixteen pictur
 - [ ] Prove that a failed source is loud in `tests/test_drift_dive.py`. Done when: with `CAST_FS`, `LAND_FS` and `DIVE_WATER_FS` each made invalid in turn, the page reports the error with the source's tag and the check fails. Cheaper substitute: reading `castProgram`.
 - [ ] Prove the fallback in `tests/test_drift_dive.py`. Done when: with `HDR` made false the page at `driftLive` 1 draws the approved sea with no WebGL error. Cheaper substitute: reading the line.
 - [ ] Lose and restore the context at `driftLive` 1 in `tests/test_drift_dive.py`. Done when: after `WEBGL_lose_context` and its restore the state at 168 seconds is inside `LIMITS["drift"]` of `drift-dive-168`, before the loss and after it. Cheaper substitute: a reload.
-- [ ] Draw the dive in Firefox in `tests/test_drift_dive.py`. Done when: `HDR` is true there and the states at 168, 986, 1306 and 2906 seconds draw with zero WebGL errors inside `LIMITS["drift"]` of their frames. A difference between the browsers is recorded in `docs/design-log.md` and solved, not allowed for. Cheaper substitute: Chromium alone.
+- [ ] Draw the dive in both browsers in `tests/test_drift_dive.py`. Done when: `HDR` is true in Firefox and in Chromium, the check draws all sixteen in Firefox, and Chromium draws the states at 168, 986, 1306 and 2906 seconds with zero WebGL errors, each held to one and a half times what was measured (**Corrected 2026-12-23**, `design/SPEC.md` "Pixel acceptance"). A difference between the browsers is recorded in `docs/design-log.md`, and what the page causes is solved. Cheaper substitute: one browser alone.
 - [ ] Keep the page's 24 program names in `tests/test_shaders.py`. Done when: the test reads every call of `program`, allows an id that is not a literal only inside `variant` and `castProgram`, allows `gl.createProgram` only inside `program`, and refuses a planted third way of each kind. Cheaper substitute: a count by hand.
 - [ ] Say in `design/SPEC.md` "Pixel acceptance" that `--living` also holds Drift's sixteen dive states and how to read one saver's. Done when: the paragraph names both savers, their times and `--savers drift`. Cheaper substitute: the script's help text.
 - [ ] Commit: `design: the dive proved in the page`

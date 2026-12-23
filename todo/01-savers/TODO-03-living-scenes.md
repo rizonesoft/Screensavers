@@ -764,6 +764,8 @@ When Aurora's painters first match this section's pictures, Aurora goes through 
 **Chrome:** none while running.
 **Threat model:** strict WebGL 2 and GLSL ES 3.00 in current Chromium and Firefox, checked through headless Chromium's software renderer on Linux, WSL and Windows; a browser without float render targets, where the maps are `RGBA8`; a lost and restored context; concurrent or interrupted writes of reference frames; a page whose script fails must fail the check, never draw the approved picture in silence; `STATES` and its 22 frames are read by `tools/check_frames.py` and `tests/test_check_frames.py` and must not change here; `tests/test_aurora_mountains.py` holds the approved land and must pass untouched.
 
+**Corrected 2026-12-23:** The mockups were drawn on Mesa, and `D01 T05 §1` found that Chromium's software renderer and Mesa can give different pictures of one page. So all three states are measured in Chromium and in Firefox against their mockups before a frame is written, and the references are drawn in the browser that comes closest, named in `design/check_preview.py` as the dive's is. Only what the page itself causes is changed in the page. `LIVING` also holds Drift's sixteen dive states, which must not change.
+
 **Build order:**
 
 1. Draw the page at both strengths in `design/check_preview.py`. Done when: strength 0 passes the approved frames and strength 1 draws without a WebGL error.
@@ -784,7 +786,7 @@ When Aurora's painters first match this section's pictures, Aurora goes through 
 - [ ] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Winter mountains for Aurora" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
 - [ ] Commit: `design: winter mountains proved in the page`
 
-**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four and Aurora's three, `python3 -m unittest tests.test_aurora_mountains` passes untouched, and `python3 -m unittest tests.test_aurora_winter` passes and fails when `fine` is forced to 0 in `design/screensavers.html`.
+**Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four, Drift's sixteen and Aurora's three, `python3 -m unittest tests.test_aurora_mountains` passes untouched, and `python3 -m unittest tests.test_aurora_winter` passes and fails when `fine` is forced to 0 in `design/screensavers.html`.
 
 ## 22. Winter mountains baked for the CPU painter
 
