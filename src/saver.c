@@ -53,10 +53,3 @@ frame_result player_tick(player *p, im_saver_config cfg, uint64_t us) {
     }
     return saver_frame(&p->loop, cfg, us, p->output, p->scratch);
 }
-
-uint64_t player_wait(const player *p, uint64_t us) {
-    const saver *s = &p->loop;
-    if (!s->started || us < s->last_us) return 0;
-    uint64_t due = (1000000u - s->phase + s->hz - 1) / s->hz, gone = us - s->last_us;
-    return gone < due ? due - gone : 0;
-}
