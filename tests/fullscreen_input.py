@@ -88,7 +88,7 @@ class Desk:
         until(lambda: self.home, "no window of its own")
 
     def serve(self):
-        """A black window of this process, on top of the runner's own, with a thread that answers its messages."""
+        """A dark window of one colour of this process, on top of the runner's own, with a thread that answers its messages."""
         width, height = self.size()
         self.home = self.user.CreateWindowExW(8, "STATIC", "home", 0x90000004, 0, 0, width, height, None, None, None, None)
         message = w.MSG()
@@ -205,7 +205,9 @@ def covers(desk):
     """The first picture is there before the window, over the whole screen, without a frame or a white moment."""
     desk.point(200, 200)
     desk.forward()
-    until(lambda: set(desk.pixels()) == {0}, "the screen under the saver is not black")
+    under = []
+    until(lambda: under.append(set(desk.pixels())) or len(under[-1]) == 1, "the screen under the saver has more than one colour")
+    assert under[-1] != {0xFFFFFF}, "a white screen would hide a white moment"
     program = desk.start("silk /s")
     seen = []
     until(lambda: seen.append(desk.pixels()) or len(set(seen[-1])) > 3, "no picture")
@@ -323,7 +325,7 @@ def screen_changes(desk):
             return window and desk.user.GetWindowRect(window, ct.byref(rect)) and (rect.right, rect.bottom) == other
 
         until(covered, f"it does not cover {other}")
-        until(lambda: len(set(desk.pixels())) > 3, "no picture after the change")
+        until(lambda: covered() and len(set(desk.pixels())) > 3, "no picture after the change")
     finally:
         program.kill()
         program.wait(5)

@@ -161,8 +161,10 @@ class Walk:
             window, program, inside = self.preview(saver)
             self.case.assertTrue(self.user.GetWindowLongW(inside, -16) & 0x40000000, "not a child window")
             self.case.assertEqual(self.client(inside), self.client(window), saver)
-            first = self.pixels(inside)
-            self.case.assertGreater(len(set(first)), 3, f"{saver} draws nothing")
+            # Windows shows the child first and its picture at the next paint, some time later on a busy machine.
+            seen = []
+            self.until(lambda: seen.append(self.pixels(inside)) or len(set(seen[-1])) > 3)
+            first = seen[-1]
             self.until(lambda: self.pixels(inside) != first)
             self.user.DestroyWindow(window)
             self.case.assertEqual(program.wait(timeout=20), 0, saver)
