@@ -96,7 +96,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 61 | Checklist items: 481
+Sections: 61 | Checklist items: 490
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -122,19 +122,19 @@ Sections: 61 | Checklist items: 481
 | [ ]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
 | [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 13    |
 | [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
-| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 13    |
-| [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 7     |
+| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 14    |
+| [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 8     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 16    |
-| [ ]    | D01 T03 §43 | Folds and one light on Silk on the CPU     | none                                   | 6     |
-| [ ]    | D01 T03 §44 | Folds and one light on Silk on the GPU     | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §45 | Aurora's rays, mist and boat on the CPU    | none                                   | 7     |
-| [ ]    | D01 T03 §46 | Aurora's rays, mist and boat on the GPU    | windows-host, display-session, sdk-gpu | 5     |
+| [ ]    | D01 T03 §43 | Folds and one light on Silk on the CPU     | none                                   | 7     |
+| [ ]    | D01 T03 §44 | Folds and one light on Silk on the GPU     | windows-host, display-session, sdk-gpu | 6     |
+| [ ]    | D01 T03 §45 | Aurora's rays, mist and boat on the CPU    | none                                   | 8     |
+| [ ]    | D01 T03 §46 | Aurora's rays, mist and boat on the GPU    | windows-host, display-session, sdk-gpu | 6     |
 | [-]    | D01 T03 §47 | Drift's eye, flippers and swim on the CPU  | none                                   | 8     |
 | [-]    | D01 T03 §48 | Drift's eye, flippers and swim on the GPU  | windows-host, display-session, sdk-gpu | 6     |
-| [ ]    | D01 T03 §49 | Star points and a Milky Way on the CPU     | none                                   | 6     |
-| [ ]    | D01 T03 §50 | Star points and a Milky Way on the GPU     | windows-host, display-session, sdk-gpu | 5     |
-| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 8     |
+| [ ]    | D01 T03 §49 | Star points and a Milky Way on the CPU     | none                                   | 7     |
+| [ ]    | D01 T03 §50 | Star points and a Milky Way on the GPU     | windows-host, display-session, sdk-gpu | 6     |
+| [ ]    | D01 T03 §51 | Clock's hour, moon and night glow          | none                                   | 9     |
 | [ ]    | D01 T05 §8  | The deal of places in the engine           | none                                   | 8     |
 | [ ]    | D01 T05 §10 | The light of the hour in the engine        | none                                   | 5     |
 | [ ]    | D01 T05 §12 | The outcrops' plans in the engine          | none                                   | 7     |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 18/127 verified sections, 9 withdrawn, 10 ready to run now.
 
-Checklist: 141/985 items completed (includes Commit items).
+Checklist: 153/994 items completed (includes Commit items).

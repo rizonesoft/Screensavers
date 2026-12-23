@@ -1,0 +1,63 @@
+{
+ "saver": "drift",
+ "painter": "gpu",
+ "pass": 1,
+ "try": 1,
+ "made": "2026-12-23T16:51:36Z",
+ "subject": "a planted blur taken away, and a pair that is the same",
+ "closes": [],
+ "writer": "claude",
+ "commits": [],
+ "reviewer": "astra",
+ "cli": "codex",
+ "model": "gpt-6.3-astra",
+ "effort": "medium",
+ "seed": 1155563601,
+ "after_is": [
+  "a",
+  "b"
+ ],
+ "question": "",
+ "reply": "PAIR 1: equal\nPAIR 2: b much better\nNEW GAPS:\npair 1 both: Anemone tentacles look unnaturally uniform and rigid\npair 1 both: Yellow tube sponges have angular outlines\npair 2 b: Sea fans look flat and paper-thin\npair 2 b: Repetitive circular patterns on the reef surface\nEND",
+ "verdict": "better",
+ "why": null,
+ "pairs": [
+  {
+   "place": "reef-168s",
+   "better": "equal"
+  },
+  {
+   "place": "reef-660s",
+   "better": "after"
+  }
+ ],
+ "asked": [],
+ "new_gaps": [
+  {
+   "place": "reef-168s",
+   "seen": "both",
+   "what": "Anemone tentacles look unnaturally uniform and rigid"
+  },
+  {
+   "place": "reef-168s",
+   "seen": "both",
+   "what": "Yellow tube sponges have angular outlines"
+  },
+  {
+   "place": "reef-660s",
+   "seen": "after",
+   "what": "Sea fans look flat and paper-thin"
+  },
+  {
+   "place": "reef-660s",
+   "seen": "after",
+   "what": "Repetitive circular patterns on the reef surface"
+  }
+ ],
+ "pictures": [
+  "after/reef-168s.png",
+  "after/reef-660s.png",
+  "before/reef-168s.png",
+  "before/reef-660s.png"
+ ]
+}

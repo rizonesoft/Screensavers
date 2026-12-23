@@ -17,6 +17,7 @@ For TODO work, use the skill in your agent's isolated skill directory (`.agents/
 ## Rules for TODO work
 
 - **Tests prove claims:** a section's Test checkpoint must be able to fail, and is quoted, not paraphrased, in its stamp.
+- **Enhancement passes:** the section that owns a painter's detail and movement passes (the table of `todo/01-savers/TODO-03-living-scenes.md` §32) is not done until `python3 scripts/enhancement-pass.py --status --saver <saver> --painter <painter>` prints `clean` or `filed`. They are not review passes, and a run never waits for the operator on them: exit 3 parks the section, and what is open after the eighth pass is filed.
 - **Commits:** trunk-based `main`, concise imperative messages, the section ref in the body. Commits follow logical steps within a section; review fix-loop commits append to the candidate range. Never amend a candidate under review, never bypass hooks, never force-push.
 
 ## Validation

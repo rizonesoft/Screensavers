@@ -138,6 +138,8 @@ Before the checkpoint, account for 100% of every control, menu item, dialog and 
 
 ### 6. Run the Test checkpoint, for real
 
+**Enhancement passes:** the section that owns a painter's detail and movement passes (the table of `todo/01-savers/TODO-03-living-scenes.md` §32) is not done until `python3 scripts/enhancement-pass.py --status --saver <saver> --painter <painter>` prints `clean` or `filed`. They are not review passes, and a run never waits for the operator on them: exit 3 parks the section, and what is open after the eighth pass is filed.
+
 Execute the checkpoint command and read the output. Quote the result in the commit body. If the checkpoint cannot run (no host, no fixture, no corpus file), the section is not done: record what ran, what did not and why, and stop without a stamp. Then run the section's other owed gates: affected tests green, build warnings clean, `python scripts/todo-graph.py validate` clean, and the `**Freeze check:**` in frozen files.
 
 A `Surface: yes` section, and any section that changed a file under the pin's design paths (`python scripts/review_pin.py --lenses round --no-surface --paths <changed file> ...` lists `design`), owes two design checks in its checkpoint, both named by the project's design contract rule, and both outputs quoted in the commit body, where the reviewer's `record` lens reads them:

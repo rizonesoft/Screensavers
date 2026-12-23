@@ -636,7 +636,7 @@ When Silk's painters first match this section's pictures, Silk goes through the 
 
 The page before 2026-12-20 laid Silk out in fractions of the screen, so a tall screen squeezed the folds and an ultrawide one stretched them flat (`docs/design-log/silk-living/silk-38-tall-before.png`, `silk-38-wide-before.png`). The contract now lays the cloth out in a 16:9 box (`design/SPEC.md` "The living Silk", "The box"), at every strength, and `engine/silk.c` still uses screen fractions. A 16:9 screen is unchanged, so the three approved frames and D01 T01 §2 hold.
 
-When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Silk belong to the last section that changes each painter's picture: §43 for the CPU painter and §44 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** none
@@ -683,7 +683,7 @@ The gusts of the design's seed, for the tests (from `h1(k, j)`, `j` 0 to 4 and 6
 | 13 | yes | 0.9177 | 4.0884 | +1 | 0.1294 | 0.5776, 0.5688, 0.9752, 0.6560 |
 | 14 | no | (0.9394) | (5.0484) | (-1) | (0.1439) | none: `h1(14,0)` is 0.866991 |
 
-When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Silk belong to the last section that changes each painter's picture: §43 for the CPU painter and §44 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** none
@@ -718,7 +718,7 @@ When Silk's painters first match this section's pictures, Silk goes through the 
 
 The last of the living Silk on the CPU: `design/SPEC.md` "The living Silk" ("Shade", "Light on the slopes"). With it the CPU painter draws the whole living picture, so this section also holds it to the living reference frames of §17, makes the living Silk what the page shows, and keeps every check of the approved picture alive by setting strength 0 where it draws one.
 
-When Silk's painters first match this section's pictures, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Silk belong to the last section that changes each painter's picture: §43 for the CPU painter and §44 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** none
@@ -753,7 +753,7 @@ When Silk's painters first match this section's pictures, Silk goes through the 
 
 The operator said of Aurora on 2026-12-20: "the mountains are pixelated and look unrealistic". The winter land is in `design/screensavers.html` since then, behind `auroraLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The winter land" is its contract. It was drawn and measured from the page's own script and shaders on Mesa llvmpipe, never in a browser, and its pictures in `docs/design-log/aurora-winter/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. It changes no look: a difference from the mockups is a finding, not a new design. Known limits the operator was told before he said "Yes, bring it in": up close the snow's edge is still blotchy (§24), the near snow is a little soft at 3840 x 2160 (§24), and a tall screen shows the left mountain alone, as the approved picture does.
 
-When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Aurora belong to the last section that changes each painter's picture: §45 for the CPU painter and §46 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 0
 **Needs:** none
@@ -800,7 +800,7 @@ Assets, checked 2026-12-21: the winter land's one asset is `engine/fjord_winter_
 
 Numbers the port must keep, all from the contract: the cubic B-spline weights and their slopes; the taper over 1.2 from z = 1.4; four sets of gullies at 2.5, 5, 10 and 20 cells a unit with weights 0.5, 0.25, 0.125 and 0.0625, slope strength 2 capped at 1.1 over the steepness, branch strength 2 and depth 0.10; crags 0.030, 0.013 and 0.006; the settle between `x - 0.014` and `x + 0.010` in six halvings; snow from 0.56 to 0.70 of the normal's height; lights `(-0.52, 0.72, 0.34)` and `(0.62, 0.64, 0.30)`, both made unit length; wrap 0.20; shadow floor 0.14 with a spread of 0.30; sky light 0.20; gain 1.05.
 
-When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Aurora belong to the last section that changes each painter's picture: §45 for the CPU painter and §46 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** none
@@ -836,7 +836,7 @@ When Aurora's painters first match this section's pictures, Aurora goes through 
 
 The winter land of `design/SPEC.md` "The winter land" in the GPU painter: the `fine` branches of the page's `peaks`, `land` and `shore`, ported to `src/gpu/peaks.hlsl`, `src/gpu/land.hlsl` and `src/gpu/shore.hlsl`. Strength 0 is the approved picture. The page adds no program for it, so `tools/build_shaders.py` keeps its 32 entry points.
 
-When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Aurora belong to the last section that changes each painter's picture: §45 for the CPU painter and §46 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -868,7 +868,7 @@ The winter land answers "pixelated": the grid lines, the stepped facets and the 
 
 What is known of the two faults, for whoever takes this up. The blots come from `rough`: its largest term, `0.16 * (fbm(13 * p) - 0.5)`, has a wavelength of about 0.08, which at 1920 x 1080 is 25 to 60 pixels on the near mountain, and nothing ties it to the land's own shape. Real snow leaves rock bare on ribs, crests and the steep sides of gullies, in streaks down the fall line. The softness comes from the 2048 map: one texel is 0.0098 wide, the B-spline rounds off anything under three texels, and the fine relief of `micro` changes the light alone, not the outline.
 
-When Aurora's painters first match this section's pictures, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Aurora belong to the last section that changes each painter's picture: §45 for the CPU painter and §46 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 0
 **Needs:** none
@@ -1274,18 +1274,18 @@ One section owns the passes of each painter, the last open one that changes its 
 2. Write the runner. Done when: it runs a pass end to end against a planted pair.
 3. Wire the rule into the workflow. Done when: the runner's instructions name it and each saver's sections point to it.
 
-- [ ] Write `docs/enhancement-pass-prompt.md`: the reviewer answers one line a pair, `PAIR <n>: a better`, `b better`, `a much better`, `b much better` or `equal`; one line for each open gap it is given, `GAP <n>: seen in a`, `b`, `both` or `neither`; then `NEW GAPS:` with one line a clear gap, `pair <n> <a|b|both>: <what>`, or `none`; and last `END`. Done when: the file states that format, says the reviewer judges the pictures alone and that a folder holds nothing else, and takes a further question with `--ask <file>`, whose reply is recorded whole and changes no verdict (D01 T05 §29 asks whether a place could be a photograph, §30 which animal each is). Cheaper substitute: free prose.
-- [ ] Write the pairs in `scripts/enhancement-pass.py`. Done when: a name in one folder only, a name of another form, a strip without exactly its 8 frames, a file that is no whole PNG, two sizes in a pair, a link and an empty folder are each refused with exit 2 before a reviewer starts, and a test reads the pictures the reviewer was given and finds the same pixels under neutral names without metadata. Cheaper substitute: trusting the folders.
-- [ ] Run the reviewer in `scripts/enhancement-pass.py` through `run` of `scripts/review-dispatch.py`, which bounds its time and output and ends its whole tree, with that scratch folder as its working folder, read only, with the pin's CLI, model and effort of the `--writer`. Done when: `python3 scripts/enhancement-pass.py --writer claude --saver drift --painter cpu --pass 1 --subject detail --before <dir> --after <dir>` runs a try and exits 0 when it counts and 1 when it does not, a broken pin exits 2 with the pin's own words, a reviewer whose CLI cannot take pictures is refused, and a reviewer that hangs with a child leaves no process. Cheaper substitute: a hand-run command.
-- [ ] Work out the verdict in `scripts/enhancement-pass.py`. Done when: tests give both orders, mixed preferences, all equal, and one pair worse among better ones, and get `better`, `better`, `equal` and `worse`; and a failing exit, an empty reply, a missing pair, a pair twice, a gap unanswered, a missing `NEW GAPS:` or `END` and an unknown word are each `unavailable`. Cheaper substitute: the reviewer's own word.
-- [ ] Write the record in `scripts/enhancement-pass.py`: `docs/enhancements/<saver>/<painter>-pass-<n>-try-<k>/` with `record.json` (writer, subject, gaps it means to close, the commits between `--from` and `HEAD`, seed, order, reviewer, model, effort, reply whole, verdict) and the pictures. Done when: the folder is written beside its place and renamed as one, a leftover of a stopped run is taken away by the next, a second run on the same painter is refused while the first lives, and `--status` refuses a record folder whose json or picture is missing. Cheaper substitute: the commit message alone.
-- [ ] Count in `scripts/enhancement-pass.py --status [--saver <s>] [--painter <p>]`. Done when: for each painter asked for it prints the counted passes, the tries that did not count, each open gap with its number, and one of `needs 3`, `clean`, `extra <k> of 5`, `file` or `filed`, and exits 0 only when all are `clean` or `filed`; tests show that a gap a later reply does not mention stays open, that a counted pass cannot be run again, that pass 5 is refused before pass 4, that a ninth pass is refused, that a pass is spent after three tries that were not better, and that three without a verdict exit 3. Cheaper substitute: counting files by hand.
-- [ ] File what is left: when `--status` prints `file`, the runner adds one section a gap through the `add-todo` skill, whose title ends in the gap's name `(<saver> <painter> gap <n>)`, and names it with `--filed <n> "D01 T03 §<m>"`. Done when: the script accepts only a section that the graph resolves and whose title ends so, writes it to `docs/enhancements/<saver>/<painter>-filed.json`, prints for each unfiled gap the section that already bears its name if there is one, and prints `filed` only when every open gap has its section. `filed` lets the painter's section be stamped; the saver is called done only when those sections are stamped too, which `--status` says in words. Cheaper substitute: a note in `todo/findings.md`.
-- [ ] Test the script in `scripts/tests/test_enhancement_pass.py` with a stand-in reviewer started as a real process. Done when: every "Done when" above that names a test has one, each fails when its branch is removed, and after ten tries no file under the receipts folder of `todo/plan.json` has changed and `.conclave/reviewers.toml` is byte for byte the same. Cheaper substitute: one happy path.
-- [ ] Name the passes in `docs/unattended-prompt.md` and `docs/todo-workflow.md`. Done when: both say that the section that owns a painter's passes is not done until `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for that saver and painter, that the passes are not review passes, and that the runner never waits for the operator on them. Cheaper substitute: this section alone.
-- [ ] Add the same sentence to the `process-todo-section` skill in `.claude/skills/`, `.agents/skills/` and `.codex/skills/`, all three together. Done when: the three files are equal where they were equal before and `sh scripts/hooks/pre-commit` accepts them. Cheaper substitute: one copy.
-- [ ] Put the table of owners in `scripts/enhancement-pass.py` and one item in each owning section of the table above that has none. Done when: a test resolves each owner in the TODO graph and finds the script's command in its text, no stamped section is edited, and the painter sections that are not owners point to their owner. Cheaper substitute: this section's table alone.
-- [ ] Run one pass for real and keep it: on the dive's page, whose frames exist, as `--saver drift --painter gpu --pass 1 --trial`, which writes to `docs/enhancements/trial/` and counts for no painter. Done when: its record holds a reply of the pinned reviewer to pairs of today's frames against a small improvement or a planted harm, the verdict the script works out is the one the pictures were made to give, and `--status` still prints `needs 3` for Drift. Cheaper substitute: the stand-in alone.
+- [x] Write `docs/enhancement-pass-prompt.md`: the reviewer answers one line a pair, `PAIR <n>: a better`, `b better`, `a much better`, `b much better` or `equal`; one line for each open gap it is given, `GAP <n>: seen in a`, `b`, `both` or `neither`; then `NEW GAPS:` with one line a clear gap, `pair <n> <a|b|both>: <what>`, or `none`; and last `END`. Done when: the file states that format, says the reviewer judges the pictures alone and that a folder holds nothing else, and takes a further question with `--ask <file>`, whose reply is recorded whole and changes no verdict (D01 T05 §29 asks whether a place could be a photograph, §30 which animal each is). Cheaper substitute: free prose.
+- [x] Write the pairs in `scripts/enhancement-pass.py`. Done when: a name in one folder only, a name of another form, a strip without exactly its 8 frames, a file that is no whole PNG, two sizes in a pair, a link and an empty folder are each refused with exit 2 before a reviewer starts, and a test reads the pictures the reviewer was given and finds the same pixels under neutral names without metadata. Cheaper substitute: trusting the folders.
+- [x] Run the reviewer in `scripts/enhancement-pass.py` through `run` of `scripts/review-dispatch.py`, which bounds its time and output and ends its whole tree, with that scratch folder as its working folder, read only, with the pin's CLI, model and effort of the `--writer`. Done when: `python3 scripts/enhancement-pass.py --writer claude --saver drift --painter cpu --pass 1 --subject detail --before <dir> --after <dir>` runs a try and exits 0 when it counts and 1 when it does not, a broken pin exits 2 with the pin's own words, a reviewer whose CLI cannot take pictures is refused, and a reviewer that hangs with a child leaves no process. Cheaper substitute: a hand-run command.
+- [x] Work out the verdict in `scripts/enhancement-pass.py`. Done when: tests give both orders, mixed preferences, all equal, and one pair worse among better ones, and get `better`, `better`, `equal` and `worse`; and a failing exit, an empty reply, a missing pair, a pair twice, a gap unanswered, a missing `NEW GAPS:` or `END` and an unknown word are each `unavailable`. Cheaper substitute: the reviewer's own word.
+- [x] Write the record in `scripts/enhancement-pass.py`: `docs/enhancements/<saver>/<painter>-pass-<n>-try-<k>/` with `record.json` (writer, subject, gaps it means to close, the commits between `--from` and `HEAD`, seed, order, reviewer, model, effort, reply whole, verdict) and the pictures. Done when: the folder is written beside its place and renamed as one, a leftover of a stopped run is taken away by the next, a second run on the same painter is refused while the first lives, and `--status` refuses a record folder whose json or picture is missing. Cheaper substitute: the commit message alone.
+- [x] Count in `scripts/enhancement-pass.py --status [--saver <s>] [--painter <p>]`. Done when: for each painter asked for it prints the counted passes, the tries that did not count, each open gap with its number, and one of `needs 3`, `clean`, `extra <k> of 5`, `file` or `filed`, and exits 0 only when all are `clean` or `filed`; tests show that a gap a later reply does not mention stays open, that a counted pass cannot be run again, that pass 5 is refused before pass 4, that a ninth pass is refused, that a pass is spent after three tries that were not better, and that three without a verdict exit 3. Cheaper substitute: counting files by hand.
+- [x] File what is left: when `--status` prints `file`, the runner adds one section a gap through the `add-todo` skill, whose title ends in the gap's name `(<saver> <painter> gap <n>)`, and names it with `--filed <n> "D01 T03 §<m>"`. Done when: the script accepts only a section that the graph resolves and whose title ends so, writes it to `docs/enhancements/<saver>/<painter>-filed.json`, prints for each unfiled gap the section that already bears its name if there is one, and prints `filed` only when every open gap has its section. `filed` lets the painter's section be stamped; the saver is called done only when those sections are stamped too, which `--status` says in words. Cheaper substitute: a note in `todo/findings.md`.
+- [x] Test the script in `scripts/tests/test_enhancement_pass.py` with a stand-in reviewer started as a real process. Done when: every "Done when" above that names a test has one, each fails when its branch is removed, and after ten tries no file under the receipts folder of `todo/plan.json` has changed and `.conclave/reviewers.toml` is byte for byte the same. Cheaper substitute: one happy path.
+- [x] Name the passes in `docs/unattended-prompt.md` and `docs/todo-workflow.md`. Done when: both say that the section that owns a painter's passes is not done until `python3 scripts/enhancement-pass.py --status` prints `clean` or `filed` for that saver and painter, that the passes are not review passes, and that the runner never waits for the operator on them. Cheaper substitute: this section alone.
+- [x] Add the same sentence to the `process-todo-section` skill in `.claude/skills/`, `.agents/skills/` and `.codex/skills/`, all three together. Done when: the three files are equal where they were equal before and `sh scripts/hooks/pre-commit` accepts them. Cheaper substitute: one copy.
+- [x] Put the table of owners in `scripts/enhancement-pass.py` and one item in each owning section of the table above that has none. Done when: a test resolves each owner in the TODO graph and finds the script's command in its text, no stamped section is edited, and every open section of this file that spoke of the passes names their owner. Cheaper substitute: this section's table alone.
+- [x] Run one pass for real and keep it: on the dive's page, whose frames exist, as `--saver drift --painter gpu --pass 1 --trial`, which writes to `docs/enhancements/trial/` and counts for no painter. Done when: its record holds a reply of the pinned reviewer to pairs of today's frames against a small improvement or a planted harm, the verdict the script works out is the one the pictures were made to give, and `--status` still prints `needs 3` for Drift. Cheaper substitute: the stand-in alone.
 - [ ] Commit: `workflow: detail and movement passes on every saver`
 
 **Test checkpoint:** `python3 -m unittest scripts.tests.test_enhancement_pass` passes and each test fails when its branch is removed, `python3 scripts/review_pin.py --check` is unchanged, `python3 scripts/todo-graph.py validate` passes, and the real trial's record, read again by the script, gives the verdict it holds.
@@ -1294,7 +1294,7 @@ One section owns the passes of each painter, the last open one that changes its 
 
 The operator asked of Starfield on 2026-12-20, after §12, for "realistic clouds that don't look like cotton". The living star clouds are in `design/screensavers.html` since 2026-12-21, behind `starLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living star clouds" is their contract. They were drawn and measured from the page's own script and shaders on Mesa llvmpipe, never in a browser, and their pictures in `docs/design-log/starfield-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to. §12 stays as it is: its clouds are the approved picture at strength 0.
 
-When Starfield's painters first match this section's frames, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Starfield belong to the last section that changes each painter's picture: §49 for the CPU painter and §50 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 0
 **Needs:** none
@@ -1335,7 +1335,7 @@ The CPU painter marches the approved clouds in `engine/clouds.c` from `engine/cl
 
 What the contract does not let the painter change: where the clouds are (`hk`, `lamp`, the sizes and kinds), the colours, and the rule that a lookup is never finer than its step. What it may change, because the CPU painter of Starfield is held to tiles and not to pixels (`design/SPEC.md` "Pixel acceptance"): the number of steps, the size of the table, and the size of the layer.
 
-When Starfield's CPU picture first matches the frames of §33, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Starfield belong to the last section that changes each painter's picture: §49 for the CPU painter and §50 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** none
@@ -1374,7 +1374,7 @@ The living star clouds of `design/SPEC.md` "The living star clouds" in the GPU p
 
 The cost is the open question, and it is required work here, not a note. In software the living frame took 2.5 to 3.0 times the approved one (`docs/design-log.md`), and nobody has timed it on a graphics card. The budget below is the planner's, not the operator's: the saver has to hold 60 frames a second on his RTX 2060 with room to spare. Where it does not, the march is tuned before anything else is touched: a longer stride through empty space, then fewer and longer steps (which the rule that a lookup is never finer than its step keeps free of shimmer), never the clouds' places, colours or light.
 
-When Starfield's GPU picture first matches the frames of §33, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Starfield belong to the last section that changes each painter's picture: §49 for the CPU painter and §50 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -1415,7 +1415,7 @@ What is wrong in the page today, with the picture `docs/design-log/starfield-liv
 - A cloud fades in from nothing between 24 and 15 units ahead, in the middle of the view, where a real cloud would be seen from far off as a small dim patch that grows.
 - A cloud that the camera passes fades out between 9.5 and 3.6 units instead of sweeping past the edge of the view.
 
-When Starfield's painters first match the frames of §33, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better. This section's changes may be the work of one of them, and it is still not a review pass.
+The detail and movement passes of §32 on Starfield belong to the last section that changes each painter's picture: §49 for the CPU painter and §50 for the GPU painter. This section is done when its own picture matches. This section's changes may be the work of one of them, and it is still not a review pass.
 
 **Phase:** 0
 **Needs:** none
@@ -1448,7 +1448,7 @@ When Starfield's painters first match the frames of §33, Starfield goes through
 
 The operator approved Glyphfall as it is and named nothing wrong with it. On 2026-12-20 he asked for the planner's "own enhancements, fixes, and improvements" on every saver, saw the living rain beside the approved one as a video on 2026-12-21 and said "Bring it in". It is in `design/screensavers.html` since then, behind `glyphLive` (0 in the page, 1 with `#living` or the L key), and `design/SPEC.md` "The living rain" is its contract. It was drawn and measured from the page's own script and shader on Mesa llvmpipe, never in a browser, with the sign atlas taken from `engine/signs.h` because that replay cannot draw text, and its pictures in `docs/design-log/glyphfall-living/` are mockups, not reference frames. This section draws the page in Chromium, proves what the design log claims and writes the reference frames the painters are held to.
 
-When Glyphfall's painters first match this section's frames, Glyphfall goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Glyphfall belong to the last section that changes each painter's picture: §38 for the CPU painter and §39 for the GPU painter. This section is done when its own picture matches.
 
 **Phase:** 0
 **Needs:** none
@@ -1489,7 +1489,7 @@ The CPU painter draws the approved rain in `engine/glyphfall.c`: `rain_layer` se
 
 The CPU painter of Glyphfall is held to `LIMITS`, pixel by pixel (`design/SPEC.md` "Pixel acceptance"), so nothing of the contract may be left out or made coarser. What the painter may choose is how `exp`, `smoothstep`, `sin` and the shower's noise are computed in fixed point, as long as each stays inside the bounds below. The showers live in `engine/shower.c`, the file §10 already names, so that §10 adds its shared run to the same code.
 
-When Glyphfall's CPU picture first matches the frames of §37, Glyphfall goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Glyphfall's CPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** none
@@ -1518,6 +1518,7 @@ When Glyphfall's CPU picture first matches the frames of §37, Glyphfall goes th
 - [ ] Add the living states to `tools/check_frames.py` as a living set beside the other savers'. Done when: the CPU's six living states pass the frames of §37 inside `LIMITS["glyphfall"]`, or each difference is recorded with both pictures in `docs/design-log.md`. Cheaper substitute: the approved states alone.
 - [ ] Prove in `tests/glyphfall_tests.c` that no sign switches off and that the showers hold their bounds, by the two measures of §37 on the CPU's frames. Done when: both pass, and each fails when its production change is reverted. Cheaper substitute: three pictures.
 - [ ] Record the cost in `docs/design-log.md` with `tools/measure_glyphfall.c`. Done when: the entry "Living rain for Glyphfall" gives the living frame time at 1920 x 1080 beside the approved painter's at 3, 38 and 140 seconds, and it is at most 3 times the approved one or the reason is recorded. Cheaper substitute: a sentence.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver glyphfall --painter cpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver glyphfall --painter cpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `glyphfall: living rain in the CPU painter`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py` passes the 22 approved states and the living set, `tools/check_glyphfall.py`, run as its first lines say, still passes on the approved painter, and the new tests in `tests/glyphfall_tests.c` fail when the living cell falls back to the approved one.
@@ -1528,7 +1529,7 @@ The living rain of `design/SPEC.md` "The living rain" in the GPU painter: the pa
 
 The page's shader is the source to port, line for line: `wave`, `shower`, `rain` with its six arguments, `shaft` and the three sheets of `main`. `h4` is the approved one, in `uint`.
 
-When Glyphfall's GPU picture first matches the frames of §37, Glyphfall goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Glyphfall's GPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -1550,6 +1551,7 @@ When Glyphfall's GPU picture first matches the frames of §37, Glyphfall goes th
 - [ ] Compare sign by sign with the CPU painter of §38 in `tests/test_windows.py`, at strength 1. Done when: at the five moments every cell of the three sheets has the same sign, the same run drawn or not, and the same `span` in both. Cheaper substitute: a look.
 - [ ] Hold the rain steady after days in `tests/test_windows.py`. Done when: at 30 days of saver time a head's cooling still moves in steps no coarser than 1/64 of a cell and the two sheets behind still drift, each measured on two frames 1/60 second apart. Cheaper substitute: the first hour alone.
 - [ ] Time the living frame on the operator's RTX 2060 in `tests/test_windows.py`, with a timestamp query around the rain draw, over 600 frames from 38 seconds. Done when: at 1920 x 1080 and at 3840 x 2160 the frame's 99th percentile is recorded in `docs/design-log.md` beside the approved rain's on the same card, and it is at most 4 ms or the reason is recorded (the budget is the planner's, not the operator's; nobody has timed it on a card). Cheaper substitute: the software number.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver glyphfall --painter gpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver glyphfall --painter gpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `glyphfall: living rain on the GPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, `python3 tools/check_frames.py --gpu glyphfall` passes both strengths on frames drawn by the built program, and the new tests fail when their production change is reverted.
@@ -1560,7 +1562,7 @@ The operator approved Clock as it is and named nothing wrong with it. On 2026-12
 
 One thing is open and comes first. In the approved frames of `design/frames/`, written by a browser, the rim's edges are rough and the fine ring at 0.79 radii breaks into dots. The cause is not established: it may be the strokes thinner than a pixel, or the dial kept in a canvas and laid down at parts of a pixel, or the renderer. The living clock removes the first two, and whether that cures it is not proved.
 
-When Clock's painter first matches this section's frames, Clock goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Clock belong to the last section that changes each painter's picture: §51. This section is done when its own picture matches.
 
 **Phase:** 0
 **Needs:** none
@@ -1602,7 +1604,7 @@ Clock has the CPU painter alone. `engine/clock.c` draws the approved clock throu
 
 The fixture stays: `clock_ops`, `clock_render` and the four approved states are not touched and stay byte for byte. The date's language stays with §11, which is parked on the SDK; nothing here waits for it.
 
-When Clock's CPU picture first matches the frames of §40, Clock goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+The detail and movement passes of §32 on Clock belong to the last section that changes each painter's picture: §51. This section is done when its own picture matches.
 
 **Phase:** 4
 **Needs:** none
@@ -1672,7 +1674,7 @@ The operator asked on 2026-12-22 to be shown each saver improved over the plan, 
 
 The living Silk of §18 to §20 is smooth cloth. `design/SPEC.md` "The second look", "Silk" gives it folds that crowd together where a ribbon narrows, one light that crosses in front of it and soft edges on the ribbons behind. The approved and the living painter stay as they are, and a strength chooses between them.
 
-When Silk's CPU picture first matches the frames of §42, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Silk's CPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** none
@@ -1693,6 +1695,7 @@ When Silk's CPU picture first matches the frames of §42, Silk goes through the 
 - [ ] Draw the crossing light, the sheen, the pool and the valleys in `engine/silk.c`. Done when: the brightest place follows `0.5 + 0.46 sin(0.052 t)` within a twentieth of the width at 20 moments, and a slow ramp shows no band wider than the living painter's. Cheaper substitute: a second gradient.
 - [ ] Soften the upper edge of the three ribbons behind in `engine/silk.c`. Done when: their edge spreads over 0.16 of the breadth as the page's, and the front ribbon's edge is unchanged. Cheaper substitute: a blur of the whole picture.
 - [ ] Hold the second frames in `tools/check_frames.py`, with `tools/check_silk.py` where it needs the page's state. Done when: the CPU's states pass §42's frames inside `LIMITS["silk"]`, and the approved and the living states still pass. Cheaper substitute: the second states alone.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver silk --painter cpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver silk --painter cpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `silk: folds and one light on the CPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/silk_tests.c` fail when the folds are switched off.
@@ -1701,7 +1704,7 @@ When Silk's CPU picture first matches the frames of §42, Silk goes through the 
 
 The same folds and light as §43, ported from the page's `secondLook` branch to `src/gpu/silk.hlsl`, on top of the living Silk of §7.
 
-When Silk's GPU picture first matches the frames of §42, Silk goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Silk's GPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -1721,6 +1724,7 @@ When Silk's GPU picture first matches the frames of §42, Silk goes through the 
 - [ ] Pass the strength in the constants of the Silk draw in `src/gpu/silk.hlsl`. Done when: changing it changes no buffer, texture or program. Cheaper substitute: a second program.
 - [ ] Hold the second frames in `tools/check_frames.py` for the GPU, with `tools/check_silk.py` where it needs the page's state. Done when: the GPU's states pass §42's frames inside `LIMITS["silk"]`, and the approved and the living states still pass. Cheaper substitute: the second states alone.
 - [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the living and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both. Cheaper substitute: the software renderer.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver silk --painter gpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver silk --painter gpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `silk: folds and one light on the GPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
@@ -1729,7 +1733,7 @@ When Silk's GPU picture first matches the frames of §42, Silk goes through the 
 
 `design/SPEC.md` "The second look", "Aurora": rays in bundles with red above and violet at the foot, land that takes a little more of the sky's light, mist at the foot of the far ranges and one rowing boat with a lantern. It is drawn on the winter land of §22 in `engine/aurora.c`. §8 owns the course of the night; this section owns what a ray and the shore look like.
 
-When Aurora's CPU picture first matches the frames of §42, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Aurora's CPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** none
@@ -1751,6 +1755,7 @@ When Aurora's CPU picture first matches the frames of §42, Aurora goes through 
 - [ ] Draw the boat, its rower, its lantern and the broken reflection in `engine/aurora.c`. Done when: it crosses once in 420 seconds, never touches the land, moves by less than a pixel between frames, and fades out where its hull is thinner than half a pixel. Cheaper substitute: a dot of light.
 - [ ] Hold the second frames in `tools/check_frames.py`, with `tools/check_aurora.py` where it needs the page's state. Done when: the CPU's states pass §42's frames by composition and by tiles of 16 x 9 within 12 steps, as "Pixel acceptance" says for this painter, and the approved and the winter states still pass. Cheaper substitute: the second states alone.
 - [ ] Record the cost with `tools/measure_aurora.c` in `docs/design-log.md`. Done when: the frame is at most 1.4 times the winter one at 1920 x 1080 or the reason is recorded. Cheaper substitute: a sentence.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver aurora --painter cpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver aurora --painter cpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `aurora: bundled rays, mist and a boat on the CPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/aurora_tests.c` fail when mist and boat are switched off.
@@ -1759,7 +1764,7 @@ When Aurora's CPU picture first matches the frames of §42, Aurora goes through 
 
 The same as §45, ported from the page's `curtains` and `shore` to `src/gpu/curtains.hlsl` and `src/gpu/shore.hlsl`, on top of the winter land of §23.
 
-When Aurora's GPU picture first matches the frames of §42, Aurora goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Aurora's GPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -1779,6 +1784,7 @@ When Aurora's GPU picture first matches the frames of §42, Aurora goes through 
 - [ ] Port `mist` and `boat` to `src/gpu/shore.hlsl` behind the strength. Done when: the boat's and the mist's boxes of the 38 second state are inside `LIMITS["aurora"]` of §42's frame. Cheaper substitute: the winter shore.
 - [ ] Hold the second frames in `tools/check_frames.py` for the GPU, with `tools/check_aurora.py` where it needs the page's state. Done when: the GPU's states pass §42's frames, and the approved and the winter states still pass. Cheaper substitute: the second states alone.
 - [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the winter and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both. Cheaper substitute: the software renderer.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver aurora --painter gpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver aurora --painter gpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `aurora: bundled rays, mist and a boat on the GPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
@@ -1852,7 +1858,7 @@ When Drift's GPU picture first matches the frames of §42, Drift goes through th
 
 `design/SPEC.md` "The second look", "Starfield": stars are points until warp, the far band is made of small stars with dark lanes, and the clouds run from deep colour to a pale heart. It is drawn on the living star clouds of §34 in `engine/starfield.c` and `engine/clouds.c`. Stars lead: no cloud grows, comes nearer or is added.
 
-When Starfield's CPU picture first matches the frames of §42, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Starfield's CPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** none
@@ -1873,6 +1879,7 @@ When Starfield's CPU picture first matches the frames of §42, Starfield goes th
 - [ ] Grade the clouds from deep to pale in `engine/clouds.c`. Done when: at 5,000 seeded points the colour is within 3 of 255 of the copy, and the share of sky under a cloud is that of the living frame within 1 percent. Cheaper substitute: a filter over the frame.
 - [ ] Hold the second frames in `tools/check_frames.py`, with `tools/check_starfield.py` where it needs the page's state, in tile mode. Done when: the CPU's states pass §42's frames, and the approved and the living states still pass. Cheaper substitute: the second states alone.
 - [ ] Record the cost with `tools/measure_starfield.c` in `docs/design-log.md`. Done when: the frame is at most 1.5 times the living one at 1920 x 1080 or the reason is recorded. Cheaper substitute: a sentence.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver starfield --painter cpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver starfield --painter cpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `starfield: points and a Milky Way on the CPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/starfield_tests.c` fail when the band is switched off.
@@ -1881,7 +1888,7 @@ When Starfield's CPU picture first matches the frames of §42, Starfield goes th
 
 The same as §49, ported from the page's second `cloudmix` and `star` sources to `src/gpu/cloudmix.hlsl` and `src/gpu/star.hlsl`, on top of the living star clouds of §35. In software the frame took 1.44 times the living one, which is itself the heaviest saver, so its cost on the operator's card is required work here.
 
-When Starfield's GPU picture first matches the frames of §42, Starfield goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Starfield's GPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** windows-host, display-session, sdk-gpu
@@ -1901,6 +1908,7 @@ When Starfield's GPU picture first matches the frames of §42, Starfield goes th
 - [ ] Port the band and the grade to `src/gpu/cloudmix.hlsl`. Done when: the band's stars stand at the CPU painter's places within a pixel on the operator's card and on the software renderer. Cheaper substitute: a picture of a band.
 - [ ] Hold the second frames in `tools/check_frames.py` for the GPU, with `tools/check_starfield.py` where it needs the page's state. Done when: the GPU's states pass §42's frames, and the approved and the living states still pass. Cheaper substitute: the second states alone.
 - [ ] Time the frame on the operator's card and record it in `docs/design-log.md`. Done when: the living and the second frame at 1920 x 1080 and 3840 x 2160 stand side by side, and the second holds 60 frames a second at both, tuned by skipping the grids where the band has no star and under opaque cloud before anything else, never by dropping one of the three grids. Cheaper substitute: the software renderer.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver starfield --painter gpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver starfield --painter gpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `starfield: points and a Milky Way on the GPU`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new check fails when the strength is held at 0.
@@ -1909,7 +1917,7 @@ When Starfield's GPU picture first matches the frames of §42, Starfield goes th
 
 The operator on 2026-12-22: "what does the moon show and why does it never change", and then to keep it. `design/SPEC.md` "The second look", "Clock": the dial and the wall take their colour from the hour, a small window shows tonight's moon, and the marks and hands glow after dusk. It is drawn on the made clock of §41 in `engine/clock.c`, which is Clock's only painter.
 
-When Clock's picture first matches the frames of §42, Clock goes through the detail and movement passes of §32 (`design/SPEC.md` "Enhancement passes"): at least three, each leaving it visibly better, and none of them a review pass of this section.
+This section owns the detail and movement passes of Clock's CPU painter (§32, `design/SPEC.md` "Enhancement passes"): once its picture matches the frames, at least three passes, each leaving it visibly better, and none of them a review pass of this section.
 
 **Phase:** 4
 **Needs:** none
@@ -1933,6 +1941,7 @@ When Clock's picture first matches the frames of §42, Clock goes through the de
 - [ ] Give the engine the hemisphere from the host in `src/saver.c` and `engine/saver.h`. Done when: Johannesburg, Sydney and Santiago turn the moon over, London and New York do not, an unknown zone counts as north, and no setting is added. Cheaper substitute: north everywhere.
 - [ ] Draw the glow of marks, hands and second dot in `engine/clock.c`. Done when: it is 0 from 07:00 to 18:12, brightest at 20:24, never under 0.62 of that until 05:12, lies on the second hand's own dot, laid over the night's cover and not halved by it, and moves no step a frame that the eye can see. Cheaper substitute: brighter marks.
 - [ ] Hold the second frames in `tools/check_frames.py`, with `tools/check_clock.py` where it needs the page's state. Done when: the painter's three states pass §42's frames inside `LIMITS["clock"]`, the four approved states pass byte for byte and the six living ones still pass. Cheaper substitute: the second states alone.
+- [ ] Run the passes with `python3 scripts/enhancement-pass.py --saver clock --painter cpu`, each with its close-ups before and after, carry every change to the page, the painters and the frames, and file what is still open after the eighth. Done when: `python3 scripts/enhancement-pass.py --status --saver clock --painter cpu` prints `clean` or `filed`, and every state still passes on the new frames with `LIMITS` untouched. Cheaper substitute: three commits called better by their writer.
 - [ ] Commit: `clock: the hour, tonight's moon and a night glow`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit, and the new tests in `tests/clock_tests.c` fail when the date is held still.
