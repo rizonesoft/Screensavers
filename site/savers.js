@@ -125,14 +125,21 @@
     setTimeout(() => full.classList.remove('new'), 3500);
     try { await view.requestFullscreen({navigationUI: 'hide'}); } catch {}     // refused, as on an iPhone: it fills the window
   }
+  let covers = false;       // the browser has given this full screen the whole screen
   function leave() {
+    covers = false;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (full.open) full.close();
   }
   full.addEventListener('close', () => { leave(); changed(); most(); });
   full.addEventListener('click', leave);     // the whole press: with half of it, the other half would fall on the panel behind
   document.addEventListener('keydown', event => { if (wide()) event.preventDefault(), leave(); });
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); else changed(); });
+  // The browser tells of it late. The end of a full screen that was left already is not the end of a new one, and one that comes after it was left goes again.
+  document.addEventListener('fullscreenchange', () => {
+    const now = !!document.fullscreenElement, ends = now ? !wide() : covers;
+    covers = now && wide();
+    if (ends) leave(); else changed();
+  });
 
   for (const c of cards) {
     c.stage.addEventListener('click', () => fill(c));

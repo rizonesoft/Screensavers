@@ -178,6 +178,24 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await refused.page.keyboard.press('Escape');
   await refused.page.waitForFunction(() => !document.getElementById('full').open, null, {timeout: 5000}).catch(() => say(`${engine}: a refused full screen is not left`));
   await refused.context.close();
+  // The browser tells of a full screen late: the end of the one before does not close a new one, and one that was left before it came does not stay.
+  const late = await visit({}, page => page.addInitScript(() => { Element.prototype.requestFullscreen = () => new Promise(() => {}); }));
+  await card(late.page, 'silk').locator('.stage').click();
+  await late.page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+  await late.page.waitForTimeout(300);
+  if (!await late.page.evaluate(() => document.getElementById('full').open)) say(`${engine}: the end of one full screen closes the next`);
+  await late.context.close();
+  const early = await visit({}, page => page.addInitScript(() => {
+    const real = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function (...all) { return new Promise((yes, no) => setTimeout(() => real.apply(this, all).then(yes, no).finally(() => { window.asked = true; }), 500)); };
+  }));
+  await card(early.page, 'silk').locator('.stage').click();
+  await early.page.keyboard.press('Escape');
+  await early.page.waitForFunction(() => window.asked, null, {timeout: 10000}).catch(() => say(`${engine}: no full screen was asked for`));
+  await early.page.waitForFunction(() => !document.fullscreenElement && !document.getElementById('full').open, null, {timeout: 5000}).catch(() => say(`${engine}: a full screen that was left before it came stays`));
+  await early.page.waitForTimeout(500);
+  if (await early.page.evaluate(() => !!document.fullscreenElement)) say(`${engine}: a full screen that was left before it came comes after all`);
+  await early.context.close();
   const bare = await visit({javaScriptEnabled: false});
   const pictures = await Promise.all(NAMES.map(async name => (await bare.context.request.get(`${address}/stills/${name}.jpg`)).headers()['content-type'] === 'image/jpeg' && await bare.page.locator(`.stage img[src="/stills/${name}.jpg"]`).isVisible()));
   if (!await bare.page.locator('.off').isVisible() || pictures.includes(false)) say(`${engine}: without scripts the six are not there`);
