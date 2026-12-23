@@ -805,7 +805,7 @@ vec3 path(float s){return vec3(lane.x*sin(s*span.x+span.w),lane.y+span.y*sin(s*s
 `
 // ---- The living Drift (driftLive): the dive. 0 draws the approved sea.
 let driftLive=/living|second/.test(location.hash)?1:0
-// A second source for one that exists: no new program, the painters branch on the strength.
+// A second source for one that exists: nothing new is compiled for the port, the painters branch on the strength.
 function variant(id,vs,fs){const key=id+'~live';if(!programs[key]){const keep=programs[id];delete programs[id];programs[key]=program(id,vs,fs);delete programs[id];if(keep)programs[id]=keep}return programs[key]}
 // ---- The living slow swimmers: manta, turtle and jellyfish, each built and moved as the animal.
 const unit3=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)}
@@ -1844,7 +1844,7 @@ const MANTA_FS=`in vec3 W,M,L;out vec4 o;uniform vec3 day;uniform float night;un
 function mantaCast(age,t,dir,vary){const out=[];for(let i=0;i<(vary>.55?2:1);i++){const back=false,s0=age,d=dir,f=s=>[d*(-21+.98*(s-i*4.5)),-7.4-1.0*sin(s*.075)-(i?1.3:0)+(back?.8:0),-10.2-2.6*i-2.2*cos(s*.07)],p=poseOn(f,s0,.45),beat=t*1.95+i*1.7;const at=[...p.at];at[1]-=.12*sin(beat);out.push({...rolled(p,-d*(.62+.18*sin(t*.21+i))),at,beat,reach:1.9,own:chance(i,31)*.9})}return out}
 // ---- Drawing the cast.
 const castPrograms={}
-// The page keeps its program names: every source here is a second one under a name that exists. tag tells two sources of one name apart, and a source that does not compile is said aloud.
+// The page keeps its compiled source names: every source here is a second one under a name that exists. tag tells two sources of one name apart, and a source that does not compile is said aloud.
 function castProgram(id,tag,vs,fs){const key=id+'~'+tag;if(!castPrograms[key]||castPrograms[key].gl!==programs){const keep=programs[id];delete programs[id];let p;try{p=program(id,vs,fs)}catch(e){throw Error(tag+' '+e.message)}delete programs[id];if(keep)programs[id]=keep;castPrograms[key]={gl:programs,p}}return castPrograms[key].p}
 const castOf=id=>(castMesh??={})[id]??=mesh(makeCast(CAST[id]))
 const schoolOf={}
