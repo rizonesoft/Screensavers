@@ -30,7 +30,7 @@ Sections: 25 | Checklist items: 266
 | [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 16    |
 | [ ]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 16    |
 | [ ]    | D01 T03 §42 | The second look proved in the design page                     | none  | 8     |
-| [ ]    | D01 T05 §1  | The dive proved in the design page                            | none  | 16    |
+| [x]    | D01 T05 §1  | The dive proved in the design page                            | none  | 16    |
 | [ ]    | D01 T05 §2  | One swim, no transition, never the same place                 | none  | 9     |
 | [ ]    | D01 T05 §3  | The dive's models as an asset                                 | none  | 7     |
 | [ ]    | D01 T05 §4  | Rock without a drawn-out head or a seam                       | none  | 8     |
@@ -182,6 +182,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 19/127 verified sections, 9 withdrawn, 9 ready to run now.
+Progress: 20/127 verified sections, 9 withdrawn, 13 ready to run now.
 
 Checklist: 170/994 items completed (includes Commit items).

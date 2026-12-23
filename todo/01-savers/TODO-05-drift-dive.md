@@ -46,7 +46,7 @@ What may be made better on the way: the operator, 2026-12-22, "The runner itself
 
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
-| 1 | §1 | The dive proved in the design page | -- | [ ] |
+| 1 | §1 | The dive proved in the design page | -- | [x] |
 | 2 | §2 | One swim, no transition, never the same place | §1 | [ ] |
 | 3 | §3 | The dive's models as an asset | §1 | [ ] |
 | 4 | §4 | Rock without a drawn-out head or a seam | §1 | [ ] |
@@ -124,6 +124,9 @@ The plan review added to the threats: a renderer without a half-float target mus
 - [x] Commit: `design: the dive proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Silk's four and Drift's sixteen, and `python3 -m unittest tests.test_drift_dive tests.test_drift_life tests.test_shaders tests.test_silk_living` passes and fails when `driftLive` is forced to 0.
+
+> **Verified:** 2026-12-23 | §1 | 614d3f331857c0a3c31e7ca515b64c5e81a30ffe
+> **Review:** `docs/reviews/d01-t05-s1.json`
 
 ## 2. One swim, no transition, never the same place
 
