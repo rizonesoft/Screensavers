@@ -156,7 +156,7 @@ Measured on Mesa llvmpipe (2026-12-20):
 | 38 s | 0.607, 0.026, 0.001, 0.161 | 2.445, 0.203, 0.008, 0.421 |
 | 140 s | 0.603, 0.018, 0.001, 0.157 | 2.458, 0.203, 0.010, 0.444 |
 
-- Firefox comes closer in every number, so it draws the reference frames `design/frames/living/aurora-living-3.png`, `-38.png` and `-140.png`. Two of them have 0.607 and 0.603 percent of pixels over 2 steps where the limit is 0.6. The cause was looked for twice, in the renderer's inexact sine and in the half floats that browsers round differently, and neither explains it. Codex, shown each pair at full size without names, found nothing missing or in another place, a few ridge-edge pixels that differ, and of both pairs: "neither looks worse". `HELD` holds the two to one and a half times what was measured.
+- Firefox comes closer in every number, so it draws the reference frames for [3 s](../design/frames/living/aurora-living-3.png), [38 s](../design/frames/living/aurora-living-38.png) and [140 s](../design/frames/living/aurora-living-140.png). Two of them have 0.607 and 0.603 percent of pixels over 2 steps where the limit is 0.6. The cause was looked for twice, in the renderer's inexact sine and in the half floats that browsers round differently, and neither explains it. Codex, shown each pair at full size without names, found nothing missing or in another place, a few ridge-edge pixels that differ, and of both pairs: "neither looks worse". `HELD` holds the two to one and a half times what was measured.
 - Strength 1 against 0 at 38 s: a mean of 13.2 steps in the worst channel over the land. The near shore, the water's thirteen slopes (2.85 against 5.83) and the 16 passes of `land` are as on Mesa, and `tests/test_aurora_winter.py` holds them.
 - Cost in Firefox, approved against winter, height map built, beside other work on the PC (load 16): first picture 4.3 against 8.0 s at 1920 x 1080 and 22.9 against 25.5 s at 3840 x 2160, a later frame 1.07 against 1.13 s and 3.81 against 3.39 s. At 960 x 540, 1.67 against 2.33 s and 0.24 against 0.22 s.
 - Without float targets the maps are 8 bit, and the whole picture changes: at 38 s over the land by 7.4 steps for the winter land and by 8.8 for the approved one (Chromium 7.3 and 7.8), and in the sky by 4.5 to 4.9. The snow is rougher and everything stands in its place.
@@ -449,21 +449,10 @@ Codex saw 13 of Chromium's pictures beside the approved ones, in a random order 
 
 Both pictures of each, at full size:
 
-| State | Frame (Firefox) | Chromium |
-| --- | --- | --- |
-| 168 s | [Frame][f168] | [Chromium][c168] |
-| 1306 s | [Frame][f1306] | [Chromium][c1306] |
-| 1786 s | [Frame][f1786] | [Chromium][c1786] |
-| 2906 s | [Frame][f2906] | [Chromium][c2906] |
-
-[f168]: ../design/frames/living/drift-dive-168.png
-[c168]: design-log/drift-dive/chromium/drift-dive-168.png
-[f1306]: ../design/frames/living/drift-dive-1306.png
-[c1306]: design-log/drift-dive/chromium/drift-dive-1306.png
-[f1786]: ../design/frames/living/drift-dive-1786.png
-[c1786]: design-log/drift-dive/chromium/drift-dive-1786.png
-[f2906]: ../design/frames/living/drift-dive-2906.png
-[c2906]: design-log/drift-dive/chromium/drift-dive-2906.png
+- 168 s: the frame [in Firefox](../design/frames/living/drift-dive-168.png) and [in Chromium](design-log/drift-dive/chromium/drift-dive-168.png).
+- 1306 s: the frame [in Firefox](../design/frames/living/drift-dive-1306.png) and [in Chromium](design-log/drift-dive/chromium/drift-dive-1306.png).
+- 1786 s: the frame [in Firefox](../design/frames/living/drift-dive-1786.png) and [in Chromium](design-log/drift-dive/chromium/drift-dive-1786.png).
+- 2906 s: the frame [in Firefox](../design/frames/living/drift-dive-2906.png) and [in Chromium](design-log/drift-dive/chromium/drift-dive-2906.png).
 
 **The state at 3546 seconds** is 2.160, 1.655, 0.788 and 0.531 off its approved picture. The ball of sardines is in its place, with the same size, density and colour, and single sardines in it stand elsewhere. The approved picture was drawn with the renderer's inexact sine, and after an hour of circling its error shows. Codex, shown both without labels: "Neither picture looks worse." `HELD` in `design/check_preview.py` holds it to one and a half times these numbers.
 

@@ -122,13 +122,13 @@ class Frames(unittest.TestCase):
                 self.assertEqual(got.shape, (540, 960, 3))
                 self.assertIsNone(preview.unlike_approved(state, got))
                 self.assertIsNotNone(preview.unlike_approved(state, np.roll(got, 1, axis=1)), "a picture moved by a pixel passes")
-        self.assertEqual(set(preview.HELD), {"drift-dive-3546"})
+        self.assertEqual(set(preview.HELD) & set(DIVE), {"drift-dive-3546"})
 
     def test_every_state_that_is_further_off_shows_both_pictures(self):
         """design/SPEC.md, "Pixel acceptance": a wider limit stands only beside the two pictures it was judged by."""
         log = (ROOT / "docs/design-log.md").read_text(encoding="utf-8")
         pairs = [(f"drift-dive-{t}", "chromium/", measured) for t, measured in IN_CHROMIUM.items()]
-        pairs += [(state, "", measured) for state, measured in preview.HELD.items()]
+        pairs += [(state, "", measured) for state, measured in preview.HELD.items() if state in DIVE]
         for state, folder, measured in pairs:
             with self.subTest(state):
                 shown = f"design-log/drift-dive/{folder}{state}.png"

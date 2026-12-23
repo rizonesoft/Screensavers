@@ -19,6 +19,7 @@ spec.loader.exec_module(preview)
 HTML = (ROOT / "design/screensavers.html").read_text(encoding="utf-8")
 AURORA = preview.SAVERS.index("aurora")
 TIMES = (3, 38, 140)
+STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "aurora"}
 WITHOUT_HALF_FLOAT = """
     const real = WebGL2RenderingContext.prototype.getExtension
     WebGL2RenderingContext.prototype.getExtension = function(name) {
@@ -121,6 +122,17 @@ class Winter(unittest.TestCase):
 
     def assertFrame(self, state, got):
         self.assertIsNone(preview.compare("aurora", self.frame(state), got), state)
+
+    def test_a_state_that_is_further_off_shows_both_pictures(self):
+        log = (ROOT / "docs/design-log.md").read_text(encoding="utf-8")
+        held = {state: was for state, was in preview.HELD.items() if state in STATES}
+        self.assertEqual(set(held), {"aurora-living-38", "aurora-living-140"})
+        for state, measured in held.items():
+            with self.subTest(state):
+                shown = f"design-log/aurora-winter/aurora-winter-{STATES[state][1]}.png"
+                self.assertIn(f"]({shown})", log)
+                self.assertIn(f"](../design/frames/living/{state}.png)", log)
+                np.testing.assert_allclose(preview.metrics(picture(ROOT / "docs" / shown), self.frame(state)), measured, atol=0.001)
 
     def test_the_frames_are_the_approved_pictures(self):
         for t in TIMES:
