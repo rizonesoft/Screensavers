@@ -6,7 +6,7 @@
 
 # Screensavers
 
-A program for Windows and, later, Impossible OS, built on Impossible SDK. Status: started, no release yet.
+Six screensavers for Windows, each to be its own `.scr` file, and later one program for Impossible OS. Built on Impossible SDK. Status: started, no release yet.
 
 ## The six
 

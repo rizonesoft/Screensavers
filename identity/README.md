@@ -1,6 +1,6 @@
 # Identity
 
-The program's icon, copied from Impossible Brand (`screensavers.png`). Change it there, never here; the desktop shortcuts are made from these copies.
+The program's icon, copied from [rizonesoft/ImpossibleIcons](https://github.com/rizonesoft/ImpossibleIcons) (`icons/color/256/screensavers.png` and `64/screensavers.png`) at commit 0955ca2f959534021e39f6d0b4b67bca10ff3b79. Change it there, never here; the desktop shortcuts are made from these copies.
 
 The banners and the social preview are copies from [rizonesoft/ImpossibleBrand](https://github.com/rizonesoft/ImpossibleBrand) at commit 56f92653eeea5dfea6bc304ca1e73db1418d3d8c, folder `identity/programs/screensavers/`. Brand's `docs/program-banners.md` says how they are drawn. Never edit a copy: ask Brand to draw it again when a scene changes, then take the files, the commit and the digests together. `tests/test_readme.py` compares them.
 

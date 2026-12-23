@@ -1,10 +1,10 @@
 {
   "name": "Screensavers",
   "repository": "rizonesoft/Screensavers",
-  "line": "Six original screensavers in one program, drawn live and never filmed.",
+  "line": "Six original screensavers for Windows, drawn live and never filmed.",
   "licence": "GPL-3.0-only",
   "about": {
-    "description": "Six original screensavers for Windows in one program: Silk, Aurora, Drift, Starfield, Glyphfall and Clock. Every picture is drawn live.",
+    "description": "Six original screensavers for Windows: Silk, Aurora, Drift, Starfield, Glyphfall and Clock. Each is its own .scr file, and every picture is drawn live.",
     "homepage": "https://screensavers.impossibleos.co",
     "topics": [
       "c",

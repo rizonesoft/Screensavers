@@ -59,6 +59,13 @@ if HERE:
             here = {str(p.relative_to(ROOT)) for p in (ROOT / "tools/common").rglob("*") if p.is_file() and not {"__pycache__", "node_modules"} & set(p.parts)}
             self.assertEqual(here, {p for p in listed if p.startswith("tools/common/")})
 
+        def test_a_visitor_reads_of_six_screensavers(self):
+            """There are six .scr files (D01 T01 §9), so no page calls them one program."""
+            words = [(path, content.decode()) for path, content in self.files.items() if path.endswith(".html") and path != "family/index.html"]
+            words += [("the facts", json.dumps([self.site.facts["line"], self.site.facts["about"]])), ("README.md", (ROOT / "README.md").read_text())]
+            for path, text in words:
+                self.assertNotRegex(text, r"(?i)(savers|scenes)[^.<]{0,20} in one program", path)
+
         def test_the_browser_test_has_its_own_part(self):
             self.assertIn("export default", (ROOT / "tools/browser/product.mjs").read_text())  # check.mjs of the kit goes on without it
 

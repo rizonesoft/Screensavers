@@ -112,7 +112,7 @@ def build(site):
         text = text.replace("{{" + name + "}}", value)
     if "{{" in text:
         raise Refused("site/index.html asks for something that is not made")
-    site.page("", "Impossible Screensavers: six living scenes, drawn live", "Six original screensavers for Windows: Silk, Aurora, Drift, Starfield, Glyphfall and Clock. See each run in the page, drawn by the program's own code.",
+    site.page("", "Impossible Screensavers: six living scenes, drawn live", "Six original screensavers for Windows: Silk, Aurora, Drift, Starfield, Glyphfall and Clock. See each run in the page, drawn by its own code.",
               text + f'<script src="{site.stamp("savers.js")}"></script>\n', head=f'<link rel="stylesheet" href="{site.stamp("savers.css")}">\n', here="/")
 
 

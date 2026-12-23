@@ -1,6 +1,6 @@
 # The six savers
 
-Six living scenes in one program for Windows. The program has no release yet. Its savers run on the first page of this website, drawn by the same code.
+Six original screensavers for Windows. Each will be its own `.scr` file, so you choose the one you like. There is no release yet. All six run on the first page of this website, drawn by the same code.
 
 | Saver | What it shows | Settings |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ On this website, press any key, click or touch the screen. It ends at once.
 
 No. Every picture is worked out at the moment you see it, from the time and one number. That is why a saver looks right on any screen size and why it never repeats itself after a few minutes.
 
-## What does the website do that the program does not?
+## What does the website do that the screensavers do not?
 
 It draws a smaller picture, 640 x 360 in the page and at most 1280 x 720 on a full screen, thirty times a second. One saver runs at a time. When your device is slow, the picture is drawn smaller still, and time goes on at the right pace.
 
