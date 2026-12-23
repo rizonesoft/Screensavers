@@ -206,7 +206,16 @@ class Passes(unittest.TestCase):
         short = short[:head + 17] + struct.pack(">I", zlib.crc32(short[head:head + 17])) + short[head + 21:]
         stream = zlib.compress(pixels(whole))
         wrong = b"".join(b"\5" + bytes([200] * 4) for _ in range(3))
-        for data in (bytes(broken), short, png(200, rows=stream[:-4]), png(200, rows=wrong)):
+        for at, value in ((24, 16), (25, 3), (26, 1), (27, 1), (28, 1)):  # depth, palette, packing, filters, interlace
+            other = bytearray(whole)
+            other[at] = value
+            other[29:33] = struct.pack(">I", zlib.crc32(other[12:29]))
+            self.shoot("reef-660s")
+            change(away, bytes(other))
+            self.assertEqual(self.go(1), 2, at)
+            self.assertIn("not a plain 8 bit", self.said)
+        twice = whole[:33] + whole[8:]
+        for data in (bytes(broken), short, twice, png(200, rows=stream[:-4]), png(200, rows=wrong)):
             self.shoot("reef-660s")
             change(away, data)
             self.assertEqual(self.go(1), 2)
@@ -224,7 +233,8 @@ class Passes(unittest.TestCase):
                 shutil.rmtree(self.records, ignore_errors=True)
                 self.assertEqual(self.go(1, ("after", "after"), spoil=[spoil]), 1)
                 record = self.record("1-try-1")
-                self.assertEqual((record["verdict"], record["pictures"]), ("unavailable", []))
+                self.assertEqual((record["verdict"], len(record["pictures"])), ("unavailable", 4))
+                self.assertEqual(self.status()[1], "needs 3")
                 self.assertIn("not used", record["why"])
         shutil.rmtree(self.records)
         self.go(1, ("after", "after"), new=[(1, "both", "flat sand")])
@@ -309,6 +319,16 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.go(4, ("after",), "--closes", 1, gaps={"1": "before", "3": "neither"}), 0, self.said)
         self.assertEqual(self.status()[:2], (0, "clean"))
         self.assertEqual(self.go(5), 2)
+
+    def test_a_try_that_does_not_count_closes_none_of_two_gaps(self):
+        self.go(1, new=[(1, "both", "flat sand"), (1, "both", "a hard shade")])
+        for n in (2, 3):
+            self.go(n)
+        self.assertEqual(self.go(4, ("after",), "--closes", 1, "--closes", 2, gaps={"1": "before", "2": "both"}), 1)
+        self.assertIn("flat sand", self.status()[2])
+        self.assertIn("a hard shade", self.status()[2])
+        self.assertEqual(self.go(4, ("after",), "--closes", 2, gaps={"1": "neither", "2": "before"}), 0)
+        self.assertEqual(self.status()[1], "clean")
 
     def test_what_was_not_better_leaves_only_what_was_there_before(self):
         self.go(1, ("before",), new=[(1, "after", "a new seam"), (1, "before", "flat sand")])

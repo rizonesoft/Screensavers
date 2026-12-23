@@ -74,24 +74,27 @@ def plain_png(path):
     data = path.read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise Refused(f"{path} is no PNG")
-    at, kept, pixels, size, bits, ended = 8, [data[:8]], [], None, 0, False
+    at, kept, pixels, size, samples, ended = 8, [data[:8]], [], None, 0, False
     while at + 12 <= len(data) and not ended:
         length, kind = struct.unpack(">I4s", data[at:at + 8])
         chunk = data[at:at + 12 + length]
         if len(chunk) != 12 + length or zlib.crc32(chunk[4:-4]) != struct.unpack(">I", chunk[-4:])[0]:
             break
-        if kind == b"IHDR" and length == 13:
-            width, height, depth, colour, _, _, interlaced = struct.unpack(">IIBBBBB", chunk[8:-4])
-            size, bits = (width, height), depth * {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour, 0)
-            if interlaced or not bits or width * height > 7680 * 4320:
-                raise Refused(f"{path} is interlaced, of an unknown kind or larger than 7680 x 4320")
+        if (kind == b"IHDR") != (at == 8 and length == 13):
+            break
+        if kind == b"IHDR":
+            width, height, depth, colour, *rest = struct.unpack(">IIBBBBB", chunk[8:-4])
+            size, samples = (width, height), {0: 1, 2: 3, 4: 2, 6: 4}.get(colour)
+            # What this project's own tools write, and nothing that needs a further chunk to be understood.
+            if depth != 8 or not samples or any(rest) or width * height > 7680 * 4320:
+                raise Refused(f"{path} is not a plain 8 bit grey or colour PNG of at most 7680 x 4320")
         if kind == b"IDAT":
             pixels.append(chunk[8:-4])
-        if kind in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"):
+        if kind in (b"IHDR", b"IDAT", b"IEND"):
             kept.append(chunk)
         at, ended = at + 12 + length, kind == b"IEND"
     if ended and size:
-        row = 1 + (size[0] * bits + 7) // 8
+        row = 1 + size[0] * samples
         most = size[1] * row
         try:
             inflate = zlib.decompressobj()
@@ -232,8 +235,8 @@ def load_records(base, saver, painter):
                 (saver, painter, int(name[2]), int(name[3])) and \
                 record["verdict"] in ("better", "equal", "worse", "unavailable") and \
                 isinstance(record["closes"], list) and \
-                all((path / picture).is_file() for picture in record["pictures"]) and \
-                (record["verdict"] == "unavailable" or (record["pictures"] and record["pairs"] and
+                record["pictures"] and all((path / picture).is_file() for picture in record["pictures"]) and \
+                (record["verdict"] == "unavailable" or (record["pairs"] and
                  judge({k: p["better"] for k, p in enumerate(record["pairs"])}) == record["verdict"] and
                  all({"number", "seen"} <= set(gap) for gap in record["asked"]) and
                  all({"place", "seen", "what"} <= set(gap) for gap in record["new_gaps"])))
@@ -263,7 +266,7 @@ def standing(records):
         stays = record["verdict"] == "better"
         failed[record["pass"]] = failed.get(record["pass"], 0) + (not counts(record))
         for gap in record["asked"]:
-            if stays and gap["seen"] in ("before", "neither"):
+            if counts(record) and gap["seen"] in ("before", "neither"):
                 gaps.pop(gap["number"], None)
         for gap in record["new_gaps"]:
             number += 1
@@ -439,7 +442,7 @@ def run_pass(args, base):
         "subject": args.subject, "closes": sorted(args.closes), "writer": args.writer, "commits": commits,
         "reviewer": name, "cli": reviewer["cli"], "model": reviewer["model"], "effort": reviewer.get("effort"),
         "seed": seed, "after_is": after, "question": question, "reply": text,
-        "verdict": "unavailable", "why": why, "pairs": [], "asked": [], "new_gaps": [], "pictures": []}
+        "verdict": "unavailable", "why": why, "pairs": [], "asked": [], "new_gaps": [], "pictures": sorted(kept)}
     if text is not None:
         try:
             prefers, seen, new = read_reply(text, pairs, asked, question)
@@ -453,8 +456,7 @@ def run_pass(args, base):
             record["new_gaps"] = [{"place": places[n - 1], "seen": sides(side, after[n - 1]), "what": what}
                                   for n, side, what in new]
             record["verdict"] = judge({pair["place"]: pair["better"] for pair in record["pairs"]})
-            record["pictures"] = sorted(kept)
-    where = publish(base, record, kept if record["pictures"] else {})
+    where = publish(base, record, kept)
     counted = counts(record)
     print(f"{where.relative_to(ROOT) if where.is_relative_to(ROOT) else where}: {record['verdict']}"
           + (f" ({record['why']})" if record["why"] else ""))
