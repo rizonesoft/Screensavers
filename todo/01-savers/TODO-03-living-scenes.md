@@ -65,7 +65,7 @@ title: "TODO-03 -- Living scenes"
 | 29 | §29 | Fish skin as rich as the approved fish's | §25 | [-] |
 | 30 | §30 | Every animal true to its species | §25 | [-] |
 | 31 | §31 | A manta and a turtle much improved | §25 | [-] |
-| 32 | §32 | Detail and movement passes on every saver | -- | [ ] |
+| 32 | §32 | Detail and movement passes on every saver | -- | [x] |
 | 33 | §33 | Living star clouds proved in the design page | §17 | [ ] |
 | 34 | §34 | Living star clouds in the CPU painter | §33, T01 §14 | [ ] |
 | 35 | §35 | Living star clouds on the GPU | §33, T02 §6, T02 §7 | [ ] |
@@ -1295,9 +1295,12 @@ The plan review added to the threats named below: a reviewer may hang, leave chi
 - [x] Add the same sentence to the `process-todo-section` skill in `.claude/skills/`, `.agents/skills/` and `.codex/skills/`, all three together. Done when: the three files are equal where they were equal before and `sh scripts/hooks/pre-commit` accepts them. Cheaper substitute: one copy.
 - [x] Put the table of owners in `scripts/enhancement-pass.py` and one item in each owning section of the table above that has none. Done when: a test resolves each owner in the TODO graph and finds the script's command in its text, and fails when an owner is stamped while its painter is neither `clean` nor `filed`, shown with a planted one, no stamped section is edited, and every open section of this file that spoke of the passes names their owner. Cheaper substitute: this section's table alone.
 - [x] Run one pass for real and keep it: on the dive's page, whose frames exist, as `--saver drift --painter gpu --pass 1 --trial`, which writes to `docs/enhancements/trial/` and counts for no painter. Done when: its record holds a reply of the pinned reviewer to pairs of today's frames against a small improvement or a planted harm, the verdict the script works out is the one the pictures were made to give, and `--status` still prints `needs 3` for Drift. Cheaper substitute: the stand-in alone.
-- [ ] Commit: `workflow: detail and movement passes on every saver`
+- [x] Commit: `workflow: detail and movement passes on every saver`
 
 **Test checkpoint:** `python3 -m unittest scripts.tests.test_enhancement_pass` passes and each test fails when its branch is removed, `python3 scripts/review_pin.py --check` is unchanged, `python3 scripts/todo-graph.py validate` passes, and the real trial's record, read again by the script, gives the verdict it holds.
+
+> **Verified:** 2026-12-23 | §32 | 33d5c5c73553dd39c93742147372a514f1d266e8
+> **Review:** `docs/reviews/d01-t03-s32.json`
 
 ## 33. Living star clouds proved in the design page
 

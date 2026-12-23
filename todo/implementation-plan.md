@@ -119,7 +119,7 @@ Sections: 61 | Checklist items: 490
 | [ ]    | D01 T03 §23 | Winter mountains on the GPU                | windows-host, display-session, sdk-gpu | 7     |
 | [-]    | D01 T03 §26 | Living sea life in the CPU painter         | none                                   | 16    |
 | [-]    | D01 T03 §27 | Living sea life on the GPU                 | windows-host, display-session, sdk-gpu | 10    |
-| [ ]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
+| [x]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
 | [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 13    |
 | [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
 | [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 14    |
@@ -182,6 +182,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 18/127 verified sections, 9 withdrawn, 10 ready to run now.
+Progress: 19/127 verified sections, 9 withdrawn, 9 ready to run now.
 
-Checklist: 153/994 items completed (includes Commit items).
+Checklist: 154/994 items completed (includes Commit items).
