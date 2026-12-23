@@ -6,16 +6,21 @@
 
 todo/plan.json names them as probes. The kit's own checks see Windows only when Python runs on it.
 """
+import shutil
 import subprocess
 import sys
 
+# By its own path when PATH has no Windows folders, as in a WSL session that wsl.exe or tmux started: the probe then
+# said no Windows on a machine that has it, and held D01 T01 §4 back (2026-12-23).
+POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 CHECKS = {"windows": "Test-Path (Join-Path $env:windir 'System32\\kernel32.dll')",
           "desktop": "[Environment]::UserInteractive -and [bool](Get-Process explorer -ErrorAction SilentlyContinue)"}
 
 
 def met(name):
     try:
-        done = subprocess.run(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", CHECKS[name]],
+        done = subprocess.run([shutil.which("powershell.exe") or POWERSHELL, "-NoLogo", "-NoProfile", "-NonInteractive",
+                               "-Command", CHECKS[name]],
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=8)
     except (OSError, subprocess.TimeoutExpired):
         return False
