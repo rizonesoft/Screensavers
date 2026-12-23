@@ -805,7 +805,7 @@ vec3 path(float s){return vec3(lane.x*sin(s*span.x+span.w),lane.y+span.y*sin(s*s
 `
 // ---- The living Drift (driftLive): the dive. 0 draws the approved sea.
 let driftLive=/living|second/.test(location.hash)?1:0
-// A second source for a program that exists: no new program, the painters branch on the strength.
+// A second source for one that exists: no new program, the painters branch on the strength.
 function variant(id,vs,fs){const key=id+'~live';if(!programs[key]){const keep=programs[id];delete programs[id];programs[key]=program(id,vs,fs);delete programs[id];if(keep)programs[id]=keep}return programs[key]}
 // ---- The living slow swimmers: manta, turtle and jellyfish, each built and moved as the animal.
 const unit3=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)}

@@ -58,8 +58,8 @@ def other_ways_to_compile(html):
         inside = line if line[:1] not in (" ", "") else inside
         if "createProgram" in line and not (line == " const p=gl.createProgram()" and inside.startswith("function program(id,")):
             bad.append(number)
-        # The word itself, however it is reached: another id, an alias, a member of the window, a name in quotes.
-        for m in re.finditer(r"\bprogram\b(?!\('[a-z0-9_]+',)", re.sub(r"(^|\s)//.*", "", line)):
+        # The word itself, wherever it stands, in a comment too: nothing here has to tell code from what only looks like a comment.
+        for m in re.finditer(r"\bprogram\b(?!\('[a-z0-9_]+',)", line):
             allowed = re.match(r"function (program|variant|castProgram)\(id,", line)
             if not allowed or not line.startswith("program(id,vs,fs)", m.start()):
                 bad.append(number)
@@ -74,7 +74,9 @@ class ShaderManifestAndSourceTests(unittest.TestCase):
                         "function third(id,vs,fs){return program('fish'+id,vs,fs)}",
                         "function third(id,vs,fs){return window.program(id,vs,fs)}",
                         "const third=(...a)=>globalThis['program'](...a)", "const at='https://x';program(at,FULL,HEAD)",
-                        "const {program:third}=window"):
+                        "const {program:third}=window",
+                        "function third(id,vs,fs){fs+=' // debug';return window.program(id,vs,fs)}",
+                        "const third=`/*`;window.program(third,FULL,HEAD)/**/", "// program"):
             self.assertEqual(len(other_ways_to_compile(html.replace("\nconst castPrograms={}", "\n" + planted + "\nconst castPrograms={}", 1))), 1, planted)
 
     def test_exact_32_targets_unique_symbols_and_screensavers_html_coverage(self):
