@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 25 | Checklist items: 258
+Sections: 25 | Checklist items: 262
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -30,7 +30,7 @@ Sections: 25 | Checklist items: 258
 | [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 16    |
 | [ ]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 16    |
 | [ ]    | D01 T03 §42 | The second look proved in the design page                     | none  | 8     |
-| [ ]    | D01 T05 §1  | The dive proved in the design page                            | none  | 12    |
+| [ ]    | D01 T05 §1  | The dive proved in the design page                            | none  | 16    |
 | [ ]    | D01 T05 §2  | One swim, no transition, never the same place                 | none  | 9     |
 | [ ]    | D01 T05 §3  | The dive's models as an asset                                 | none  | 7     |
 | [ ]    | D01 T05 §4  | Rock without a drawn-out head or a seam                       | none  | 8     |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 17/127 verified sections, 9 withdrawn, 6 ready to run now.
 
-Checklist: 140/977 items completed (includes Commit items).
+Checklist: 140/981 items completed (includes Commit items).
