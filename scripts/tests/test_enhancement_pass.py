@@ -354,8 +354,8 @@ class Passes(unittest.TestCase):
         for run, there in ((gone.pid, False), (os.getpid(), True)):
             with ep.one_run(self.records / "drift"):
                 done = subprocess.run(
-                    [sys.executable, "-c", ep.ENTER, str(self.records / "drift"), str(self.dir), "20", str(run), "touch",
-                     str(started)], capture_output=True, timeout=30, check=False)
+                    [sys.executable, "-c", ep.ENTER, str(self.records / "drift"), str(self.dir), "20", str(run),
+                     "touch", str(started)], capture_output=True, timeout=30, check=False)
             self.assertEqual((done.returncode == 0, started.exists()), (there, there), done.stderr)
 
     def test_a_reviewer_whose_run_was_killed_ends_by_itself(self):
