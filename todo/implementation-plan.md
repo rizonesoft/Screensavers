@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 25 | Checklist items: 266
+Sections: 27 | Checklist items: 280
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -37,6 +37,8 @@ Sections: 25 | Checklist items: 266
 | [ ]    | D01 T05 §5  | What the operator asked of the older fish, checked on the new | none  | 7     |
 | [ ]    | D01 T05 §6  | A manta with a body and a turtle with limbs                   | none  | 10    |
 | [ ]    | D01 T05 §7  | Every animal named by a reader who is not told                | none  | 7     |
+| [ ]    | D01 T06 §3  | Website where the six savers run                              | none  | 9     |
+| [ ]    | D01 T06 §4  | In step with the family                                       | none  | 5     |
 
 ### Phase 1: Engine and CPU painters
 
@@ -58,7 +60,7 @@ Sections: 11 | Checklist items: 70
 
 ### Phase 2: Windows programs
 
-Sections: 10 | Checklist items: 65
+Sections: 8 | Checklist items: 54
 
 | Status | Reference   | Deliverable                              | Needs                         | Items |
 | ------ | ----------- | ---------------------------------------- | ----------------------------- | ----- |
@@ -70,8 +72,6 @@ Sections: 10 | Checklist items: 65
 | [ ]    | D01 T01 §12 | Dark screens, battery and sleep          | windows-host, display-session | 6     |
 | [ ]    | D01 T06 §1  | Speed and resource limits                | windows-host, display-session | 6     |
 | [ ]    | D01 T06 §2  | README, banner, pictures and docs        | windows-host, display-session | 6     |
-| [ ]    | D01 T06 §3  | Website where the six savers run         | none                          | 6     |
-| [ ]    | D01 T06 §4  | In step with the family                  | none                          | 5     |
 
 ### Phase 3: GPU scenes
 
@@ -182,6 +182,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 20/127 verified sections, 9 withdrawn, 13 ready to run now.
+Progress: 20/127 verified sections, 9 withdrawn, 14 ready to run now.
 
-Checklist: 170/994 items completed (includes Commit items).
+Checklist: 170/997 items completed (includes Commit items).

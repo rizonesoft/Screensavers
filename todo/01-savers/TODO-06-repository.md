@@ -34,7 +34,7 @@ title: "TODO-06 -- Limits, README, website and drift"
 | ----- | ------- | ----------- | ---------- | ------ |
 | 1 | §1 | Speed and resource limits | T01 §4, T01 §5 | [ ] |
 | 2 | §2 | README, banner, pictures and docs | T01 §4 | [ ] |
-| 3 | §3 | Website where the six savers run | §2 | [ ] |
+| 3 | §3 | Website where the six savers run | -- | [ ] |
 | 4 | §4 | In step with the family | §3 | [ ] |
 
 ## 1. Speed and resource limits
@@ -100,29 +100,36 @@ The order and look follow the README of Impossible SDK. It names only what is on
 
 ## 3. Website where the six savers run
 
-Operator, 2026-12-22 21:57: "For Brand, Fonts, Screensavers, its GitHub pages should showcase all the assets in a clever way with drift detection and repair for all assets". GitHub Pages is on with the build type workflow, and `screensavers.impossibleos.co` points to it. Impossible SDK owns the kit: template, family list, checks and repair.
+> **Started:** 2026-12-23T19:46Z
+
+Operator, 2026-12-22 21:57: "For Brand, Fonts, Screensavers, its GitHub pages should showcase all the assets in a clever way with drift detection and repair for all assets". GitHub Pages is on with the build type workflow, and `screensavers.impossibleos.co` points to it.
 
 The six run live in the page from `engine/`, compiled to WebAssembly, so the website cannot differ from the program. `design/screensavers.html` stands in for a saver until its painter is verified, and the page says which is which.
 
-**Phase:** 2
+**Corrected 2026-12-23:** All six CPU painters are verified (D01 T01 §2, §3, §7, §14, §15, §16), so all six run from `engine/` and nothing stands in. The page runs the host's own loop too, `src/saver.c`, which keeps the pace and draws smaller when a device is slow. The site kit is the one the family's sites have, `tools/common/` of Impossible Icons, copied byte for byte. It needs no newer SDK and no picture of §2, so this section waits for neither. A lane asked for the website next, which the operator's words above already ask for, so §3 and §4 move to phase 0.
+
+**Phase:** 0
 **Needs:** none
 **Surface:** no
 **Threat model:** a site older than `main`; a phone that gets hot; a reader who asked for less movement or without scripts; a flash that can hurt; a family list that cannot be fetched; a workflow token with more rights than it needs.
 
 **Build order:**
 
-1. Build the engine for the page. Done when: its frames are those of the program.
+1. Copy the kit and build the engine for the page. Done when: its frames are those of the program.
 2. Build the page with the kit. Done when: all six run and can be set.
 3. Publish. Done when: the live site is the built one.
 
-- [ ] Compile `engine/` to WebAssembly in `tools/site.py`. Done when: the same seed and second give the same picture as the program's CPU painter, byte for byte. Cheaper substitute: a film of each.
-- [ ] Show all six in one view, each full screen at a click and with its real settings. Done when: a browser test starts, sets and leaves each by pointer, touch and keyboard. Cheaper substitute: links to six pages.
-- [ ] Run one saver at a time, at rest when it is out of view, on battery saving or when less movement is asked. Done when: a test sees no frame drawn in each of these cases. Cheaper substitute: a pause button.
-- [ ] Publish with `.github/workflows/site.yml` on a push to `main`. Done when: `https://screensavers.impossibleos.co/` gives the built files byte for byte. Cheaper substitute: the github.io address.
-- [ ] Tell lanes `impossible/apps`, `impossible/brand` and `impossible/watcher` that the address answers. Done when: the family list has Screensavers and its site links the others. Cheaper substitute: links from here alone.
+- [ ] Copy the site kit `tools/common/` of Impossible Icons and give it this repository's facts in `family.json`. Done when: `tools/website.py` builds the frame, the guides and `site.json`, and a test compares each copied file with the digest it was copied with. Cheaper substitute: an own template.
+- [ ] Compile `engine/` and `src/saver.c` to WebAssembly in `tools/website.py`, with `site/engine.c` as the host. Done when: a test draws the same seed, second, size and settings with a native build and with the page's, for all six, both as one frame and through the loop, byte for byte. Cheaper substitute: a film of each.
+- [ ] Show all six in one view, each full screen at a click and with its real settings, in `site/`. Done when: a browser test in Chromium, Firefox and WebKit starts, sets and leaves each by pointer, touch and keyboard, with Glyphfall's colour and its Reset and Clock's 24 hours as the only settings, by `design/SPEC.md` "Settings". Cheaper substitute: links to six pages.
+- [ ] Draw the still picture of each saver at the build with the same engine. Done when: the page shows all six without scripts, without WebAssembly and before the engine has loaded. Cheaper substitute: an empty panel.
+- [ ] Run one saver at a time in a worker, at rest when it is out of view, in a hidden tab, on a battery at or under a fifth, or when less movement is asked. Done when: a test counts no frame in each of these cases, and a press on Play still starts one for a reader who asked for less movement. Cheaper substitute: a pause button.
+- [ ] Bound what a device has to do. Done when: a panel is drawn at 640 x 360 at most and a full screen at 1280 x 720 at most, a test reads both, and the loop draws smaller after three late frames. Cheaper substitute: the size of the screen.
+- [ ] Publish with `.github/workflows/pages.yml` on a push to `main`, after the browser test. Done when: `https://screensavers.impossibleos.co/` gives the built files byte for byte, read back by the workflow. Cheaper substitute: the github.io address.
+- [ ] Tell lanes `impossible/apps`, `impossible/brand`, `impossible/watcher` and `cadence/oliver-grant` that the address answers. Done when: the family list has Screensavers and its site links the others. Cheaper substitute: links from here alone.
 - [ ] Commit: `site: screensavers.impossibleos.co`
 
-**Test checkpoint:** the kit's own checks and `python3 -m unittest tests.test_site` exit 0 on this repository and its live address.
+**Test checkpoint:** `python3 -m unittest tests.test_site`, `python3 tools/website.py --out build/site` and `node tools/common/browser/check.mjs build/site --all` exit 0, and `python3 tools/drift.py --live-only` exits 0 against the live address.
 
 ## 4. In step with the family
 
@@ -130,7 +137,7 @@ Operator, 2026-12-22: "everything should be kept in sync, and there should be no
 
 The operator, 2026-12-23: "please make sure that all repos push promptly when it is safe or appropriate."
 
-**Phase:** 2
+**Phase:** 0
 **Needs:** none
 **Surface:** no
 **Threat model:** a copy that nobody updated; a repair that would overwrite prose; a source that cannot be reached; work that only one computer holds.
