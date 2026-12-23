@@ -78,6 +78,8 @@ WITHOUT_HALF_FLOAT = """
 """
 
 
+# Firefox on Windows draws with WARP: GitHub run 51437440667, 2026-12-23.
+ON_WINDOWS = {"drift-dive-168": (1.916, 1.011, 0.197, 0.316)}
 # How far Chromium is off the frames, in the measures of LIMITS, where the reviewer called neither picture worse. Its renderer places a corner to a 16th of a pixel, Firefox's to a 256th.
 IN_CHROMIUM = {
     168: (9.2, 4.815, 1.184, 1.467),
@@ -261,12 +263,11 @@ class Browser(unittest.TestCase):
         self.assertIsNone(preview.compare("drift", self.frame(state), got), state)
 
     def assertDrawn(self, state, got):
-        """The frames were drawn by Firefox on Linux. On Windows it draws with another renderer, so there a test
-        holds the page to its own earlier picture, and only says how far that is from the frame."""
-        if sys.platform == "win32":
-            print(self.browser.version, state, preview.metrics(self.frame(state), got))
-        else:
-            self.assertFrame(state, got)
+        """The frames were drawn by Firefox on Linux. On Windows it has another renderer, so there a picture is held to
+        one and a half times what was measured on it."""
+        want = self.frame(state)
+        print(self.browser.version, state, preview.metrics(want, got))
+        self.assertIsNone(preview.held("drift", want, got, ON_WINDOWS.get(state) if sys.platform == "win32" else None), state)
 
     def assertSame(self, want, got):
         self.assertIsNone(preview.compare("drift", want, got))
