@@ -338,12 +338,21 @@ class Passes(unittest.TestCase):
         run.wait()
         reviewer = self.given()[0]["pid"]
         try:
-            self.assertEqual(self.go(1, ("after",), "--trial"), 2)
-            self.assertIn("is running", self.said)
+            with unittest.mock.patch.object(tempfile, "tempdir", str(self.dir)):
+                for painter in ("gpu", "cpu"):
+                    self.assertEqual(self.go(1, ("after",), "--trial", "--painter", painter), 2)
+                    self.assertIn("is running", self.said)
         finally:
             os.killpg(os.getpgid(reviewer), signal.SIGKILL)
         self.assert_gone(reviewer, int(child.read_text()))
         self.assertEqual(self.go(1, ("after",), "--trial"), 0, self.said)
+
+    def test_a_reviewer_whose_run_was_killed_ends_by_itself(self):
+        os.environ["FAKE_WANT"] = json.dumps({"mode": "hang"})
+        with unittest.mock.patch.object(ep, "LATE", -8):
+            code = self.go(1, ("after",), "--timeout", 10, mode="hang")
+        self.assertEqual((code, self.record("1-try-1")["why"]), (1, "exited -9"))
+        self.assert_gone(self.given()[0]["pid"], int(Path(f"{self.log}.child").read_text()))
 
     def test_a_run_that_is_told_to_stop_ends_its_reviewer(self):
         run, child = self.hanging()
@@ -560,7 +569,10 @@ class Passes(unittest.TestCase):
                     whole.replace("\\nEND", ""), whole.replace('"seed": 1,', '"seed": 2,'),
                     whole.replace('"closes": []', '"closes": [4]'), whole.replace('"gaps": []', '"gaps": 4'),
                     whole.replace('"detail"', '"movement"'), whole.replace('"trial": false', '"trial": true'),
-                    json.dumps(json.loads(whole) | {"commits": []}), self.without(whole, "before/reef-660s.png")):
+                    json.dumps(json.loads(whole) | {"commits": []}),
+                    json.dumps(json.loads(whole) | {"commits": ["HEAD"]}),
+                    *(json.dumps({k: v for k, v in json.loads(whole).items() if k != gone})
+                      for gone in json.loads(whole)), self.without(whole, "before/reef-660s.png")):
             self.assertNotEqual(bad, whole)
             (place / "record.json").write_text(bad)
             self.assertEqual(self.call("--status")[0], 2)
@@ -586,17 +598,15 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.go(1), 0)
 
     def test_two_runs_of_one_painter_do_not_meet(self):
-        with ep.one_run(self.records, "drift", "gpu", 60):
+        with ep.one_run(self.records / "drift"):
             self.assertEqual(self.go(1), 2)
             self.assertIn("is running", self.said)
-            with unittest.mock.patch.object(tempfile, "tempdir", str(self.dir)):
-                self.assertEqual(self.go(1), 2, "another temporary folder is no way round")
         self.assertEqual(self.go(1), 0)
         was = signal.getsignal(signal.SIGTERM)
-        with ep.one_run(self.records, "drift", "gpu", 60), contextlib.suppress(ep.Refused):
+        with ep.one_run(self.records / "drift"), contextlib.suppress(ep.Refused):
             during = signal.getsignal(signal.SIGTERM)
             try:
-                with ep.one_run(self.records, "drift", "gpu", 60):
+                with ep.one_run(self.records / "drift"):
                     self.fail("two runs met")
             finally:
                 self.assertIs(signal.getsignal(signal.SIGTERM), during)

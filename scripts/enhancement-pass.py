@@ -51,6 +51,7 @@ NAME = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9]+(?:\.[0-9]+)?s)(?:-([1-8]))?
 RECORD = re.compile(r"(cpu|gpu)-pass-([1-8])-try-([1-9][0-9]*)")
 MAX_PICTURE = 32 * 1024 * 1024
 MAX_QUESTION = 10_000
+SUBJECTS = ("detail", "movement", "both")
 
 
 class Refused(Exception):
@@ -275,7 +276,11 @@ def replays(record, path):
     said = work_out(record["reply"], record["seed"], changed_shots(names), record["gaps"])
     if record["reply"] is None:
         said["why"] = record["why"]
-    return bool(names) and shots[0] == shots[1] and bool(strips or record["subject"] == "detail") \
+    known = all(isinstance(record[key], str) and record[key] for key in ("made", "writer", "reviewer", "cli", "model"))
+    known = known and record["subject"] in SUBJECTS \
+        and all(re.fullmatch("[0-9a-f]{40}", commit) for commit in record["commits"]) \
+        and {"effort", "question", "answer", "unanswered"} <= set(record)
+    return known and bool(names) and shots[0] == shots[1] and bool(strips or record["subject"] == "detail") \
         and bool(record["commits"]) != record["trial"] and all(record[key] == value for key, value in said.items()) \
         and set(record["closes"]) <= {number for number, _ in record["gaps"]} \
         and all(hashlib.sha256((path / name).read_bytes()).hexdigest() == digest["file"]
@@ -370,30 +375,25 @@ def write_whole(path, text):
 
 
 @contextlib.contextmanager
-def one_run(base, saver, painter, timeout):
-    """One run a painter, under the dispatcher's own lock: it names the reviewer's process group, so a run that was
-    killed outright does not let a second one start while its reviewer still lives. A run that is told to stop ends
+def one_run(folder):
+    """One run a saver at a time. The lock is the kernel's, on the folder of the saver's records: it is the same
+    whatever temporary folder a session has, and it goes when its last holder ends. The reviewer holds it too, so a
+    run that was killed outright lets no second one start while its reviewer lives. A run that is told to stop ends
     its reviewer first, because the signal leaves through `run` of the dispatcher like any other failure."""
-    dispatch = dispatcher()
-
     def stop(number, _):
         sys.exit(128 + number)
 
-    folder = base / saver
     folder.mkdir(parents=True, exist_ok=True)
     was = {name: signal.signal(name, stop) for name in (signal.SIGTERM, signal.SIGINT)}
     held = os.open(folder, os.O_RDONLY)
     try:
-        # The dispatcher's lock is in the temporary folder, which two sessions may not share. This one is on the records
-        # themselves, and the kernel lets it go when the run ends, however it ends.
         try:
             fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            dispatch.lock_section(folder / f"{painter}-passes.md", timeout)
-        except (dispatch.Refused, BlockingIOError):
+            fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)  # nobody else gets the first while anybody has this
+        except BlockingIOError:
             raise Refused("another pass of this saver is running") from None
         yield
     finally:
-        dispatch._release_held()
         os.close(held)
         for name, handler in was.items():
             signal.signal(name, handler)
@@ -418,7 +418,22 @@ def publish(base, record, pictures):
 
 # The run
 
-def ask_reviewer(reviewer, prompt, pictures, timeout):
+# What starts the reviewer, in the room and not in the repository as the dispatcher would. It holds the saver's lock as
+# long as the reviewer runs, and ends the reviewer's whole group itself when the run that should have done so is no longer there.
+ENTER = """
+import fcntl, os, signal, subprocess, sys
+folder, room, timeout, *reviewer = sys.argv[1:]
+held = os.open(folder, os.O_RDONLY)
+fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
+try:
+    sys.exit(subprocess.call(reviewer, cwd=room, timeout=float(timeout)))
+except subprocess.TimeoutExpired:
+    os.killpg(0, signal.SIGKILL)
+"""
+LATE = 30
+
+
+def ask_reviewer(reviewer, prompt, pictures, timeout, folder):
     """(reply, None) or (None, why there is none). The reviewer sees a folder with the pictures and nothing else."""
     dispatch = dispatcher()
     executable = dispatch.find_cli(reviewer["cli"])
@@ -427,16 +442,14 @@ def ask_reviewer(reviewer, prompt, pictures, timeout):
     room, said = Path(tempfile.mkdtemp(prefix="pass-")), Path(tempfile.mkdtemp(prefix="pass-said-"))
     try:
         attached = []
-        # The dispatcher starts a reviewer in the repository. This one starts in the room, and is told so as well.
-        enter = [sys.executable, "-c",
-                 "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:], cwd=sys.argv[1]))"]
         for name, data in pictures:
             (room / name).write_bytes(data)
             attached += ["-i", str(room / name)]
         reply = said / "reply.txt"
         argv, stdin = dispatch.command(reviewer, executable, prompt, None, reply, timeout, reviewer.get("effort"))
         argv[2:2] = [*attached, "-C", str(room)]
-        _, problem = dispatch.run([*enter, str(room), *argv], stdin, timeout, [said / "stdout.txt", reply])
+        enter = [sys.executable, "-c", ENTER, str(folder), str(room), str(timeout + LATE)]
+        _, problem = dispatch.run([*enter, *argv], stdin, timeout, [said / "stdout.txt", reply])
         if problem:
             return None, problem
         text = dispatch.decode_reply(reply.read_bytes()) if reply.is_file() else ""
@@ -522,12 +535,14 @@ def run_pass(args, base):
     if any(new & seen for old, seen in judged if counts(old)) or new <= set().union(*(seen for _, seen in judged)):
         raise Refused("these pictures were judged already, whatever they are called now: "
                       "take them again after the change")
-    text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked), shown, args.timeout)
+    text, why = ask_reviewer(reviewer, fill_prompt(pairs, asked), shown, args.timeout, base / args.saver)
     gaps = [[gap["number"], gap["place"]] for gap, _ in asked]
     said = work_out(text, seed, changed, gaps)
     # Asked apart, once the verdict stands, so nothing in the question can colour it.
-    answer, unanswered = ask_reviewer(reviewer, fill_question(question, newest), newest, args.timeout) \
-        if question and said["verdict"] != "unavailable" else (None, None)
+    answer = unanswered = None
+    if question and said["verdict"] != "unavailable":
+        answer, unanswered = ask_reviewer(
+            reviewer, fill_question(question, newest), newest, args.timeout, base / args.saver)
     record = {
         "saver": args.saver, "painter": args.painter, "pass": args.number,
         "try": 1 + max((old["try"] for old in records if old["pass"] == args.number), default=0),
@@ -627,7 +642,7 @@ def main(argv=None):
     parser.add_argument("--filed", nargs=2, metavar=("GAP", "SECTION"), help="Name the section a gap was filed as")
     parser.add_argument("--pass", type=int, dest="number", metavar="N", help=f"The pass to run, 1 to {MOST}")
     parser.add_argument("--writer", help="Who made the change: the pin routes it to its reviewer")
-    parser.add_argument("--subject", choices=("detail", "movement", "both"), help="What the pass makes better")
+    parser.add_argument("--subject", choices=SUBJECTS, help="What the pass makes better")
     parser.add_argument("--closes", type=int, action="append", default=[], metavar="GAP", help="An open gap it closes")
     parser.add_argument("--from", dest="since", metavar="COMMIT", help="The commit before the change")
     parser.add_argument("--before", type=Path, help="The folder with the pictures before the change")
@@ -649,7 +664,7 @@ def main(argv=None):
         missing = [{"number": "pass", "since": "from"}.get(name, name) for name in wanted if not getattr(args, name)]
         if missing:
             raise Refused(f"it needs --{', --'.join(missing)}")
-        with one_run(base, args.saver, args.painter, 2 * args.timeout):
+        with one_run(base / args.saver):
             return file_gap(args, base) if args.filed else run_pass(args, base)
     except (Refused, review_pin.Refused, OSError, UnicodeDecodeError) as why:
         print(f"enhancement-pass: {why}", file=sys.stderr)
