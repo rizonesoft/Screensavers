@@ -1234,6 +1234,7 @@ When Drift's painters first match the frames of §25, Drift goes through the det
 > **Withdrawn:** 2026-12-22 | the operator on 2026-12-22, of the dive that takes the place of the living sea life: "I approve." The work goes on in D01 T05, and what he asked of the older fish is checked there in §4 to §7.
 
 ## 32. Detail and movement passes on every saver
+> **Started:** 2026-12-23T16:35Z
 
 The operator's rule of 2026-12-21 for building all six savers, in his words: "during implementation, all the savers should go through several detail and movement-enhancement passes." "The passes should leave it looking better." "I'm thinking 3 passes." For clear gaps after the third he approved "until resolved, capped at 5 more" with "Yes, write it that way", and then said: "Not bring me; it is an unattended runner, so it should be filed. And please note that this is separate from the normal review passes, but still runs on the pinned reviewer." `design/SPEC.md` "Enhancement passes" is the rule. This section builds what runs the passes and keeps their record, and then every saver's sections use it: Silk (§7, §18 to §20), Aurora (§22, §23), Drift (`TODO-05-drift-dive.md` §29 to §33), Starfield (§34 to §36, and its approved painters in `TODO-01-screensavers.md` and `TODO-02-gpu-scenes.md`), and Glyphfall and Clock in the painter sections of those two files.
 
@@ -1263,10 +1264,12 @@ One section owns the passes of each painter, the last open one that changes its 
 | Glyphfall | §38 | §39 |
 | Clock | §51 | none, it has one painter |
 
+The plan review added to the threats named below: a reviewer may hang, leave children behind or give half an answer, which is no verdict either; the pictures carry no metadata; pictures may be missing, empty, of another size or of another moment; and the text of a reviewer is data, written down and never run.
+
 **Phase:** 4
 **Needs:** none
 **Surface:** no
-**Threat model:** the runner is unattended on Linux and WSL, so nothing here may wait for a person; the reviewer is another model's CLI that may be missing, fail, hang, leave children behind, return nothing or return half an answer, which is no verdict and never "better"; a reviewer shown labelled pictures favours the label, so the pairs are unlabelled, carry no metadata, and their order is drawn from a seed kept in the record; pictures may be missing, empty, of another size or of another moment; the scratch folder holds pictures and the prompt only, never the code or the writer's notes; the reviewer's text is data, written down and never run; a record is there whole or not at all; two runs on one painter must not interleave; the review schedule's findings files and `pass_cap` must not be touched.
+**Threat model:** the runner is unattended on Linux and WSL, so nothing here may wait for a person; the reviewer is another model's CLI that may be missing, fail, time out or return nothing, which is no verdict and never "better"; a reviewer shown labelled pictures favours the label, so the pairs are unlabelled and their order is drawn from a seed kept in the record; the scratch folder holds pictures and the prompt only, never the code or the writer's notes; records are written whole or not at all; two runs on one saver must not interleave a record; the review schedule's findings files and `pass_cap` must not be touched.
 
 **Build order:**
 
