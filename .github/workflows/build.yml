@@ -86,6 +86,11 @@ jobs:
       - name: Build and test
         if: runner.os == 'Windows'
         run: python SDK/tools/app_build.py Screensavers
+      # Real keys, mouse and touch on the runner's own desktop. The tests above run on a private one, which has none.
+      - name: Operate the fullscreen saver
+        if: runner.os == 'Windows' && !cancelled()
+        timeout-minutes: 5
+        run: python Screensavers/tests/fullscreen_input.py Screensavers\build\windows\Screensavers.exe
 
   sanitizers:
     name: sanitizer smoke test
