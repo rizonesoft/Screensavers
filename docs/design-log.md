@@ -425,13 +425,13 @@ They are drawn in Firefox. The same page gave other pictures in Chromium: 12 per
 - **Half floats.** The places of the corals are kept in steps of 1.5 cm. Chromium's renderer rounds to the nearest step and Mesa cuts the rest off, so corals stood a pixel or two apart and one took another colour. The page cuts the rest off itself now.
 - **Coarser edges, which stay.** Chromium's renderer places the corner of a triangle to a 16th of a pixel and Mesa to a 256th. Branches of coral are thinner than a pixel, so 9.2 percent of the garden still differs by over 2 steps. Nothing stands elsewhere. Smoothing from the centroid made it worse, no alpha to coverage helped by under 1 percent, and corners put on Chromium's grid only made both coarse.
 
-Codex saw 13 of Chromium's pictures beside the approved ones, in a random order and without labels. It found nothing missing or misplaced, and called two of Chromium's slightly worse for their edges: the sunfish's fin at 660 seconds and the sea fan at 986. So Firefox draws the frames, and Chromium is held to one and a half times what is measured here:
+Codex saw 13 of Chromium's pictures beside the approved ones, in a random order and without labels. It found nothing missing or misplaced, and called two of Chromium's slightly worse for their edges: the sunfish's fin at 660 seconds and the sea fan at 986. So Firefox draws the frames. Those two states are not held in Chromium at all, and these four, which were called no worse, are held to one and a half times what is measured here:
 
 | Chromium against the frames | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
 | --- | --- | --- | --- | --- |
 | 168 s | 9.200 | 4.815 | 1.184 | 1.467 |
-| 986 s | 5.584 | 2.911 | 0.502 | 0.878 |
 | 1306 s | 0.232 | 0.058 | 0.014 | 0.179 |
+| 1786 s | 4.601 | 2.273 | 0.335 | 0.740 |
 | 2906 s | 4.163 | 1.214 | 0.139 | 0.489 |
 
 **The state at 3546 seconds** is 2.160, 1.655, 0.788 and 0.531 off its approved picture. The ball of sardines is in its place, with the same size, density and colour, and single sardines in it stand elsewhere. The approved picture was drawn with the renderer's inexact sine, and after an hour of circling its error shows. Codex, shown both without labels: "Neither picture looks worse." `HELD` in `design/check_preview.py` holds it to one and a half times these numbers.

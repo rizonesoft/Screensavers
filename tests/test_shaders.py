@@ -52,12 +52,14 @@ def find_helper_definitions(root_dir):
 
 def other_ways_to_compile(html):
     """Every line that compiles a source outside `program` and its two helpers for a second source under a known name."""
-    bad = []
+    bad, inside = [], ""
     for number, line in enumerate(html.splitlines(), 1):
-        if "createProgram" in line and not re.fullmatch(r" const p=gl\.createProgram\(\)", line):
+        # The page writes a function's own lines with a space before them, so the last line without one says whose they are.
+        inside = line if line[:1] not in (" ", "") else inside
+        if "createProgram" in line and not (line == " const p=gl.createProgram()" and inside.startswith("function program(id,")):
             bad.append(number)
         # Anything but a call with a literal name: another id, an alias, a call through another value.
-        for m in re.finditer(r"(?<![\w$.'\"~])program\b(?!s)(?!\('[a-z0-9_]+')", re.sub(r"//.*", "", line)):
+        for m in re.finditer(r"(?<![\w$.'\"~])program\b(?!s)(?!\('[a-z0-9_]+',)", re.sub(r"//.*", "", line)):
             allowed = re.match(r"function (program|variant|castProgram)\(id,", line)
             if not allowed or not line.startswith("program(id,vs,fs)", m.start()):
                 bad.append(number)
@@ -68,7 +70,8 @@ class ShaderManifestAndSourceTests(unittest.TestCase):
     def test_a_third_way_to_compile_is_refused(self):
         html = HTML_PATH.read_text(encoding="utf-8")
         for planted in ("const third=(id,vs,fs)=>program(id+'~third',vs,fs)", "const make=program", "const p=gl.createProgram();",
-                        "use(program(`rain`,FULL,HEAD))"):
+                        "use(program(`rain`,FULL,HEAD))", "function third(){\n const p=gl.createProgram()\n return p\n}",
+                        "function third(id,vs,fs){return program('fish'+id,vs,fs)}"):
             self.assertEqual(len(other_ways_to_compile(html.replace("\nconst castPrograms={}", "\n" + planted + "\nconst castPrograms={}", 1))), 1, planted)
 
     def test_exact_32_targets_unique_symbols_and_screensavers_html_coverage(self):

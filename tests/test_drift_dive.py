@@ -57,6 +57,7 @@ EXACT_SINE = """() => {
     add(c.FRAGMENT_SHADER, HEAD + 'out vec4 o;void main(){o=vec4(1);}')
     c.transformFeedbackVaryings(p, ['o'], c.INTERLEAVED_ATTRIBS)
     c.linkProgram(p)
+    if (!c.getProgramParameter(p, c.LINK_STATUS)) throw Error(c.getProgramInfoLog(p))
     c.useProgram(p)
     c.bindBufferBase(c.TRANSFORM_FEEDBACK_BUFFER, 0, c.createBuffer())
     c.bufferData(c.TRANSFORM_FEEDBACK_BUFFER, n * 16, c.STATIC_READ)
@@ -66,6 +67,7 @@ EXACT_SINE = """() => {
     c.endTransformFeedback()
     const got = new Float32Array(n * 4)
     c.getBufferSubData(c.TRANSFORM_FEEDBACK_BUFFER, 0, got)
+    if (c.isContextLost() || c.getError()) throw Error('WebGL failure')
     return Array.from(got)
 }"""
 WITHOUT_HALF_FLOAT = """
@@ -76,11 +78,11 @@ WITHOUT_HALF_FLOAT = """
 """
 
 
-# How far Chromium is off the frames, in the measures of LIMITS. Its renderer places a corner to a 16th of a pixel, Firefox's to a 256th.
+# How far Chromium is off the frames, in the measures of LIMITS, where the reviewer called neither picture worse. Its renderer places a corner to a 16th of a pixel, Firefox's to a 256th.
 IN_CHROMIUM = {
     168: (9.2, 4.815, 1.184, 1.467),
-    986: (5.584, 2.911, 0.502, 0.878),
     1306: (0.232, 0.058, 0.014, 0.179),
+    1786: (4.601, 2.273, 0.335, 0.740),
     2906: (4.163, 1.214, 0.139, 0.489),
 }
 # Browsers list the two shaders of a program in different orders.
@@ -223,18 +225,20 @@ class Browser(unittest.TestCase):
         page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = {DRIFT} }}")
         return page
 
-    def draw(self, page, t, live=None):
-        data = page.evaluate(
+    def paint(self, page, t, live=None):
+        page.evaluate(
             """([t, live]) => {
                 time = t
                 if (live !== null) driftLive = live
                 paint(stage.firstChild, active)
                 if (gl.isContextLost() || gl.getError()) throw Error('WebGL failure')
-                return stage.firstChild.toDataURL().split(',')[1]
             }""",
             [t, live],
         )
-        return picture(io.BytesIO(base64.b64decode(data)))
+
+    def draw(self, page, t, live=None):
+        self.paint(page, t, live)
+        return picture(io.BytesIO(base64.b64decode(page.evaluate("stage.firstChild.toDataURL().split(',')[1]"))))
 
     def frame(self, state):
         folder = preview.FRAMES / "living" if state in DIVE else preview.FRAMES
@@ -258,7 +262,7 @@ class Browser(unittest.TestCase):
         shown, places, dealt = {}, set(), set()
         for state, (_, t, _) in DIVE.items():
             page.evaluate("met.clear()")
-            self.draw(page, t, 1)
+            self.paint(page, t, 1)
             habitat, homes, guest, met = page.evaluate(
                 """t => { const s = sceneOf(legAt(t))
                     return [s.habitat, s.homes.map(h => h.kind), s.guest && s.guest.kind, [...met]] }""",
@@ -298,6 +302,8 @@ class Browser(unittest.TestCase):
             x, sine, cosine, arc = np.array(page.evaluate(EXACT_SINE), np.float64).reshape(-1, 4).T
             page.close()
             with self.subTest(browser.browser_type.name):
+                # The places are the test's own, so a shader that forgets which one it is at cannot pass.
+                self.assertLess(np.abs(x - (np.arange(4001) * 1.9990234 - 3998)).max(), 1e-3)
                 self.assertLess(np.abs(sine - np.sin(x)).max(), 1e-6)
                 self.assertLess(np.abs(cosine - np.cos(x)).max(), 5e-5)  # x and a quarter turn, in 24 bits
                 self.assertLess(np.abs(arc - np.arcsin(x / 4000)).max(), 5e-6)
@@ -333,7 +339,8 @@ class Browser(unittest.TestCase):
     def test_a_lost_context_comes_back_to_the_dive(self):
         page = self.page()
         self.assertFrame("drift-dive-168", self.draw(page, 168, 1))
-        page.evaluate("""() => new Promise(done => {
+        page.evaluate("""() => new Promise((done, fail) => {
+            setTimeout(() => fail(Error('the context did not come back within 60 s')), 60000)
             const loss = gl.getExtension('WEBGL_lose_context')
             glc.addEventListener('webglcontextlost', () => setTimeout(() => loss.restoreContext()), {once: true})
             glc.addEventListener('webglcontextrestored', () => setTimeout(done), {once: true})
