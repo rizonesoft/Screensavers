@@ -348,6 +348,8 @@ Sources studied, for movement: green turtle strokes (PMC9622894), whale shark sw
 
 Operator words, on the first film of the swim (2026-12-22): "Looks good, but do you think maybe the camera should be slower. And then the reef parts seem to have a slight blac kseem where it meets". Then: "The runner itself should also be able to make small improvements. Will the screensaver be higher quality than the video?" The first two are changed in the page here, the third is a rule in `design/SPEC.md` "Small improvements by the runner", and the last was answered: yes, the film was 960 x 540 at 30 frames a second and compressed, the saver draws at the screen's own size.
 
+Approved by the operator on 2026-12-23, after the film of the slower swim and the live preview: "Almost perfect. But I think the runner can handle the rest." The page as it is in commit `cd80c0b` is the approved look of the dive.
+
 One swim, 186 to 346 seconds in ten steps, from a garden to a pinnacle:
 
 ![The swim](design-log/drift-dive/swim-186-346.jpg)
