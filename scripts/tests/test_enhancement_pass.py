@@ -347,6 +347,17 @@ class Passes(unittest.TestCase):
         self.assert_gone(reviewer, int(child.read_text()))
         self.assertEqual(self.go(1, ("after",), "--trial"), 0, self.said)
 
+    def test_no_reviewer_is_started_for_a_run_that_is_gone(self):
+        """A starter that wakes only after its run was killed: another run may be there by now with its reviewer."""
+        started, gone = self.dir / "started", subprocess.Popen(["true"])
+        gone.wait()
+        for run, there in ((gone.pid, False), (os.getpid(), True)):
+            with ep.one_run(self.records / "drift"):
+                done = subprocess.run(
+                    [sys.executable, "-c", ep.ENTER, str(self.records / "drift"), str(self.dir), "20", str(run), "touch",
+                     str(started)], capture_output=True, timeout=30, check=False)
+            self.assertEqual((done.returncode == 0, started.exists()), (there, there), done.stderr)
+
     def test_a_reviewer_whose_run_was_killed_ends_by_itself(self):
         os.environ["FAKE_WANT"] = json.dumps({"mode": "hang"})
         with unittest.mock.patch.object(ep, "LATE", -8):

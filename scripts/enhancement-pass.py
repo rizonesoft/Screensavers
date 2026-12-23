@@ -419,13 +419,16 @@ def publish(base, record, pictures):
 # The run
 
 # What starts the reviewer, in the room and not in the repository as the dispatcher would. It holds the saver's lock as
-# long as the reviewer runs, and ends the reviewer's whole group itself when
-# the run that should have done so is no longer there.
+# long as the reviewer runs. Once it has the lock it looks whether its run is still there, and starts nothing for a dead
+# one, whose place another run may have taken by then. It ends the reviewer's whole group itself when the run that
+# should have done so is gone.
 ENTER = """
 import fcntl, os, signal, subprocess, sys
-folder, room, timeout, *reviewer = sys.argv[1:]
+folder, room, timeout, run, *reviewer = sys.argv[1:]
 held = os.open(folder, os.O_RDONLY)
 fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
+if os.getppid() != int(run):
+    sys.exit("its run is gone")
 try:
     sys.exit(subprocess.call(reviewer, cwd=room, timeout=float(timeout)))
 except subprocess.TimeoutExpired:
@@ -449,7 +452,7 @@ def ask_reviewer(reviewer, prompt, pictures, timeout, folder):
         reply = said / "reply.txt"
         argv, stdin = dispatch.command(reviewer, executable, prompt, None, reply, timeout, reviewer.get("effort"))
         argv[2:2] = [*attached, "-C", str(room)]
-        enter = [sys.executable, "-c", ENTER, str(folder), str(room), str(timeout + LATE)]
+        enter = [sys.executable, "-c", ENTER, str(folder), str(room), str(timeout + LATE), str(os.getpid())]
         _, problem = dispatch.run([*enter, *argv], stdin, timeout, [said / "stdout.txt", reply])
         if problem:
             return None, problem
