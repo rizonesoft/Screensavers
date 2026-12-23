@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import random
 import shutil
 import struct
 import subprocess
@@ -14,8 +15,11 @@ import textwrap
 import time
 import unittest
 import unittest.mock
+import warnings
 import zlib
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("enhancement_pass", ROOT / "scripts" / "enhancement-pass.py")
@@ -24,34 +28,59 @@ spec.loader.exec_module(ep)
 
 
 def pixels(data):
-    """The rows of a PNG as they are stored, each behind its filter."""
-    at = data.index(b"IDAT")
-    return zlib.decompress(data[at + 4:-16])
+    """What a viewer sees of a PNG: its size and every pixel with its transparency."""
+    with Image.open(io.BytesIO(data)) as picture:
+        return picture.size, picture.convert("RGBA").tobytes()
 
 
-def png(shade, size=(4, 3), extra=b"", rows=None):
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def chunks(data):
+    """The names of a PNG's chunks."""
+    at, names = 8, []
+    while at < len(data):
+        names.append(data[at + 4:at + 8])
+        at += 12 + struct.unpack(">I", data[at:at + 4])[0]
+    return names
+
+
+def mended(data):
+    """A PNG's bytes with the check sum of each chunk made right."""
+    at, made = 8, data[:8]
+    while at + 12 <= len(data):
+        end = at + 8 + struct.unpack(">I", data[at:at + 4])[0]
+        if end + 4 > len(data):
+            break
+        made, at = made + chunk(data[at + 4:at + 8], data[at + 8:end]), end + 4
+    return made + data[at:]
+
+
+def raw_png(size, depth, colour, rows, *extra, laced=0):
+    """A PNG of any kind, whole or not. Rows that are a zlib stream already are taken as they are."""
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", *size, depth, colour, 0, 0, laced)) \
+        + b"".join(extra) + chunk(b"IDAT", rows if rows[:1] == b"\x78" else zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def png(shade, size=(4, 3), extra=b""):
     """A grey PNG whose first pixel has this shade and no two rows are alike, with a note before its end."""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = rows or b"".join(b"\0" + bytes((shade + 5 * x + 11 * y) % 256 for x in range(size[0]))
-                            for y in range(size[1]))
-    note = chunk(b"tEXt", b"Comment\0" + extra) if extra else b""
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", *size, 8, 0, 0, 0, 0)) + note \
-        + chunk(b"IDAT", rows if rows[:1] == b"\x78" else zlib.compress(rows)) + chunk(b"IEND", b"")
+    rows = b"".join(b"\0" + bytes((shade + 5 * x + 11 * y) % 256 for x in range(size[0])) for y in range(size[1]))
+    return raw_png(size, 8, 0, rows, *([chunk(b"tEXt", b"Comment\0" + extra)] if extra else []))
 
 
 # A reviewer that sees what the real one sees: the pictures and the prompt. The picture after the change is the lighter
 # one, so it can say what a test wants of "after" without being told which that is. It logs what it was given.
 REVIEWER = textwrap.dedent('''\
-    import json, os, re, subprocess, sys, time, zlib
+    import json, os, re, subprocess, sys, time
+    from PIL import Image
     args, prompt, want = sys.argv[1:], sys.stdin.read(), json.loads(os.environ["FAKE_WANT"])
     room = args[args.index("-C") + 1]
     files = [args[k + 1] for k, a in enumerate(args) if a == "-i"]
     shade = {}
     for f in files:
-        data = open(f, "rb").read()
-        at = data.index(b"IDAT")
-        shade[os.path.basename(f)] = zlib.decompress(data[at + 4:-16])[1]
+        with Image.open(f) as picture:
+            shade[os.path.basename(f)] = picture.convert("RGB").getpixel((0, 0))[0]
     with open(os.environ["FAKE_LOG"], "a") as log:
         log.write(json.dumps({"argv": args, "prompt": prompt, "room": sorted(os.listdir(room)), "shade": shade,
                               "bytes": {f: open(os.path.join(room, f), "rb").read().hex() for f in os.listdir(room)},
@@ -124,6 +153,10 @@ class Passes(unittest.TestCase):
                                          "--before", self.dir / "before", "--after", self.dir / "after", *args)
         return self.code
 
+    def told(self, *lines):
+        """Runs whose reviewer is not started and says this, where a test needs many of them."""
+        return unittest.mock.patch.object(ep, "ask_reviewer", return_value=("\n".join(lines), None))
+
     def status(self):
         code, said = self.call("--status")
         return code, said.splitlines()[0].split(": ", 1)[1].split(";")[0], said
@@ -153,7 +186,7 @@ class Passes(unittest.TestCase):
         names = sorted([f"pair-1-{s}.png" for s in "ab"] + [f"pair-2-{s}-{k}.png" for s in "ab" for k in range(1, 9)])
         self.assertEqual(given["room"], names)
         for name, data in given["bytes"].items():
-            self.assertNotIn(b"tEXt", bytes.fromhex(data), name)
+            self.assertEqual(chunks(bytes.fromhex(data)), [b"IHDR", b"IDAT", b"IEND"], name)
         self.assertEqual(given["cwd"], given["argv"][given["argv"].index("-C") + 1])
         self.assertFalse(Path(given["cwd"]).is_relative_to(ROOT))
         newer = self.record("1-try-1")["after_is"]
@@ -161,9 +194,8 @@ class Passes(unittest.TestCase):
             for side in "ab":
                 folder = self.dir / ("after" if side == newer[n - 1] else "before")
                 for k in ("",) if n == 1 else [f"-{k}" for k in range(1, 9)]:
-                    source = (folder / f"{stem}{k}.png").read_bytes()
-                    self.assertEqual(bytes.fromhex(given["bytes"][f"pair-{n}-{side}{k}.png"]),
-                                     source[:33] + source[source.index(b"IDAT") - 4:], (n, side, k))
+                    self.assertEqual(pixels(bytes.fromhex(given["bytes"][f"pair-{n}-{side}{k}.png"])),
+                                     pixels((folder / f"{stem}{k}.png").read_bytes()), (n, side, k))
         self.assertEqual([given["shade"][f"pair-2-{newer[1]}-{k}.png"] for k in range(1, 9)], list(range(201, 209)))
         self.assertEqual(given["shade"][f"pair-1-{newer[0]}.png"], 200)
         argv = given["argv"]
@@ -185,7 +217,6 @@ class Passes(unittest.TestCase):
             "no picture": lambda: [(self.dir / f / "reef-660s.png").unlink() for f in ("before", "after")],
             "exactly 8": lambda: [change(f"{f}/fish-1s-{k}.png", whole) for f in ("before", "after") for k in (1, 2)],
             "one size": lambda: change(away, png(200, (5, 3))),
-            "no PNG": lambda: change(away, b"GIF89a"),
             "no whole PNG": lambda: change(away, whole[:-20]),
             "plain file": lambda: [(self.dir / away).unlink(), (self.dir / away).symlink_to(self.dir / "x")],
             "no plain folder": lambda: [(self.dir / "after").rename(self.dir / "other"),
@@ -199,29 +230,72 @@ class Passes(unittest.TestCase):
                 act()
                 self.assertEqual(self.go(1), 2)
                 self.assertIn(why, self.said)
-        broken = bytearray(whole)
-        broken[29] ^= 1  # in the check sum of its head
-        short = whole.replace(struct.pack(">II", 4, 3), struct.pack(">II", 4, 9))
-        head = short.index(b"IHDR")
-        short = short[:head + 17] + struct.pack(">I", zlib.crc32(short[head:head + 17])) + short[head + 21:]
-        stream = zlib.compress(pixels(whole))
-        wrong = b"".join(b"\5" + bytes([200] * 4) for _ in range(3))
-        for at, value in ((24, 16), (25, 3), (26, 1), (27, 1), (28, 1)):  # depth, palette, packing, filters, interlace
-            other = bytearray(whole)
-            other[at] = value
-            other[29:33] = struct.pack(">I", zlib.crc32(other[12:29]))
-            self.shoot("reef-660s")
-            change(away, bytes(other))
-            self.assertEqual(self.go(1), 2, at)
-            self.assertIn("not a plain 8 bit", self.said)
-        twice = whole[:33] + whole[8:]
-        for data in (bytes(broken), short, twice, png(200, rows=stream[:-4]), png(200, rows=wrong)):
-            self.shoot("reef-660s")
-            change(away, data)
-            self.assertEqual(self.go(1), 2)
-            self.assertIn("no whole PNG", self.said)
         self.assertFalse(self.log.exists())
         self.assertFalse(self.records.exists())
+
+    def test_what_cannot_be_drawn_is_refused_and_every_still_png_is_shown_as_it_is(self):
+        path, one = self.dir / "one.png", (1, 1)
+        whole = png(200)
+        crc = bytearray(whole)
+        crc[-14] ^= 1
+        moves = io.BytesIO()
+        Image.new("L", one).save(moves, "PNG", save_all=True, append_images=[Image.new("L", one, 9)])
+        for why, data in {
+            "another kind of file": b"GIF89a", **{f"cut at {k}": whole[:k] for k in range(len(whole))},
+            "more after its end": whole + b"junk", "two in one": whole + whole, "a wrong check sum": bytes(crc),
+            "no width": raw_png((0, 1), 8, 0, b"\0"), "too few rows": raw_png((1, 3), 8, 0, b"\0\7"),
+            "no end of its rows": raw_png(one, 8, 0, zlib.compress(b"\0\7")[:-4]),
+            "an unknown filter": raw_png(one, 8, 0, b"\5\0"), "an unknown colour": raw_png(one, 8, 5, b"\0\0"),
+            "no palette": raw_png(one, 8, 3, b"\0\0"), "too large": raw_png((7681, 4320), 1, 0, bytes(4320 * 962)),
+            "it moves": moves.getvalue(),
+        }.items():
+            with self.subTest(why):
+                path.write_bytes(data)
+                with self.assertRaises(ep.Refused):
+                    ep.plain_png(path)
+        # Damage of any kind, with its check sums made right again, is refused or shown and never ends the run.
+        draw, laced = random.Random(5), raw_png((3, 2), 8, 0, b"\0\1\0\3\0\2\0\4\5\6", laced=1)
+        few = raw_png((9, 2), 1, 3, b"\0\1\0" * 2, chunk(b"PLTE", b"\1\2\3\4\5\6"))
+        shown = 0
+        for _ in range(4000):
+            data = bytearray(draw.choice((whole, laced, few)))
+            for _ in range(draw.randint(1, 3)):
+                data[draw.randrange(8, len(data))] = draw.choice((0, 1, 255, draw.randrange(256)))
+            path.write_bytes(mended(bytes(data)))
+            with contextlib.suppress(ep.Refused), warnings.catch_warnings(action="ignore"):
+                shown += bool(ep.plain_png(path))
+        self.assertTrue(0 < shown < 4000)
+        palette = chunk(b"PLTE", b"\1\2\3\4\5\6")
+        for why, (data, seen) in {
+            "clear grey": (raw_png(one, 8, 0, b"\0\7", chunk(b"tRNS", b"\0\7")), (7, 7, 7, 0)),
+            "clear colour": (raw_png(one, 8, 2, b"\0\7\7\7", chunk(b"tRNS", b"\0\7" * 3)), (7, 7, 7, 0)),
+            "palette": (raw_png(one, 8, 3, b"\0\1", palette), (4, 5, 6, 255)),
+            "clear palette": (raw_png(one, 8, 3, b"\0\1", palette, chunk(b"tRNS", b"\xff\x40")), (4, 5, 6, 64)),
+            "one bit": (raw_png(one, 1, 0, b"\0\x80"), (255, 255, 255, 255)),
+            "grey and clear": (raw_png(one, 8, 4, b"\0\7\x40"), (7, 7, 7, 64)),
+            "16 bit grey": (raw_png(one, 16, 0, b"\0\x80\x10"), (128, 128, 128, 255)),
+            "16 bit colour": (raw_png(one, 16, 2, b"\0\x80\x10\x40\0\0\0"), (128, 64, 0, 255)),
+        }.items():
+            with self.subTest(why):
+                path.write_bytes(data)
+                size, plain = ep.plain_png(path)
+                self.assertEqual((size, pixels(plain)), (one, (one, bytes(seen))))
+        # Three by two, interlaced: the first row in passes 1, 4 and 6, the second in pass 7.
+        rows = b"\0\1" + b"\0\3" + b"\0\2" + b"\0\4\5\6"
+        path.write_bytes(raw_png((3, 2), 8, 0, rows, laced=1))
+        self.assertEqual(pixels(ep.plain_png(path)[1])[1][::4], b"\1\2\3\4\5\6")
+        path.write_bytes(raw_png((3, 2), 8, 0, rows[:-4], laced=1))
+        self.assertRaises(ep.Refused, ep.plain_png, path)
+        noted = io.BytesIO()
+        Image.new("RGB", one).save(noted, "PNG", dpi=(72, 72), icc_profile=b"profile", exif=b"Exif\0\0MM")
+        path.write_bytes(noted.getvalue())
+        self.assertEqual(chunks(ep.plain_png(path)[1]), [b"IHDR", b"IDAT", b"IEND"])
+
+    def test_without_pillow_it_says_what_to_install(self):
+        with unittest.mock.patch.dict(sys.modules, {"PIL": None}):
+            self.assertEqual(self.go(1), 2)
+            self.assertIn("pip install pillow", self.said)
+            self.assertEqual(self.status()[1], "needs 3")
 
     def test_half_an_answer_is_no_verdict(self):
         self.shoot("reef-660s", "turtle-346s")
@@ -351,9 +425,10 @@ class Passes(unittest.TestCase):
         self.go(1, new=[(1, "both", "flat sand"), (1, "after", "a hard shade")])
         for n in range(2, 4):
             self.assertEqual(self.go(n), 0, self.said)
-        for n in range(4, 9):
-            for _ in range(3):
-                self.assertEqual(self.go(n, ("equal",), "--closes", 1), 1, self.said)
+        with self.told("PAIR 1: equal", "GAP 1: seen in both", "GAP 2: seen in both", "NEW GAPS:", "none", "END"):
+            for n in range(4, 9):
+                for _ in range(3):
+                    self.assertEqual(self.go(n, ("equal",), "--closes", 1), 1, self.said)
         self.assertEqual(self.go(9), 2)
         self.assertEqual(self.status()[:2], (1, "file"))
         self.assertIn("(drift gpu gap 2)", self.status()[2])
@@ -378,9 +453,10 @@ class Passes(unittest.TestCase):
             self.assertEqual(self.status()[:2], (1, "file"))
 
     def test_eight_spent_passes_leave_something_to_file(self):
-        for n in range(1, 9):
-            for _ in range(3):
-                self.go(n, ("equal",))
+        with self.told("PAIR 1: equal", "NEW GAPS:", "none", "END"):
+            for n in range(1, 9):
+                for _ in range(3):
+                    self.assertEqual(self.go(n), 1, self.said)
         self.assertEqual(self.status()[1], "file")
         self.assertIn("only 0 of 8 passes", self.status()[2])
 

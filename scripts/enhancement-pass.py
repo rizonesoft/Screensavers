@@ -18,6 +18,7 @@ import contextlib
 import datetime
 import functools
 import importlib.util
+import io
 import json
 import os
 import random
@@ -65,46 +66,63 @@ def dispatcher():
 
 # Pictures
 
+def is_whole(data):
+    """Whether a PNG that Pillow decoded ends where its last chunk does and carries every row its head promises:
+    Pillow draws the missing ones black."""
+    at, stream, kind = 8, [], b""
+    while at + 12 <= len(data) and kind != b"IEND":
+        length, kind = struct.unpack(">I4s", data[at:at + 8])
+        if kind == b"IHDR":
+            width, height, depth, colour, _, _, interlaced = struct.unpack(">IIBBBBB", data[at + 8:at + 21])
+        elif kind == b"IDAT":
+            stream.append(data[at + 8:at + 8 + length])
+        at += 12 + length
+    bits = depth * {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colour]
+    steps = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) \
+        if interlaced else ((0, 0, 1, 1),)
+    parts = [((width - x + dx - 1) // dx, (height - y + dy - 1) // dy) for x, y, dx, dy in steps]
+    need = sum(high * (1 + (wide * bits + 7) // 8) for wide, high in parts if wide > 0 and high > 0)
+    inflate = zlib.decompressobj()
+    return len(inflate.decompress(b"".join(stream), need + 1)) >= need and inflate.eof \
+        and kind == b"IEND" and at == len(data)
+
+
 def plain_png(path):
-    """The size of a whole PNG and its bytes without anything but the picture: no text, time, colour profile or tail."""
+    """The size of a picture and a new PNG of its pixels alone: whatever else the file held stays behind.
+
+    Pillow decodes it whole, as for the project's other picture tools, so what it cannot draw never reaches a
+    reviewer, and any still PNG it can draw does, with its transparency, at 8 bits a sample."""
+    try:
+        from PIL import Image
+    except ImportError:
+        raise Refused("it needs Pillow (python3 -m pip install pillow) to read the pictures") from None
     if path.is_symlink() or not path.is_file():
         raise Refused(f"{path} is not a plain file")
     if path.stat().st_size > MAX_PICTURE:
         raise Refused(f"{path} is larger than {MAX_PICTURE} bytes")
     data = path.read_bytes()
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise Refused(f"{path} is no PNG")
-    at, kept, pixels, size, samples, ended = 8, [data[:8]], [], None, 0, False
-    while at + 12 <= len(data) and not ended:
-        length, kind = struct.unpack(">I4s", data[at:at + 8])
-        chunk = data[at:at + 12 + length]
-        if len(chunk) != 12 + length or zlib.crc32(chunk[4:-4]) != struct.unpack(">I", chunk[-4:])[0]:
-            break
-        if (kind == b"IHDR") != (at == 8 and length == 13):
-            break
-        if kind == b"IHDR":
-            width, height, depth, colour, *rest = struct.unpack(">IIBBBBB", chunk[8:-4])
-            size, samples = (width, height), {0: 1, 2: 3, 4: 2, 6: 4}.get(colour)
-            # What this project's own tools write, and nothing that needs a further chunk to be understood.
-            if depth != 8 or not samples or any(rest) or width * height > 7680 * 4320:
-                raise Refused(f"{path} is not a plain 8 bit grey or colour PNG of at most 7680 x 4320")
-        if kind == b"IDAT":
-            pixels.append(chunk[8:-4])
-        if kind in (b"IHDR", b"IDAT", b"IEND"):
-            kept.append(chunk)
-        at, ended = at + 12 + length, kind == b"IEND"
-    if ended and size:
-        row = 1 + size[0] * samples
-        most = size[1] * row
-        try:
-            inflate = zlib.decompressobj()
-            rows = inflate.decompress(b"".join(pixels), most + 1)
-            # A whole stream ends in its check sum, and each row begins with one of PNG's five filters.
-            if most and inflate.eof and len(rows) == most and max(rows[::row]) < 5:
-                return size, b"".join(kept)
-        except zlib.error:
-            pass
-    raise Refused(f"{path} is no whole PNG")
+    try:
+        with Image.open(io.BytesIO(data), formats=["PNG"]) as picture:
+            if picture.width * picture.height > 7680 * 4320 or getattr(picture, "n_frames", 1) != 1:
+                raise Refused(f"{path} is larger than 7680 x 4320 or moves")
+            picture.verify()  # every check sum
+        with Image.open(io.BytesIO(data), formats=["PNG"]) as picture:
+            picture.load()
+            # Faults Pillow lets pass: a lost end, lost rows, and colours of a palette that is not there.
+            if not is_whole(data) or (
+                    picture.mode == "P" and picture.palette is None):
+                raise ValueError("its end, a row or its palette is missing")
+            clear = "transparency" in picture.info or picture.mode in ("LA", "PA", "RGBA")
+            if picture.mode.startswith("I"):  # 16 bit grey: its upper 8 bits, as Pillow itself does for 16 bit colour
+                picture = picture.convert("I").point(lambda value: value / 256).convert("L")
+            pixels = picture.convert("RGBA" if clear else "RGB")
+    except Refused:
+        raise
+    except Exception as why:  # noqa: BLE001 (a damaged picture can make the decoder raise anything)
+        raise Refused(f"{path} is no whole PNG ({why})") from None
+    plain = io.BytesIO()
+    Image.frombytes(pixels.mode, pixels.size, pixels.tobytes()).save(plain, "PNG")
+    return pixels.size, plain.getvalue()
 
 
 def find_pairs(before, after):
