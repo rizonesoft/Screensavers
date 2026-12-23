@@ -63,15 +63,15 @@ def worst(one, other):
 class Browsers(unittest.TestCase):
     def test_each_state_is_drawn_in_the_browser_the_table_names(self):
         """The checker is given two browsers that only write down what they were asked to draw."""
+        play = MagicMock()
+        firefox, chromium = play.firefox.launch.return_value, play.chromium.launch.return_value
         for table in (preview.IN_FIREFOX, set()):
-            asked, play = {}, MagicMock()
-            play.firefox.launch.return_value, play.chromium.launch.return_value = "firefox", "chromium"
             with self.subTest(table), patch("playwright.sync_api.sync_playwright") as start, \
                     patch.object(preview, "IN_FIREFOX", table), \
-                    patch.object(preview, "_draw_in", lambda who, size, states: asked.update(dict.fromkeys(states, who)) or dict.fromkeys(states, who)):
+                    patch.object(preview, "_draw_in", lambda browser, size, states: dict.fromkeys(states, browser)):
                 start.return_value.__enter__.return_value = play
                 made = preview.draw((960, 540), states=preview.LIVING)
-                self.assertEqual(asked, {state: "firefox" if row[2] in table else "chromium" for state, row in preview.LIVING.items()})
+                self.assertEqual(made, {state: firefox if row[2] in table else chromium for state, row in preview.LIVING.items()})
                 self.assertEqual(list(made), list(preview.LIVING))
         self.assertEqual({row[2] for row in STATES.values()} & preview.IN_FIREFOX, {"auroraLive=1"})
         self.assertEqual(len(preview.STATES), 22)
