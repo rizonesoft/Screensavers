@@ -82,6 +82,7 @@ What may be made better on the way: the operator, 2026-12-22, "The runner itself
 | 34 | §34 | Ten hours of the dive without a repeat | §13, §28, §32, §33, T04 §2 | [ ] |
 
 ## 1. The dive proved in the design page
+> **Started:** 2026-12-23T08:09Z
 
 The dive is in `design/screensavers.html` behind `driftLive`. Its sixteen pictures in `docs/design-log/drift-dive/` (`drift-dive-<seconds>.png`, 960 x 540) were drawn on 2026-12-22 by `draw` of `design/check_preview.py`, in Chromium with its software renderer, seed 12345. This section makes them the reference frames the painters are held to, and proves that a check can fail. It changes no look.
 
