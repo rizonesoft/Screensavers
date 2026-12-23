@@ -18,6 +18,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      commit: ${{ steps.built.outputs.commit }}
     env:
       SITE: 1
     steps:
@@ -35,7 +37,8 @@ jobs:
       - name: A compiler for the engine
         run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld && echo CLANG=clang-18 >> "$GITHUB_ENV"
       - name: Build
-        run: python3 tools/website.py --out build/site
+        id: built
+        run: python3 tools/website.py --out build/site && echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: The savers are the program's, and none flashes
         run: python3 -m unittest -v tests.test_site
       - name: Browsers
@@ -59,14 +62,24 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
+      - name: Is this still the newest commit?   # An older one does not go in front of what comes after it.
+        id: newest
+        run: |
+          now=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          test -n "$now"
+          if [ "$now" = "${{ needs.build.outputs.commit }}" ]; then echo yes=1 >> "$GITHUB_OUTPUT"; else echo "::notice::main is at $now, whose own run publishes"; fi
       - id: publish
+        if: steps.newest.outputs.yes
         uses: actions/deploy-pages@v5
       - uses: actions/checkout@v7
+        if: steps.newest.outputs.yes
         with:
-          ref: main
+          ref: ${{ needs.build.outputs.commit }}
           persist-credentials: false
       - uses: actions/download-artifact@v8
+        if: steps.newest.outputs.yes
         with:
           name: github-pages
       - name: Read every file back
+        if: steps.newest.outputs.yes
         run: mkdir -p build/site && tar -xf artifact.tar -C build/site && python3 tools/drift.py --built build/site --live-only --wait 900

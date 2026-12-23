@@ -91,7 +91,7 @@ def card(number, name, title, line):
 
 def addresses(facts):
     """The family's addresses go into every page, so a list with a broken one builds nothing."""
-    wrong = [m.get("name", "?") for m in facts["links"] if not ADDRESS.fullmatch(m.get("repository") or "") or (m.get("site") and not ADDRESS.fullmatch(m["site"]))]
+    wrong = [m.get("name", "?") for m in facts["links"] if not ADDRESS.fullmatch(m.get("repository") or "") or not ADDRESS.fullmatch(m.get("site") or "") and (m.get("site") or m.get("header"))]
     if wrong or not facts["links"]:
         raise Refused(f"family.json: no https address for {', '.join(wrong) or 'anybody'}")
 

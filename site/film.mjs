@@ -10,7 +10,8 @@ if (!engine.open(saver, seed, 60)) throw Error('the saver does not open');
 for (let i = 0; i < frames; i++) {
   const ms = i * 1000 / rate;
   wall(ms);
-  if (engine.tick(Math.floor(ms * 1000)) !== 1 && !i) throw Error('no first picture');
+  const said = engine.tick(Math.floor(ms * 1000));
+  if (said === 2 || !said && !i) throw Error(`picture ${i} is refused`);
   const picture = new Uint8Array(engine.memory.buffer, engine.pixels(), width * height * 4);
   for (let at = 0; at < picture.length;) at += writeSync(1, picture, at);
 }

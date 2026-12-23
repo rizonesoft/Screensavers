@@ -12,6 +12,6 @@
 .about .why{font-size:var(--small);color:var(--mut)}.about .why:empty{display:none}.off{color:var(--ink2);margin:0 0 var(--s5)}
 @media(scripting:none){.play,.set label,#reset{display:none}}
 #full{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--dark);overflow:hidden;cursor:none}
-#full canvas{display:block;width:100%;height:100%}#full p{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);margin:0;padding:var(--s2) var(--s4);border-radius:var(--round);background:var(--veil);color:var(--on-dark);font-size:var(--text);opacity:0;pointer-events:none;width:max-content;max-width:90vw}
-#full.new p{opacity:1}
+.view{position:relative;width:100%;height:100%;background:var(--dark)}.view img,.view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.view canvas{opacity:0}.view.moving canvas{opacity:1}#full p{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);margin:0;padding:var(--s2) var(--s4);border-radius:var(--round);background:var(--veil);color:var(--on-dark);font-size:var(--text);opacity:0;pointer-events:none;width:max-content;max-width:90vw}
+#full.new p,.view.still p{opacity:1}
 @media(prefers-reduced-motion:no-preference){.stage canvas{transition:opacity .4s}#full p{transition:opacity .6s}}

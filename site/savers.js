@@ -1,7 +1,7 @@
 /* The six panels. One saver runs at a time, in one worker, and only while it can be seen and may move. */
 (() => {
-  const PANEL = [640, 360], FULL = 1280 * 720, LONGEST = 1280, LOW = .2, SILENT = 15000, BLUE = '#248cff';
-  const main = document.getElementById('main'), files = JSON.parse(main.dataset.files), full = document.getElementById('full');
+  const PANEL = [640, 360], FULL = 1280 * 720, LONGEST = 1280, LOW = .2, SILENT = 15000, GAP = 29, BLUE = '#248cff';
+  const main = document.getElementById('main'), files = JSON.parse(main.dataset.files), full = document.getElementById('full'), view = full.querySelector('.view'), big = view.querySelector('canvas');
   const cards = [...document.querySelectorAll('.saver')].map(box => ({
     box, id: +box.dataset.saver, stage: box.querySelector('.stage'), canvas: box.querySelector('.stage canvas'),
     play: box.querySelector('.play'), why: box.querySelector('.why'), title: box.querySelector('h2').textContent, seen: 0,
@@ -17,20 +17,21 @@
 
   let card = null;          // the saver that has the engine
   let chosen = null;        // the one a reader asked for; without one, the panel that is most in view
-  let asked = false;        // Play or a full screen was pressed, which a wish for less movement does not hold back
+  let asked = null;         // the one whose Play or full screen was pressed: a wish for less movement does not hold that one back
   let paused = false, low = false, broken = '';
-  let worker = null, turn = 0, waiting = 0, since = 0, shown = 0, fresh = true, redraw = false, size = PANEL;
-  const wide = () => full.open;
+  let worker = null, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, size = PANEL;
+  const wide = () => full.open, hint = view.querySelector('p');
 
   const rest = () => broken ? broken
     : document.hidden ? 'It rests while this tab is hidden.'
     : !wide() && !(card?.seen > 0) ? 'It rests out of view.'
     : low ? 'It rests: your battery is low.'
     : paused ? 'Paused.'
-    : calm.matches && !asked ? 'It rests, because you asked for less movement. Press Play to see it move.' : '';
+    : calm.matches && asked !== card ? 'It rests, because you asked for less movement. Press Play to see it move.' : '';
 
   const end = why => {
     worker?.terminate();
+    clearTimeout(waiting);
     worker = null; waiting = 0; broken = why; fresh = true;
     if (wide()) leave();
     say();
@@ -53,28 +54,33 @@
       if (c.why.textContent !== text) c.why.textContent = text;
       if (c !== card || broken) c.box.classList.remove('moving');
     }
+    hint.textContent = why || 'A key, a click or a touch brings you back';
+    view.classList.toggle('still', !!why);
+    next();
   }
 
-  function pick(next) {
-    if (next === card) return say();
-    card = next; fresh = true;
+  function pick(to) {
+    if (to === card) return say();
+    card = to; fresh = true;
     turn++;                 // an answer for the saver before this one is not shown
     say();
   }
   const most = () => {
-    if (chosen && !(chosen.seen > 0) && !wide()) chosen = null, asked = false;
+    if (chosen && !(chosen.seen > 0) && !wide()) chosen = asked = null;
     if (wide()) return;
     pick(chosen ?? cards.reduce((a, b) => b.seen > a.seen + .01 ? b : a));
   };
 
   function answered({data}) {
+    clearTimeout(waiting);
     waiting = 0;
+    next();
     if (data.error) return end(data.error === 'memory' ? 'The savers stay still: this device has no memory left for them.' : 'The savers stay still: the engine could not be loaded.');
     if (data.wait || data.turn !== turn) return;
-    const begin = performance.now(), canvas = wide() ? full.firstElementChild : card.canvas;
+    const begin = performance.now(), canvas = wide() ? big : card.canvas;
     if (canvas.width !== data.width || canvas.height !== data.height) canvas.width = data.width, canvas.height = data.height;
     canvas.getContext('2d', {alpha: false}).putImageData(new ImageData(data.pixels, data.width, data.height), 0, 0);
-    card.box.classList.add('moving');
+    (wide() ? view : card.box).classList.add('moving');
     Object.assign(main.dataset, {frames: +(main.dataset.frames ?? 0) + 1, level: data.level, elapsed: Math.round(data.elapsed / 1000), size: `${data.width}x${data.height}`});
     shown = performance.now() - begin;
   }
@@ -84,18 +90,20 @@
     if (!worker) start();
     const first = !worker.told;
     worker.told = true;
-    fresh = redraw = false; waiting = since = now;
+    fresh = redraw = false; since = now;
+    waiting = setTimeout(() => end('The savers stay still: the engine stopped answering.'), SILENT);
     worker.postMessage({turn, now, open, engine: first && files.engine, saver: card.id, seed: 1 + Math.floor(Math.random() * 0xfffffffe), width: size[0], height: size[1],
       colour: parseInt(colour.value.slice(1), 16), hours: +hours.checked, shown,
       wall: [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()]});
   }
 
+  // The page asks thirty times a second at most, and nothing is awake while the saver rests or a picture is on its way.
+  const due = () => card && !broken && !waiting && (!rest() || redraw && !document.hidden && (wide() || card.seen > 0));
+  const next = () => { if (!loop && due()) loop = requestAnimationFrame(frame); };
   function frame(now) {
-    requestAnimationFrame(frame);
-    if (waiting && now - since > SILENT) return end('The savers stay still: the engine stopped answering.');
-    if (waiting || !card || broken) return;
-    const visible = !document.hidden && (wide() || card.seen > 0);
-    if (!rest() || redraw && visible) ask(now);
+    loop = 0;
+    if (!due()) return;
+    if (now - since >= GAP || fresh || redraw) ask(now); else next();
   }
 
   function measure() {
@@ -103,17 +111,19 @@
     const w = innerWidth * devicePixelRatio, h = innerHeight * devicePixelRatio, fit = Math.min(1, Math.sqrt(FULL / (w * h)), LONGEST / Math.max(w, h));
     return size = [Math.max(1, Math.floor(w * fit)), Math.max(1, Math.floor(h * fit))];
   }
-  const changed = () => { measure(); redraw = !fresh; say(); };
+  const changed = () => { measure(); say(); };     // a saver at rest keeps its last picture at any size
 
   async function fill(c) {
     if (broken) return;
-    chosen = c; asked = true; paused = false;
+    chosen = asked = c; paused = false;
+    view.classList.remove('moving');           // the still picture, until there is one of this saver
+    view.querySelector('img').src = c.box.querySelector('img').src;
     full.showModal();
     full.setAttribute('aria-label', `${c.title}, full screen`);
     pick(c); changed();
     full.classList.add('new');
     setTimeout(() => full.classList.remove('new'), 3500);
-    try { await full.requestFullscreen({navigationUI: 'hide'}); } catch {}     // refused, as on an iPhone: it fills the window
+    try { await view.requestFullscreen({navigationUI: 'hide'}); } catch {}     // refused, as on an iPhone: it fills the window
   }
   function leave() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -121,14 +131,14 @@
   }
   full.addEventListener('close', () => { leave(); changed(); most(); });
   full.addEventListener('click', leave);     // the whole press: with half of it, the other half would fall on the panel behind
-  full.addEventListener('keydown', event => { event.preventDefault(); leave(); });
+  document.addEventListener('keydown', event => { if (wide()) event.preventDefault(), leave(); });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); else changed(); });
 
   for (const c of cards) {
     c.stage.addEventListener('click', () => fill(c));
     c.play.addEventListener('click', () => {
       if (c === card && !rest()) paused = true;
-      else { chosen = c; asked = true; paused = false; pick(c); }
+      else { chosen = asked = c; paused = false; pick(c); }
       say();
     });
   }
@@ -139,13 +149,13 @@
   cards.forEach(c => look.observe(c.stage));
 
   // A new setting shows at once, with one picture when the saver rests.
-  const set = control => { keep(); chosen = cards.find(c => c.box.contains(control)); pick(chosen); redraw = true; };
+  const set = control => { keep(); chosen = cards.find(c => c.box.contains(control)); redraw = true; pick(chosen); };
   colour.addEventListener('input', () => set(colour));
   document.getElementById('reset').addEventListener('click', () => { colour.value = BLUE; set(colour); });
   hours.addEventListener('change', () => set(hours));
   addEventListener('resize', changed);
   document.addEventListener('visibilitychange', say);
-  calm.addEventListener('change', () => { asked = false; say(); });
+  calm.addEventListener('change', () => { asked = null; say(); });
   navigator.getBattery?.().then(battery => {
     const read = () => { low = !battery.charging && battery.level <= LOW; say(); };
     battery.addEventListener('levelchange', read);
@@ -153,5 +163,4 @@
     read();
   }).catch(() => {});
   if (typeof WebAssembly !== 'object' || typeof Worker !== 'function') end('The savers stay still: this browser cannot run the engine.');
-  requestAnimationFrame(frame);
 })();

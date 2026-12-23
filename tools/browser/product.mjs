@@ -29,14 +29,21 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   }, where);
   const apart = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
   const says = (page, text, what) => page.waitForFunction(t => [...document.querySelectorAll('.why')].some(w => w.textContent.includes(t)), text, {timeout: 25000}).catch(() => say(`${engine}: ${what}: the page does not say "${text}"`));
+  const filled = async (page, what) => {
+    await page.waitForFunction(() => document.getElementById('full').open && document.querySelector('.view').classList.contains('moving') && document.getElementById('main').dataset.size !== '640x360', null, {timeout: 20000}).catch(() => say(`${engine}: ${what}: does not fill the screen`));
+    const [w, h] = (await page.evaluate(() => document.getElementById('main').dataset.size)).split('x').map(Number);
+    if (w * h > 1280 * 720 || Math.max(w, h) > 1280) say(`${engine}: ${what}: a full screen of ${w} x ${h}`);
+    return [w, h];
+  };
+  const left = (page, what) => page.waitForFunction(() => !document.getElementById('full').open && !document.fullscreenElement, null, {timeout: 5000}).catch(() => say(`${engine}: ${what}: is not left`));
   const stands = async (page, what) => {
-    if (!await page.evaluate(() => [...document.querySelectorAll('.stage img')].every(i => i.naturalWidth) && !document.querySelector('.moving'))) say(`${engine}: ${what}: a still picture is gone`);
+    if (!await page.evaluate(() => [...document.querySelectorAll('.stage img')].every(i => i.naturalWidth) && !document.querySelector('.saver.moving'))) say(`${engine}: ${what}: a still picture is gone`);
   };
 
   // Each starts by a pointer on Play, moves, fills the screen and is left again: by mouse and by keyboard.
   const {context, page} = await visit();
   await more(page, 'the first panel by itself', 3);
-  for (const [i, name] of NAMES.entries()) {
+  for (const name of NAMES) {
     const box = card(page, name), panel = `.saver[data-name=${name}] canvas`;
     await box.scrollIntoViewIfNeeded();
     if (await box.locator('.play').textContent() === 'Play') await box.locator('.play').click();
@@ -44,16 +51,17 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     const first = await look(page, panel);
     await more(page, name, await frames(page) + 25);
     if (!apart(first, await look(page, panel))) say(`${engine}: ${name} does not move`);
-    if (await page.evaluate(() => document.querySelectorAll('.moving').length) !== 1 || page.workers().length !== 1) say(`${engine}: ${name}: more than one saver is alive`);
+    if (await page.evaluate(() => document.querySelectorAll('.saver.moving').length) !== 1 || page.workers().length !== 1) say(`${engine}: ${name}: more than one saver is alive`);
     if (await page.evaluate(() => document.getElementById('main').dataset.size) !== '640x360') say(`${engine}: ${name}: a panel is not 640 x 360`);
-    if (i % 2) { await box.locator('.stage').focus(); await page.keyboard.press('Enter'); } else await box.locator('.stage').click();
-    await page.waitForFunction(() => document.getElementById('full').open && document.getElementById('main').dataset.size !== '640x360', null, {timeout: 20000}).catch(() => say(`${engine}: ${name} does not fill the screen`));
-    const [w, h] = (await page.evaluate(() => document.getElementById('main').dataset.size)).split('x').map(Number);
-    if (w * h > 1280 * 720 || Math.max(w, h) > 1280) say(`${engine}: ${name}: a full screen of ${w} x ${h}`);
-    if (!Math.max(...await look(page, '#full canvas').then(all => all.filter((_, k) => k % 4 < 3)))) say(`${engine}: ${name}: the full screen is black`);
-    if (shots && engine === 'chromium' && name === 'drift') await page.screenshot({path: join(shots, 'full.png')});
-    if (i % 2) await page.keyboard.press('a'); else await page.mouse.click(300, 300);
-    await page.waitForFunction(() => !document.getElementById('full').open && !document.fullscreenElement, null, {timeout: 5000}).catch(() => say(`${engine}: ${name} is not left`));
+    for (const way of ['mouse', 'keyboard']) {
+      if (way === 'keyboard') { await box.locator('.stage').focus(); await page.keyboard.press('Enter'); } else await box.locator('.stage').click();
+      await filled(page, `${name} by ${way}`);
+      if (engine !== 'webkit' && !await page.waitForFunction(() => document.fullscreenElement, null, {timeout: 5000}).catch(() => 0)) say(`${engine}: ${name} by ${way}: only the window is filled`);
+      if (!Math.max(...await look(page, '#full canvas').then(all => all.filter((_, k) => k % 4 < 3)))) say(`${engine}: ${name}: the full screen is black`);
+      if (shots && engine === 'chromium' && name === 'drift') await page.screenshot({path: join(shots, 'full.png')});
+      if (way === 'keyboard') await page.keyboard.press('a'); else await page.mouse.click(300, 300);
+      await left(page, `${name} by ${way}`);
+    }
   }
 
   // The settings are those of the program, show at once and are kept.
@@ -87,26 +95,38 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await hide(false); await more(page, 'the tab again', await frames(page) + 1);
   await context.close();
 
-  // A phone: by touch, upright.
-  if (engine !== 'firefox') {
-    const phone = await visit({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 3});
-    await more(phone.page, 'on a phone', 2);
-    await card(phone.page, 'silk').locator('.stage').tap();
-    await phone.page.waitForFunction(() => document.getElementById('full').open && document.getElementById('main').dataset.size !== '640x360', null, {timeout: 20000}).catch(() => say(`${engine}: a touch does not fill the screen`));
-    const [w, h] = (await phone.page.evaluate(() => document.getElementById('main').dataset.size)).split('x').map(Number);
-    if (h <= w || w * h > 1280 * 720) say(`${engine}: a phone held upright gets ${w} x ${h}`);
+  // A phone: by touch, upright, each of the six.
+  const phone = await visit({viewport: {width: 390, height: 844}, hasTouch: true, deviceScaleFactor: 3, ...(engine === 'firefox' ? {} : {isMobile: true})});
+  await more(phone.page, 'on a phone', 2);
+  for (const name of NAMES) {
+    await card(phone.page, name).locator('.stage').tap();
+    const [w, h] = await filled(phone.page, `${name} by touch`);
+    if (h <= w && await phone.page.evaluate(() => innerHeight > innerWidth)) say(`${engine}: a phone held upright gets ${w} x ${h}`);
     await phone.page.touchscreen.tap(200, 400);
-    await phone.page.waitForFunction(() => !document.getElementById('full').open, null, {timeout: 5000}).catch(() => say(`${engine}: a touch does not leave`));
-    await phone.context.close();
+    await left(phone.page, `${name} by touch`);
+    await phone.page.waitForTimeout(400);
+    if (await phone.page.evaluate(() => document.getElementById('full').open)) say(`${engine}: the touch that leaves ${name} opens it again`);
   }
+  await phone.context.close();
 
-  // Less movement: nothing moves until Play. A setting still shows.
-  const calm = await visit({reducedMotion: 'reduce'});
+  // Less movement: nothing moves until Play, and Play is for that saver alone. A setting still shows, once.
+  const calm = await visit({reducedMotion: 'reduce'}, page => page.addInitScript(() => {
+    window.woken = 0;
+    const real = requestAnimationFrame;
+    window.requestAnimationFrame = run => { window.woken++; return real(run); };
+  }));
   await still(calm.page, 'less movement');
-  if (await frames(calm.page)) say(`${engine}: less movement: it drew`);
+  if (await frames(calm.page) || await calm.page.evaluate(() => window.woken)) say(`${engine}: less movement: it is awake`);
   await says(calm.page, 'less movement', 'less movement');
-  await card(calm.page, 'silk').locator('.play').click();
+  await card(calm.page, 'glyphfall').locator('.play').click();
   await more(calm.page, 'Play with less movement', 2);
+  await calm.page.check('#hours');
+  await calm.page.waitForFunction(() => document.querySelector('.saver[data-name=clock]').classList.contains('moving'), null, {timeout: 10000}).catch(() => say(`${engine}: a setting does not show at rest`));
+  await still(calm.page, 'the saver that was not asked to move');
+  const [day, night] = [await look(calm.page, '.saver[data-name=clock] canvas'), await (async () => { await calm.page.uncheck('#hours'); await more(calm.page, '12 hours', await frames(calm.page) - 1); await calm.page.waitForTimeout(500); return look(calm.page, '.saver[data-name=clock] canvas'); })()];
+  if (!apart(day, night)) say(`${engine}: 24 hours look like 12`);
+  await calm.page.setViewportSize({width: 1000, height: 700});
+  await still(calm.page, 'another size at rest');
   await calm.context.close();
 
   // A battery at a fifth rests it, a plug starts it, and Play does not go over it.
@@ -118,6 +138,11 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await still(power.page, 'a low battery');
   await card(power.page, 'aurora').locator('.play').click();
   await still(power.page, 'Play on a low battery');
+  await card(power.page, 'drift').locator('.stage').click();
+  if (!await power.page.evaluate(() => { const i = document.querySelector('.view img'); return i.src.endsWith('/stills/drift.jpg') && getComputedStyle(document.querySelector('.view canvas')).opacity === '0' && document.querySelector('.view p').textContent.includes('battery'); })) say(`${engine}: a low battery fills the screen with nothing`);
+  await still(power.page, 'a full screen on a low battery');
+  await power.page.keyboard.press('Escape');
+  await left(power.page, 'a full screen on a low battery');
   const before = await frames(power.page);
   await power.page.evaluate(() => { window.battery.charging = true; window.battery.dispatchEvent(new Event('chargingchange')); });
   await more(power.page, 'a battery that charges', before + 1);
@@ -135,6 +160,7 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   // What can go wrong: the still pictures stay and the page says why.
   const wrong = {
     'no engine': [page => page.route('**/engine.wasm*', route => route.abort()), 'could not be loaded'],
+    'no WebAssembly': [page => page.addInitScript(() => { delete window.WebAssembly; }), 'cannot run the engine'],
     'a broken engine': [page => page.route('**/engine.wasm*', route => route.fulfill({body: 'no engine'})), 'could not be loaded'],
     'no memory': [page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('!engine.open(', '!!engine.open(')})), 'no memory'],
     'a worker that ends': [page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('const start =', 'if (engine.elapsed() > 5e5) return close();\n    const start =')})), 'stopped answering'],
@@ -153,6 +179,7 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await refused.page.waitForFunction(() => !document.getElementById('full').open, null, {timeout: 5000}).catch(() => say(`${engine}: a refused full screen is not left`));
   await refused.context.close();
   const bare = await visit({javaScriptEnabled: false});
-  if (!await bare.page.locator('noscript, .off').first().count() || await bare.page.locator('.stage img').count() !== 6) say(`${engine}: without scripts the six are not there`);
+  const pictures = await Promise.all(NAMES.map(async name => (await bare.context.request.get(`${address}/stills/${name}.jpg`)).headers()['content-type'] === 'image/jpeg' && await bare.page.locator(`.stage img[src="/stills/${name}.jpg"]`).isVisible()));
+  if (!await bare.page.locator('.off').isVisible() || pictures.includes(false)) say(`${engine}: without scripts the six are not there`);
   await bare.context.close();
 }

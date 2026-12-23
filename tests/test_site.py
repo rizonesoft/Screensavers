@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 CLANG = os.environ.get("CLANG") or next(filter(shutil.which, ("clang", "clang-19", "clang-18")), None)
 LINKER = CLANG and subprocess.run([CLANG, "-print-prog-name=wasm-ld"], capture_output=True, text=True, check=False).stdout.strip()
 # The website is built on Linux. The job that publishes it sets SITE, and there nothing is left out.
-HERE = "SITE" in os.environ or bool(sys.platform == "linux" and LINKER and shutil.which(LINKER) and shutil.which("node") and find_spec("markdown"))
+HERE = "SITE" in os.environ or bool(sys.platform == "linux" and LINKER and shutil.which(LINKER) and shutil.which("node") and find_spec("markdown") and find_spec("yaml"))
 
 
 def setUpModule():
@@ -31,6 +31,7 @@ if HERE:
     import check_flash
     import numpy as np
     import website
+    import yaml
     from common import shell
     from common.test_common import Drift, Pages  # noqa: F401  the tests of the site kit
 
@@ -43,7 +44,7 @@ if HERE:
             self.assertEqual([(name.lower(), int(at)) for name, at in listed][:6], [(row[0], i) for i, row in enumerate(website.SAVERS)])
 
         def test_an_address_that_is_none_builds_nothing(self):
-            for change in ({"site": "http://impossibleos.co/"}, {"site": "javascript:alert(1)"}, {"repository": None}, {"repository": 'https://x.co/"onload='}):
+            for change in ({"site": "http://impossibleos.co/"}, {"site": None}, {"site": "javascript:alert(1)"}, {"repository": None}, {"repository": 'https://x.co/"onload='}):
                 facts = json.loads(json.dumps(self.site.facts))
                 facts["links"][0] |= change
                 with self.subTest(change), self.assertRaises(shell.Refused):
@@ -138,40 +139,52 @@ if HERE:
             self.assertTrue(any("red" in f for f in self.film(5, (255, 0, 0), (90, 0, 0)).faults))
             self.assertTrue(self.film(5, (0, 0, 0), (255, 255, 255), .25).faults)
 
+        def test_a_flash_of_fine_stripes_is_found(self):
+            for colour in ((100, 100, 100), (90, 0, 0)):
+                seen = check_flash.Watch(30)
+                for i in range(31):
+                    frame = np.zeros((216, 384, 3), np.uint8)
+                    if i // 3 % 2:
+                        frame[:, np.arange(384) % 8 < 4] = colour
+                    seen.see(frame)
+                self.assertTrue(seen.faults, colour)
+
         def test_what_is_allowed_passes(self):
             self.assertEqual(self.film(2, (0, 0, 0), (255, 255, 255)).faults, [])
             self.assertEqual(self.film(5, (0, 0, 0), (60, 60, 60)).faults, [])  # under a tenth of full light
             self.assertEqual(self.film(5, (0, 0, 0), (255, 255, 255), .1).faults, [])  # a hundredth of the picture
 
     class Publishing(unittest.TestCase):
-        def jobs(self, text):
-            head, _, body = text.partition("\njobs:\n")
-            parts = re.split(r"^  ([\w-]+):\n", body, flags=re.M)[1:]
-            return head, dict(zip(parts[::2], parts[1::2]))
-
         def faults(self, text):
-            head, jobs = self.jobs(text)
-            found = [] if re.search(r"^permissions:\n  contents: read\n(?!  )", head, re.M) else ["the workflow gives more than reading"]
-            for name, job in jobs.items():
-                writes = re.findall(r"([\w-]+): write", job)
-                if name != "deploy" and (writes or "write-all" in job):
-                    found.append(f"{name} may write")
-                if name == "deploy" and (sorted(writes) != ["id-token", "pages"] or not re.search(r"^    needs: build$", job, re.M)):
-                    found.append("deploy has other rights, or does not wait for the build")
+            flow, found = yaml.safe_load(text), []
+            if flow.get("permissions") != {"contents": "read"}:
+                found.append("the workflow gives more than reading")
+            for name, job in flow["jobs"].items():
+                wanted = {"contents": "read", "pages": "write", "id-token": "write"} if name == "deploy" else flow.get("permissions")
+                if job.get("permissions", flow.get("permissions")) != wanted:
+                    found.append(f"{name} has other rights")
+            if flow["jobs"]["deploy"].get("needs") != "build":
+                found.append("deploy does not wait for the build")
+            steps = flow["jobs"]["deploy"]["steps"]
+            if "ls-remote" not in steps[0].get("run", "") or any(step.get("if") != "steps.newest.outputs.yes" for step in steps[1:]):
+                found.append("an older commit may be published")
             return found
 
         def test_only_the_publishing_job_writes(self):
             text = (ROOT / ".github/workflows/pages.yml").read_text()
             self.assertEqual(self.faults(text), [])
             for old, new in (("  contents: read\n", "  contents: write\n"), ("  build:\n", "  build:\n    permissions:\n      contents: write\n"),
-                             ("      pages: write\n", "      pages: write\n      contents: write\n"), ("    needs: build\n", "")):
+                             ("  build:\n", '  build:\n    permissions: {contents: "write"}\n'), ("  build:\n", "  build:\n    permissions: write-all\n"),
+                             ("      pages: write\n", "      pages: write\n      contents: write\n".replace("      contents: write", "      actions: write")),
+                             ("    needs: build\n", ""), ("        if: steps.newest.outputs.yes\n", "")):
+                self.assertIn(old, text)
                 self.assertTrue(self.faults(text.replace(old, new, 1)), new)
 
         def test_what_is_published_was_tested_and_is_read_back(self):
-            _, jobs = self.jobs((ROOT / ".github/workflows/pages.yml").read_text())
-            order = [jobs["build"].index(part) for part in ("tools/website.py --out build/site", "tests.test_site", "check.mjs build/site --all", "upload-pages-artifact")]
+            build, _, deploy = (ROOT / ".github/workflows/pages.yml").read_text().partition("\n  deploy:\n")
+            order = [build.index(part) for part in ("tools/website.py --out build/site", "tests.test_site", "check.mjs build/site --all", "upload-pages-artifact")]
             self.assertEqual(order, sorted(order))
-            self.assertIn("tools/drift.py --built build/site --live-only --wait", jobs["deploy"])
+            self.assertIn("tools/drift.py --built build/site --live-only --wait", deploy)
 
 
 if __name__ == "__main__":
