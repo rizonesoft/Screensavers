@@ -50,7 +50,7 @@ title: "TODO-03 -- Living scenes"
 | 14 | §14 | More kinds of life in Drift | -- | [x] |
 | 15 | §15 | Schools that behave like real schools | §4, §14 | [ ] |
 | 16 | §16 | A slow glide through the fjord | T02 §11 | [ ] |
-| 17 | §17 | Living Silk proved in the design page | -- | [ ] |
+| 17 | §17 | Living Silk proved in the design page | -- | [x] |
 | 18 | §18 | Silk in its true shape on every screen | §17, T01 §2 | [ ] |
 | 19 | §19 | Gusts of air through Silk on the CPU | §18 | [ ] |
 | 20 | §20 | Shade and slope light on the living Silk | §17, §19 | [ ] |
@@ -625,9 +625,12 @@ When Silk's painters first match this section's pictures, Silk goes through the 
 - [x] Prove the L key and `#living` in `tests/test_silk_living.py`. Done when: each sets `silkLive` to 1, L pressed again sets it to 0, and the page then equals the approved frame again. Compare actual page repaints for both activation routes and reversal at 38 seconds. Cheaper substitute: reading the script.
 - [x] Draw the living Silk in Firefox in `tests/test_silk_living.py`. Done when: all four states draw with zero WebGL errors. Compare every capture to the living references under unchanged Silk limits and reject the disabled effect. Cheaper substitute: Chromium alone.
 - [x] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry of 2026-12-20 names the browser, its renderer and each number above. Cheaper substitute: a sentence.
-- [ ] Commit: `design: living Silk proved in the page`
+- [x] Commit: `design: living Silk proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with 4, and `python3 -m unittest tests.test_silk_living` passes and fails when `live` is forced to 0 in `design/screensavers.html`.
+
+> **Verified:** 2026-12-23 | §17 | 02a519952a649c140e1c25898a26705e650ff262
+> **Review:** `docs/reviews/d01-t03-s17.json`
 
 ## 18. Silk in its true shape on every screen
 

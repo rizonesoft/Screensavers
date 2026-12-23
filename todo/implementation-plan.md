@@ -17,7 +17,7 @@ Sections: 25 | Checklist items: 262
 | [x]    | D01 T03 §13 | Real mountains for Aurora                                     | none  | 10    |
 | [x]    | D01 T03 §14 | More kinds of life in Drift                                   | none  | 10    |
 | [x]    | D01 T02 §1  | Every shader through the pinned compiler                      | none  | 8     |
-| [ ]    | D01 T03 §17 | Living Silk proved in the design page                         | none  | 13    |
+| [x]    | D01 T03 §17 | Living Silk proved in the design page                         | none  | 13    |
 | [ ]    | D01 T03 §21 | Winter mountains proved in the design page                    | none  | 14    |
 | [ ]    | D01 T03 §24 | Snow that holds up close                                      | none  | 7     |
 | [-]    | D01 T03 §25 | Living sea life proved in the design page                     | none  | 15    |
@@ -182,6 +182,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 17/127 verified sections, 9 withdrawn, 6 ready to run now.
+Progress: 18/127 verified sections, 9 withdrawn, 10 ready to run now.
 
-Checklist: 140/981 items completed (includes Commit items).
+Checklist: 141/981 items completed (includes Commit items).
