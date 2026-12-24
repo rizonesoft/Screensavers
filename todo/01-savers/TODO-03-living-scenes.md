@@ -54,7 +54,7 @@ title: "TODO-03 -- Living scenes"
 | 18 | §18 | Silk in its true shape on every screen | §17, T01 §2 | [ ] |
 | 19 | §19 | Gusts of air through Silk on the CPU | §18 | [ ] |
 | 20 | §20 | Shade and slope light on the living Silk | §17, §19 | [ ] |
-| 21 | §21 | Winter mountains proved in the design page | §17 | [ ] |
+| 21 | §21 | Winter mountains proved in the design page | §17 | [x] |
 | 22 | §22 | Winter mountains baked for the CPU painter | §21, T01 §15 | [ ] |
 | 23 | §23 | Winter mountains on the GPU | §21, T02 §9, T02 §11 | [ ] |
 | 24 | §24 | Snow that holds up close | §21 | [ ] |
@@ -794,9 +794,12 @@ The detail and movement passes of §32 on Aurora belong to the last section that
 - [x] Draw the winter land in Firefox in `tests/test_aurora_winter.py`. Done when: all three states draw in both browsers with zero WebGL errors, and each differs from strength 0 in the same browser as the item above asks. Cheaper substitute: Chromium alone.
 - [x] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Winter mountains for Aurora" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
 - [x] Say in `design/SPEC.md` "The winter land" and "Pixel acceptance" what the browsers measured, the three states, their browser and `--savers aurora`. Done when: neither passage calls the winter land unproved in a browser. Cheaper substitute: the script's help text.
-- [ ] Commit: `design: winter mountains proved in the page`
+- [x] Commit: `design: winter mountains proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Aurora's three and every living state that was there before, `python3 -m unittest tests.test_aurora_mountains` passes untouched, `python3 -m unittest tests.test_silk_living` passes, and `python3 -m unittest tests.test_aurora_winter` passes and fails when `fine` is forced to 0 in `design/screensavers.html`.
+
+> **Verified:** 2026-12-24 | §21 | 63ce6be1d472a1b9dcbadb5c7e6ef5d700b5c75d
+> **Review:** `docs/reviews/d01-t03-s21.json`
 
 ## 22. Winter mountains baked for the CPU painter
 
