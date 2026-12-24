@@ -25,7 +25,7 @@ Sections: 27 | Checklist items: 309
 | [-]    | D01 T03 §29 | Fish skin as rich as the approved fish's                      | none  | 9     |
 | [-]    | D01 T03 §30 | Every animal true to its species                              | none  | 10    |
 | [-]    | D01 T03 §31 | A manta and a turtle much improved                            | none  | 13    |
-| [ ]    | D01 T03 §33 | Living star clouds proved in the design page                  | none  | 22    |
+| [x]    | D01 T03 §33 | Living star clouds proved in the design page                  | none  | 22    |
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near                  | none  | 10    |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 22    |
 | [x]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 24    |
@@ -182,6 +182,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 22/127 verified sections, 9 withdrawn, 15 ready to run now.
+Progress: 23/127 verified sections, 9 withdrawn, 16 ready to run now.
 
-Checklist: 252/1044 items completed (includes Commit items).
+Checklist: 253/1044 items completed (includes Commit items).

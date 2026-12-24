@@ -66,7 +66,7 @@ title: "TODO-03 -- Living scenes"
 | 30 | §30 | Every animal true to its species | §25 | [-] |
 | 31 | §31 | A manta and a turtle much improved | §25 | [-] |
 | 32 | §32 | Detail and movement passes on every saver | -- | [x] |
-| 33 | §33 | Living star clouds proved in the design page | §17 | [ ] |
+| 33 | §33 | Living star clouds proved in the design page | §17 | [x] |
 | 34 | §34 | Living star clouds in the CPU painter | §33, T01 §14 | [ ] |
 | 35 | §35 | Living star clouds on the GPU | §33, T02 §6, T02 §7 | [ ] |
 | 36 | §36 | Star clouds that hold up when they pass near | §33 | [ ] |
@@ -1362,9 +1362,12 @@ The detail and movement passes of §32 on Starfield belong to the last section t
 - [x] Draw the living star clouds in Firefox in `tests/test_starfield_living.py`. Done when: all four states draw in both browsers with zero WebGL errors, each differs from strength 0 in the same browser as the item above asks, and in the browser that does not draw the references too each is inside `LIMITS["starfield"]` of its mockup or inside one and a half times what is written down in the test as measured there, and such a wider bound is written down only after the cause was looked for and the reviewer, shown both pictures without names, found nothing missing, misplaced or worse; the same test shows that the bound refuses another moment and the picture at strength 0. Cheaper substitute: one browser alone.
 - [x] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Living star clouds for Starfield" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
 - [x] Say in `design/SPEC.md` "The living star clouds" and "Pixel acceptance" what the browsers measured, the four states, their browser and `--savers starfield`. Done when: neither passage calls the living clouds unproved in a browser. Cheaper substitute: the script's help text.
-- [ ] Commit: `design: living star clouds proved in the page`
+- [x] Commit: `design: living star clouds proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Starfield's four and every living state that was there before, `python3 -m unittest tests.test_starfield_clouds tests.test_shaders` passes, and `python3 -m unittest tests.test_starfield_living` passes and fails when `starLive` is forced to 0 in `design/screensavers.html`.
+
+> **Verified:** 2026-12-24 | §33 | 537a78afb9d42e97fd720aadfd73cfaded409c46
+> **Review:** `docs/reviews/d01-t03-s33.json`
 
 ## 34. Living star clouds in the CPU painter
 
