@@ -176,11 +176,12 @@ function use(q,set={}){
   else gl['uniform'+v.length+'f'](l,...v)
  }
 }
-function target(w,h,{mip=false,repeat=false}={}){
+function target(w,h,{mip=false,repeat=false,format=FMT[0]}={}){
  const tex=gl.createTexture(),fb=gl.createFramebuffer(),levels=mip?floor(Math.log2(max(w,h)))+1:1
- gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,levels,FMT[0],w,h)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,levels,format,w,h)
+ const smooth=format===gl.R32UI?gl.NEAREST:gl.LINEAR
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:smooth)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,smooth)
  for(const d of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,d,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE)
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0)
  return {tex,fb,w,h,free(){gl.deleteTexture(tex);gl.deleteFramebuffer(fb)}}
@@ -203,8 +204,8 @@ function pool(w,h){
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb[1])
  const bloom=[];for(let i=1;i<=6;i++)bloom.push(target(max(2,w>>i),max(2,h>>i)))
  q={msaa:{fb:msaa,w,h},hdr:target(w,h),soft:target(max(2,Math.ceil(w/3)),max(2,Math.ceil(h/3))),bloom,blur:target(max(2,Math.ceil(w/3)),max(2,Math.ceil(h/3))),
-  half(){return q.half_??=target(w>>1,h>>1,{mip:true})},land(){return q.land_??=target(w,h)},
-  free(){gl.deleteFramebuffer(msaa);rb.forEach(r=>gl.deleteRenderbuffer(r));[q.hdr,q.soft,q.blur,q.half_,q.land_,...bloom].filter(Boolean).forEach(t=>t.free())}}
+  half(){return q.half_??=target(w>>1,h>>1,{mip:true})},land(){return q.land_??=target(w,h)},showers(n){return q.showers_??=target(n,6,{format:gl.R32UI})},
+  free(){gl.deleteFramebuffer(msaa);rb.forEach(r=>gl.deleteRenderbuffer(r));[q.hdr,q.soft,q.blur,q.half_,q.land_,q.showers_,...bloom].filter(Boolean).forEach(t=>t.free())}}
  pools.set(key,q)
  if(pools.size>3){const [old,o]=pools.entries().next().value;pools.delete(old);o.free()}
  return q
@@ -2537,18 +2538,29 @@ function glyphAtlas(){
 // ---------------------------------------------------------------- Glyphfall, living: the approved rain given depth, afterglow and weather
 // Off by default, so the approved rain is untouched. Key L or #living turns it on.
 let glyphLive=/living|second/.test(location.hash)?1:0
-const RAIN_FS=`in vec2 uv;out vec4 o;uniform sampler2D atlas;uniform vec2 res;uniform float unit,t;uniform vec3 rgb;
-uint mixer(uint n){n^=n>>15;n*=2246822519u;n^=n>>13;n*=3266489917u;n^=n>>16;return n;}
+const RAIN_WEATHER=`uint mixer(uint n){n^=n>>15;n*=2246822519u;n^=n>>13;n*=3266489917u;n^=n>>16;return n;}
 vec4 h4(vec2 p){uvec2 q=uvec2(ivec2(p));uint n=mixer(q.x*1597334677u^mixer(q.y*3812015801u));return vec4(uvec4(n,mixer(n+1u),mixer(n+2u),mixer(n+3u))>>8)/16777216.;}
-float wave(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(h4(i).x,h4(i+vec2(1,0)).x,f.x),mix(h4(i+vec2(0,1)).x,h4(i+vec2(1,1)).x,f.x),f.y);}
+// The first value of h4 at the four corners around a place. Two corners share a row, so its half of the hash is made once.
+float wave(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);uvec2 q=uvec2(ivec2(i));uint x=q.x*1597334677u,x1=x+1597334677u,y=mixer(q.y*3812015801u),y1=mixer(q.y*3812015801u+3812015801u);
+ vec4 n=vec4(uvec4(mixer(x^y),mixer(x1^y),mixer(x^y1),mixer(x1^y1))>>8)/16777216.;return mix(mix(n.x,n.y,f.x),mix(n.z,n.w,f.x),f.y);}
 // How hard it rains at a place across the screen (in screen heights) at a moment: 1 is the approved rain, .6 the thinnest, 1.2 the heaviest.
 float shower(float x,float at){float n=.65*wave(vec2(x*1.5+at*.011+40.,at*.019+40.))+.35*wave(vec2(x*3.7-at*.015+90.,at*.037+70.));return .6+.6*smoothstep(.17,.69,n);}
+`
+// The strength a run keeps, once for each column in place of once for each pixel: on any screen a column shows two runs at most, an even and an odd one.
+// Two rows for each sheet, the front one, the one behind it and the far one. The table starts four columns left of the screen.
+const SHOWERS_FS=`out uint o;uniform vec2 res;uniform float unit,t;
+void main(){ivec2 at=ivec2(gl_FragCoord.xy);int sheet=at.y/2;float col=float(at.x-4),un=unit*(sheet==0?1.:sheet==1?.56:.40),salt=sheet==0?1.:sheet==1?7.:13.,rate=sheet==0?1.:sheet==1?.62:.45;
+ vec4 a=h4(vec2(col,salt));float dur=ceil(res.y/un)+23.+floor(22.*a.w),v=(6.+8.*a.y)*rate,last=floor((a.x*dur+t*v+1.)/dur),cyc=last-mod(last-float(at.y%2),2.);
+ o=floatBitsToUint(shower((col+.5)*(un*.84)/res.y,dur*(cyc-a.x)/v));}`
+const RAIN_FS=`in vec2 uv;out vec4 o;uniform sampler2D atlas;uniform vec2 res;uniform float unit,t;uniform vec3 rgb;
+uniform highp usampler2D showers;
+float strength(float col,float cyc,float salt){return uintBitsToFloat(texelFetch(showers,ivec2(int(col)+4,(salt<2.?0:salt<10.?2:4)+int(mod(cyc,2.))),0).r);}
 // One sheet of rain: cells un high, salt names the sheet, rate its speed, soft its focus in pixels, white how white its heads glow.
 vec3 rain(vec2 px,float un,float salt,float rate,float soft,float white){vec2 size=vec2(un*.84,un),cell=floor(px/size),f=fract(px/size);float rows=ceil(res.y/un);
  vec4 a=h4(vec2(cell.x,salt)),b=h4(vec2(cell.x,salt+31.));float dur=rows+23.+floor(22.*a.w),v=(6.+8.*a.y)*rate,ph=a.x*dur+t*v,head=floor(ph),tip=ph-head;
  float r=head-cell.y,cyc=floor(r/dur),age=r-dur*cyc;vec4 grp=h4(vec2(cyc*7.+salt,cell.x)),s=h4(cell+salt*17.);
  // A run keeps for its whole fall the strength the shower had where and when it began, so nothing changes under the eye.
- float wet=shower((cell.x+.5)*size.x/res.y,dur*(cyc-a.x)/v);if(grp.x>wet)return vec3(0);
+ float wet=strength(cell.x,cyc,salt);if(grp.x>wet)return vec3(0);
  float span=min(dur-6.,(12.+floor((grp.w*.73+a.z*.27)*min(rows,39.)))*max(1.,wet)),x=age+tip,rem=span-x;bool gap=s.z<.066;if(rem<-40.||(gap&&x>4.5))return vec3(0);
  float turns=pow(b.x*s.y,3.)*9.,u=(t+s.w*9.)*turns,turn=floor(u),since=(u-turn)/max(turns,1e-4);
  // The head tries signs as it lands and settles on the cell's own before it moves on.
@@ -2568,7 +2580,7 @@ vec3 rain(vec2 px,float un,float salt,float rate,float soft,float white){vec2 si
 // The light one falling column throws on the air beside it: no signs, only how bright the column is at this height.
 float shaft(float col,float row,float un,float salt){float rows=ceil(res.y/un);vec4 a=h4(vec2(col,salt)),b=h4(vec2(col,salt+31.));
  float dur=rows+23.+floor(22.*a.w),v=6.+8.*a.y,r=a.x*dur+t*v-row,cyc=floor(r/dur),x=r-dur*cyc;vec4 grp=h4(vec2(cyc*7.+salt,col));
- float wet=shower((col+.5)*un*.84/res.y,dur*(cyc-a.x)/v);if(grp.x>wet)return 0.;
+ float wet=strength(col,cyc,salt);if(grp.x>wet)return 0.;
  float span=min(dur-6.,(12.+floor((grp.w*.73+a.z*.27)*min(rows,39.)))*max(1.,wet)),rem=span-x;if(rem<0.)return 0.;
  return (.78+.22*b.y)*(.72+.28*grp.y)*min(1.,rem/5.)*(.36+.64*rem/span)*smoothstep(0.,1.5,x)+2.2*exp(-x*.5)*smoothstep(0.,1.5,x);}
 void main(){vec2 p=vec2(uv.x,1.-uv.y)*res;vec3 c=rgb*.0012+vec3(.0002,.0003,.0006);
@@ -2580,7 +2592,9 @@ void main(){vec2 p=vec2(uv.x,1.-uv.y)*res;vec3 c=rgb*.0012+vec3(.0002,.0003,.000
  for(float k=-1.;k<=1.;k++){float d=(fx-k)/.62;mist+=exp(-d*d)*shaft(col+k,q.y-.5,unit,1.);}
  c+=rgb*mist*.010;
  o=vec4(c,1);}`
-function glyphfallLive(q,w,h,t,unit,rgb){into(q.hdr);use(variant('rain',FULL,HEAD+RAIN_FS),{atlas:glyphs,res:[w,h],unit,t,rgb});full();finish(q,w,h,.30,1.35)}
+function glyphfallLive(q,w,h,t,unit,rgb){const showers=q.showers(Math.ceil(w/(unit*.40*.84))+12)
+ into(showers);use(variant('showers',FULL,HEAD+RAIN_WEATHER+SHOWERS_FS),{res:[w,h],unit,t});full()
+ into(q.hdr);use(variant('rain',FULL,HEAD+RAIN_WEATHER+RAIN_FS),{atlas:glyphs,showers:showers.tex,res:[w,h],unit,t,rgb});full();finish(q,w,h,.30,1.35)}
 
 function glyphfall(t){present((w,h)=>{
  const q=pool(w,h),unit=max(8,min(w/26,h/37)),rgb=colour.slice(1).match(/../g).map(s=>pow(parseInt(s,16)/255,2.2));glyphs??=glyphAtlas()

@@ -312,6 +312,26 @@ class Rain(LivingPage):
                 self.assertEqual(page.evaluate("colour"), BLUE)
                 self.draw(page, 38, shot=False)
 
+    def test_the_table_of_showers_is_the_shower(self):
+        """A run's strength comes from a table with two places for each column. Worked out in each pixel instead, the picture is the same but for the
+        last bit, on a screen, a card, a wide strip and a tall one, and a table that is read one column or one run beside the place is seen."""
+        lookup = "float wet=strength(cell.x,cyc,salt);", "float wet=strength(col,cyc,salt);"
+        each = without(lookup[0], "float wet=shower((cell.x+.5)*size.x/res.y,dur*(cyc-a.x)/v);")
+        self.assertEqual(each.count(lookup[1]), 1)
+        each = each.replace(lookup[1], "float wet=shower((col+.5)*(un*.84)/res.y,dur*(cyc-a.x)/v);")
+        wrong = without("ivec2(int(col)+4,", "ivec2(int(col)+5,"), without("int(mod(cyc,2.))", "1-int(mod(cyc,2.))")
+        for name, size in (("chromium", (960, 540)), ("firefox", (960, 540)), ("firefox", (320, 180)), ("firefox", (1600, 200)), ("firefox", (400, 1200))):
+            table, pixel = [self.page(size, html=html, browser=self.browsers[name]) for html in (HTML, each)]
+            for t in (0, 38, 500, 86400):
+                with self.subTest(browser=name, size=size, t=t):
+                    want = self.rain(pixel, t).astype(int)
+                    apart = np.abs(self.rain(table, t).astype(int) - want).max(axis=2)
+                    self.assertLessEqual(apart.max(), 1)
+                    self.assertLess((apart > 0).mean(), 1e-4)
+        for fault in wrong:
+            seen = np.abs(self.rain(self.page(size, html=fault, browser=self.browsers[name]), t).astype(int) - want).max(axis=2)
+            self.assertGreater((seen > 8).mean(), .001)
+
     def test_the_cost(self):
         """The bound is that of Mesa, which measured it. Chromium's renderer is written down beside it."""
         for name in ("firefox", "chromium"):
