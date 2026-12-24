@@ -139,7 +139,9 @@ class LivingPage(unittest.TestCase):
     def page(self, size=(960, 540), browser=None, html=None, fragment="", before=""):
         """The page with its own loop ended, so that it draws only what a test asks for."""
         page = (browser or self.browser).new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
-        self.addCleanup(page.close)
+        faults = []
+        page.on("pageerror", lambda error: faults.append(str(error)))
+        self.addCleanup(lambda: (page.close(), self.assertEqual(faults, [], "the page threw an error")))
         page.set_default_timeout(300000)
         page.add_init_script(before + ";window.requestAnimationFrame = () => 0")
         path = ROOT / "design/screensavers.html"

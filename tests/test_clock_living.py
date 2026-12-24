@@ -226,6 +226,10 @@ class Clock(LivingPage):
                         continue
                     measured = (preview.HELD if browser is self.browser else self.OTHER).get(state)
                     self.assertIsNone(preview.held("clock", want, living, measured))
+                    near = {each: self.approved(each) for each in (state, *preview.siblings(state, preview.LIVING))}
+                    self.assertIsNone(preview.another_state(state, living, near, preview.LIVING))
+                    for each in near.keys() - {state}:
+                        self.assertIsNotNone(preview.another_state(state, self.state(page, each), near, preview.LIVING), f"{each} passes for {state}")
                     other = self.approved("clock-living-140" if state != "clock-living-140" else "clock-living-38")
                     for wrong in (approved, other):
                         self.assertIsNotNone(preview.held("clock", want, wrong, measured))
@@ -315,15 +319,15 @@ class Clock(LivingPage):
                         reach = (far > low) & (far < high)
                         row.append(light[reach & (abs(off * far) < .015)].mean() - light[reach & (abs(off * far) > .10) & (abs(off * far) < .14)].mean())
                     contrast.append(row)
-                self.assertGreater(min(contrast[1]), 25, "a hand is not where the time puts it, or cannot be read")
-                weakest = min(weakest, *contrast[1])
+                self.assertGreater(min(contrast[0] + contrast[1]), 25, "a hand is not where the time puts it, or cannot be read")
+                weakest = min(weakest, *contrast[0], *contrast[1])
                 worst = max(worst, *(1 - with_glass / without_it for with_glass, without_it in zip(*contrast)))
                 if not k:
                     inside = dial(seen, t)[1] < .95
                     share_changed = (np.abs(seen.astype(int) - bare).max(axis=2)[inside] >= 2).mean()
                     print("the glass alters at", t, share_changed)
                     self.assertGreaterEqual(share_changed, .25)
-        print("the most contrast a hand loses to the glass:", worst, "and the least it has without it:", weakest)
+        print("the most contrast a hand loses to the glass:", worst, "and the least it has with it or without:", weakest)
         self.assertLess(worst, .10)
 
     def test_the_night(self):

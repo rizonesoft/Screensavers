@@ -636,7 +636,12 @@ def main(argv=None):
                                 except SystemExit as exc:
                                     print(str(exc), file=sys.stderr)
                                     return 2
-                                fault = CP.compare(saver, want_arr, got)
+                                try:
+                                    near = {other: CP.load_rgb_image(ref_paths[other], f"reference {other}") for other in CP.siblings(state, CP.STATES) if other in ref_paths}
+                                except SystemExit as exc:
+                                    print(str(exc), file=sys.stderr)
+                                    return 2
+                                fault = CP.compare(saver, want_arr, got) or CP.another_state(state, got, near | {state: want_arr}, CP.STATES)
                                 if fault is None:
                                     continue
                                 reason, detail = "pixel_limit", fault
@@ -650,10 +655,12 @@ def main(argv=None):
                     print(f"check_frames: failed writing failure diagnostics in {scratch_root}: {exc}", file=sys.stderr)
                     return 2
                 failure_lines.append(format_failure_line(state, reason, detail, jpath, ppath, mdict))
-            if not failure_lines:
-                print((cp_res.stdout + "\n" + cp_res.stderr).strip(), file=sys.stderr)
-            else:
+            if failure_lines:
                 print("\n".join(failure_lines))
+            told = {state for state in wanted if any(line.startswith(f"FAIL {state} [") for line in failure_lines)}
+            rest = [line for line in (cp_res.stdout + "\n" + cp_res.stderr).splitlines() if line.strip() and line.partition(":")[0] not in told]
+            if cp_res.returncode and rest:
+                print("\n".join(rest), file=sys.stderr)
             if lock_cleanup_errors:
                 print(f"check_frames: failed removing snapshot lock(s): {'; '.join(lock_cleanup_errors)}", file=sys.stderr)
                 return 2

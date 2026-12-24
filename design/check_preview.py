@@ -633,6 +633,8 @@ def controls(frames, states=STATES):
                               ("drawn at another moment", moment)):
             if not compare(name, frame, changed):
                 yield f"{state}: the comparison accepts it {what}"
+        if fault := another_state(state, frame, frames, states):
+            yield f"{state}: {fault}"
         for other in siblings(state, states):
             if other in frames and not another_state(state, frames[other], frames, states):
                 yield f"{state}: the comparison accepts {other}"
@@ -697,6 +699,8 @@ def main():
         unlike = [f"{state}: {fault}" for state, frame in drawn.items() if args.living and (fault := unlike_approved(state, frame))]
         if unlike:
             raise SystemExit("check_preview: not the approved picture, and nothing was written:\n" + "\n".join(unlike))
+        if faults := list(controls(drawn, states)):
+            raise SystemExit("check_preview: the pictures cannot be told apart, and nothing was written:\n" + "\n".join(faults))
         write_entries = [
             (check_safe_child_file(frames_dir, f"{state}.png", f"--write {state}"), Image.fromarray(frame))
             for state, frame in drawn.items()

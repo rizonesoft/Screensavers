@@ -166,6 +166,21 @@ class CheckFramesTests(unittest.TestCase):
         want_diff = np.clip(np.abs(arr.astype(int) - shifted.astype(int)) * 8, 0, 255).astype(np.uint8)
         np.testing.assert_array_equal(got_diff, want_diff)
 
+    def test_the_picture_of_another_setting_is_named_beside_another_fault(self):
+        """The 24-hour clock in place of the 12-hour one is inside every whole-frame limit, and a second fault does not hide it."""
+        cand = self.root / "cand_setting"
+        cand.mkdir()
+        states = [s for s, (name, *_) in CP.STATES.items() if name in ("silk", "clock")]
+        _copy_states(CP.FRAMES, cand, states)
+        (cand / "clock-38-12h.png").write_bytes((cand / "clock-38.png").read_bytes())
+        Image.fromarray(np.roll(np.asarray(Image.open(cand / "silk-38.png").convert("RGB")), 1, axis=1)).save(cand / "silk-38.png")
+        bad = self._run_cf("--candidate", str(cand), "--scratch", str(self.scratch), "silk", "clock")
+        self.assertEqual(bad.returncode, 1)
+        for state in ("silk-38", "clock-38-12h"):
+            self.assertIn(f"FAIL {state} [pixel_limit]", bad.stdout)
+            self.assertEqual(len(list(self.scratch.glob(f"check_frames-*/{state}-diff.json"))), 1)
+        self.assertEqual(bad.stderr.strip(), "", "the checker says something that is in no line above")
+
     def test_failure_classes_missing_corrupt_and_size_mismatch(self):
         cand = self.root / "cand_classes"
         cand.mkdir()

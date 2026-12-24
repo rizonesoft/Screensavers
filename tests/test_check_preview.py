@@ -1,9 +1,13 @@
 """The comparison itself, without a browser: tests/ has to run where Playwright is not installed."""
+import contextlib
 import importlib.util
+import io
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     import numpy as np
@@ -42,6 +46,21 @@ class Compare(unittest.TestCase):
         frames = {each: self.check.load_rgb_image(self.check.FRAMES / f"living/{each}.png", each) for each in ("clock-living-38", "clock-living-38-12h")}
         self.assertIsNone(self.check.unlike_approved("clock-living-38-12h", frames["clock-living-38-12h"]))
         self.assertIn("differ", self.check.unlike_approved("clock-living-38-12h", frames["clock-living-38"]))
+
+    def test_two_settings_with_one_picture_are_not_written(self):
+        clock = {state: frame for state, frame in self.frames.items() if self.check.STATES[state][0] == "clock"}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(self.check, "FRAMES", Path(folder)), \
+                mock.patch.object(sys, "argv", ["check_preview", "--write", "--savers", "clock"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            for state, frame in clock.items():
+                self.check.Image.fromarray(frame).save(Path(folder) / f"{state}.png")
+            before = {path.name: path.read_bytes() for path in Path(folder).glob("*.png")}
+            with mock.patch.object(self.check, "draw", lambda *_, **__: clock | {"clock-38-12h": clock["clock-38"]}):
+                with self.assertRaisesRegex(SystemExit, "clock-38-12h"):
+                    self.check.main()
+            self.assertEqual({path.name: path.read_bytes() for path in Path(folder).glob("*.png")}, before)
+            with mock.patch.object(self.check, "draw", lambda *_, **__: clock):
+                self.assertEqual(self.check.main(), 0)
 
     def test_every_state_has_its_reference(self):
         self.assertEqual({p.stem for p in self.check.FRAMES.glob("*.png")}, set(self.check.STATES))
