@@ -5,7 +5,9 @@ onmessage = async ({data: ask}) => {
     if (ask.engine) {
       const answer = await fetch(ask.engine);
       if (!answer.ok) throw Error(`the engine answers ${answer.status}`);
-      engine = (await WebAssembly.instantiate(await answer.arrayBuffer())).instance.exports;
+      // WORKAROUND: in WebKit 26.6 the promise of WebAssembly.instantiate sometimes never settles in a worker, and the page waited for ever.
+      // The worker has nothing else to do, so it compiles at once.
+      engine = new WebAssembly.Instance(new WebAssembly.Module(await answer.arrayBuffer())).exports;
       postMessage({ready: true});
     }
     const start = performance.now(), {width, height} = ask;

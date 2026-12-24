@@ -228,7 +228,14 @@ ${worker.replace('const said =', 'const until = performance.now() + (quick ? 0 :
   await slow.context.close();
 
   // A slow connection: the engine is longer on its way than a silent one is waited for, and still it comes.
-  const far = await visit({}, page => page.route('**/engine.wasm*', async route => { await new Promise(done => setTimeout(done, 17000)); await route.continue(); }));
+  // And WebAssembly.instantiate never answers, as it does now and then in a worker of WebKit.
+  const far = await visit({}, async page => {
+    await page.route('**/engine.wasm*', async route => { await new Promise(done => setTimeout(done, 17000)); await route.continue(); });
+    await page.route('**/worker.js*', async route => {
+      const answer = await route.fetch();
+      await route.fulfill({response: answer, body: 'WebAssembly.instantiate = () => new Promise(() => {});\n' + await answer.text()});
+    });
+  });
   await says(far.page, 'on its way', 'an engine on its way');
   await stands(far.page, 'an engine on its way');
   await more(far.page, 'an engine that comes late', 5, 60000);
