@@ -341,7 +341,7 @@ class Clock(LivingPage):
 
     def test_the_hands_stay_readable_through_the_glass(self):
         page, clear = self.page(), self.page(html=without(GLASS, ""))
-        worst, weakest = 0, 255
+        worst, weakest = np.zeros(3), np.full(3, 255.)
         for t in (0, 1800, 3600, 5400):
             for k in range(12):
                 hour, minute = 7 + (k + 11) % 12, 5 * k
@@ -352,21 +352,23 @@ class Clock(LivingPage):
                 for img in (seen, bare):
                     light, far, turn = dial(img, t)
                     row = []
-                    for a, low, high in (((minute + second / 60) / 60, .3, .6), ((hour + minute / 60) / 12, .15, .35)):
+                    # The second hand is 0.008 broad, and is looked at beyond the hour hand and within the fine ring.
+                    for a, low, high, broad, near, to in (((minute + second / 60) / 60, .3, .6, .015, .10, .14), ((hour + minute / 60) / 12, .15, .35, .015, .10, .14),
+                                                          (second / 60, .56, .76, .004, .05, .09)):
                         off = (turn - (a * math.tau - math.pi / 2) + math.pi) % math.tau - math.pi
                         reach = (far > low) & (far < high)
-                        row.append(light[reach & (abs(off * far) < .015)].mean() - light[reach & (abs(off * far) > .10) & (abs(off * far) < .14)].mean())
+                        row.append(light[reach & (abs(off * far) < broad)].mean() - light[reach & (abs(off * far) > near) & (abs(off * far) < to)].mean())
                     contrast.append(row)
                 self.assertGreater(min(contrast[0] + contrast[1]), 25, "a hand is not where the time puts it, or cannot be read")
-                weakest = min(weakest, *contrast[0], *contrast[1])
-                worst = max(worst, *(1 - with_glass / without_it for with_glass, without_it in zip(*contrast)))
+                weakest = np.minimum(weakest, np.min(contrast, axis=0))
+                worst = np.maximum(worst, 1 - np.divide(*contrast))
                 if not k:
                     inside = dial(seen, t)[1] < .95
                     share_changed = (np.abs(seen.astype(int) - bare).max(axis=2)[inside] >= 2).mean()
                     print("the glass alters at", t, share_changed)
                     self.assertGreaterEqual(share_changed, .25)
-        print("the most contrast a hand loses to the glass:", worst, "and the least it has with it or without:", weakest)
-        self.assertLess(worst, .10)
+        print("minute, hour and second hand: the most contrast each loses to the glass", worst, "and the least it has with it or without", weakest)
+        self.assertLess(worst.max(), .10)
 
     def test_the_night(self):
         page, bare = self.page(), self.page(html=without(COVER, "g.globalAlpha=0;"))
