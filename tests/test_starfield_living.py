@@ -274,8 +274,12 @@ class Clouds(LivingPage):
 
     def test_a_place_without_gas_is_passed_over_exactly(self):
         """The march reads nothing where no gas can be. Without that shortcut each value of the layer is the same."""
-        shortcut = "if(zfade<=0.||length((p.xy-way(p.z))*vec2(.62,1.))<=2.||max(e0+2.9/rr.x,e1+2.9/rr.y)<-.6){x+=ds;if(x>24.)break;continue;}"
-        slow = without(shortcut, "").replace("if(base>0.){", "if(base>0.&&zfade>0.){")
+        on = "{x+=ds;if(x>24.)break;continue;}"
+        shortcuts = "if(zfade<=0.||max(e0+2.9/rr.x,e1+2.9/rr.y)<-.6)" + on, "if(off<=2.)" + on
+        slow = without(shortcuts[0], "")
+        for one, other in ((shortcuts[1], ""), ("if(m!=n){", "{"), ("if(base>0.){", "if(base>0.&&zfade>0.){")):
+            self.assertEqual(slow.count(one), 1, one)
+            slow = slow.replace(one, other)
         for name, browser in self.browsers.items():
             pages = [self.page((480, 270), html=html, browser=browser) for html in (HTML, slow, slow.replace("(env*1.05+", "(env*1.06+"))]
             for t in (3, 688, 3300):

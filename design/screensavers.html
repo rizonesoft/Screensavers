@@ -409,8 +409,9 @@ vec4 lamp(int k){float z=(float(k)+.5)*ZS+(hk(k,1)-.5)*3.,th=6.2831853*hk(k,2),r
 float bank(vec3 p,vec4 l,float r){return 1.-length((p-l.xyz)/(vec3(1.35,1.,1.5)*r));}
 // A lookup is never finer than the step that reads it, so the picture holds still as the camera moves.
 float lod(float ds,float sc){return log2(max(1.,ds*sc*24.));}
-float body(vec3 p,vec3 q,float ds,vec4 la,vec4 lb,vec2 rr,out vec4 a){
- float room=smoothstep(2.,4.6,length((p.xy-way(p.z))*vec2(.62,1.)));a=vec4(.5);
+float aside(vec3 p){return length((p.xy-way(p.z))*vec2(.62,1.));}
+float body(float off,vec3 q,float ds,vec4 la,vec4 lb,vec2 rr,out vec4 a){
+ float room=smoothstep(2.,4.6,off);a=vec4(.5);
  float env=max(bank(q,la,rr.x),bank(q,lb,rr.y));if(env<-.6||room<=0.)return 0.;
  a=textureLod(vol,q*vec3(.047,.063,.039)+vec3(.71,.23,.05),lod(ds,.05));
  return max(0.,(env*1.05+(a.r-.5)*3.4+(a.b-.5)*1.2-.30)*room);}
@@ -427,17 +428,20 @@ void main(){vec2 s=(uv*2.-1.)*vec2(aspect,1)-heading;vec3 rd=normalize(vec3(s*.6
     g+=(.10+.22*hk(k,20+j))*(exp(-n*n/(w*w*.7))*c0+.0004/(n*n+.0006*t*t));}
    if(t>0.){tl[i]=t;gw[i]=g*l.w*f;}}}
  vec4 open=vec4(1);
+ // The two clouds beside the ray, read again only when it comes to the next one.
+ int n=0;vec4 l0=la[0],l1=la[1];vec2 rr=vec2(lk[0].x,lk[1].x);
  for(int i=0;i<128;i++){float ds=.05+x*.011;vec3 p=ro+rd*x;
   vec4 hit=step(tl,vec4(x))*open;sum+=T*dot(hit,gw)*vec3(.80,.90,1.);open-=hit;
-  int n=clamp(int(floor(p.z/ZS-.5))-kc,0,4);vec4 l0=la[n],l1=la[n+1];vec2 rr=vec2(lk[n].x,lk[n+1].x);
+  int m=clamp(int(floor(p.z/ZS-.5))-kc,0,4);if(m!=n){n=m;l0=la[n];l1=la[n+1];rr=vec2(lk[n].x,lk[n+1].x);}
   float e0=bank(p,l0,rr.x),e1=bank(p,l1,rr.y);
   // Far from every cloud: stride on.
   if(max(e0,e1)<-1.75){x+=ds*3.2;if(x>24.)break;continue;}
   float zfade=smoothstep(3.6,9.5,x)*(1.-smoothstep(15.,24.,x));
   // No gas: faded out, inside the passage, or farther from both clouds than the warp below can reach, which is 2.9 of their sizes at most.
-  if(zfade<=0.||length((p.xy-way(p.z))*vec2(.62,1.))<=2.||max(e0+2.9/rr.x,e1+2.9/rr.y)<-.6){x+=ds;if(x>24.)break;continue;}
+  if(zfade<=0.||max(e0+2.9/rr.x,e1+2.9/rr.y)<-.6){x+=ds;if(x>24.)break;continue;}
+  float off=aside(p);if(off<=2.){x+=ds;if(x>24.)break;continue;}
   vec3 w1=(textureLod(vol,p*.023+vec3(.13,.57,.31),0.).rgb-.5)*6.5,q=p+w1;vec4 a;
-  float base=body(p,q,ds,l0,l1,rr,a);
+  float base=body(off,q,ds,l0,l1,rr,a);
   if(base>0.){
    // Strands at three sizes, pulled along the larger flow, and lanes of dust.
    vec3 q2=q+(a.gbr-.5)*2.4;
@@ -450,7 +454,7 @@ void main(){vec2 s=(uv*2.-1.)*vec2(aspect,1)-heading;vec3 rd=normalize(vec3(s*.6
    bool first=e0>e1;vec4 l=first?l0:l1;vec3 kind=first?lk[n]:lk[n+1];
    vec3 dl=l.xyz-p;float r2=dot(dl,dl);vec3 L=dl*inversesqrt(r2);
    // The star's light is used up by the gas on the way: three steps towards the star.
-   float sh=0.,st=.3;vec3 u=p;vec4 a2;for(int j=0;j<3;j++){u+=L*st;sh+=body(u,u+w1,st,l0,l1,rr,a2)*st;st*=2.;}
+   float sh=0.,st=.3;vec3 u=p;vec4 a2;for(int j=0;j<3;j++){u+=L*st;sh+=body(aside(u),u+w1,st,l0,l1,rr,a2)*st;st*=2.;}
    float near=l.w/(r2+1.2),lit=near*(.12+.88*exp(-sh*1.1));lit/=1.+3.6*lit;
    float soft=base*(.55+.9*a.g),strand=max(fil,0.);strand*=strand*strand;vec3 e;float tau;
    if(kind.y>.5){
