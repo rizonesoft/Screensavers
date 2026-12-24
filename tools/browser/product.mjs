@@ -21,6 +21,15 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     if (await frames(page) !== from) say(`${engine}: ${what}: it still draws`);
   };
   const card = (page, name) => page.locator(`.saver[data-name=${name}]`);
+  // A panel that comes into view may start by itself just before the button is pressed, which would then pause it.
+  const run = async box => {
+    await box.scrollIntoViewIfNeeded();
+    for (let turn = 0; turn < 3; turn++) {
+      await box.page().waitForTimeout(300);
+      if (await box.locator('.play').textContent() === 'Pause') return;
+      await box.locator('.play').click();
+    }
+  };
   // The light of the picture that is shown, as one number for each of 64 fields.
   const look = (page, where) => page.evaluate(selector => {
     const from = document.querySelector(selector), to = document.createElement('canvas'), pen = to.getContext('2d');
@@ -63,8 +72,7 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await more(page, 'the first panel by itself', 3);
   for (const name of NAMES) {
     const box = card(page, name), panel = `.saver[data-name=${name}] canvas`;
-    await box.scrollIntoViewIfNeeded();
-    if (await box.locator('.play').textContent() === 'Play') await box.locator('.play').click();
+    await run(box);
     await page.waitForFunction(n => document.querySelector(`.saver[data-name=${n}]`).classList.contains('moving'), name, {timeout: 20000}).catch(() => say(`${engine}: ${name} does not start`));
     const first = await look(page, panel);
     await more(page, name, await frames(page) + 25);
@@ -207,8 +215,7 @@ ${worker.replace('const said =', 'const until = performance.now() + (quick ? 0 :
     }
     return seen ? off / seen : -1;
   });
-  await card(slow.page, 'starfield').scrollIntoViewIfNeeded();
-  await card(slow.page, 'starfield').locator('.play').click();
+  await run(card(slow.page, 'starfield'));
   await slow.page.waitForFunction(() => document.querySelector('.saver[data-name=starfield]').classList.contains('moving'), null, {timeout: 20000}).catch(() => say(`${engine}: Starfield does not start on a slow device`));
   if (!await at('4', 40000)) say(`${engine}: a slow device does not come to half`);
   const time = () => slow.page.evaluate(() => +document.getElementById('main').dataset.elapsed), then = await time(), half = await halves();
