@@ -51,6 +51,14 @@ WITHOUT_FLOAT = """
 """
 
 
+def refused(want, got, measured=None):
+    """held(), and the light of every 20 x 20 pixels besides: another font renderer moves the edge of a sign, never a sign or its light.
+    The browsers on Windows are 4.9 steps from the mockups at most. A strip of 14 pixels that is missing is 35 away, and so is the next moment."""
+    light = [one.astype(float).reshape(want.shape[0] // 20, 20, want.shape[1] // 20, 20, 3).mean((1, 3)) for one in (want, got)]
+    apart = np.abs(light[0] - light[1]).max()
+    return preview.held("glyphfall", want, got, measured) or (f"the light of a place is {apart:.1f} off" if apart > 7.5 else None)
+
+
 def broken(what):
     html = without(*BROKEN[what])
     return html.replace("const RAIN_FS=`in vec2 uv;", "const RAIN_FS=`in vec2 uv;in vec3 never;") if what == "the link" else html
@@ -135,7 +143,7 @@ class Checker(CheckerPage, unittest.TestCase):
         html = HTML.replace("<script>", late, 1).replace(atlas, atlas + "if(!there.has('Rain')||!there.has('RainMono'))throw Error('an atlas without its faces');")
         with another_page(html):
             for state, frame in preview.draw((960, 540), ["glyphfall-living-38"], STATES).items():
-                self.assertIsNone(preview.held("glyphfall", picture(preview.FRAMES / f"living/{state}.png"), frame, ON_WINDOWS.get(("chromium", state))))
+                self.assertIsNone(refused(picture(preview.FRAMES / f"living/{state}.png"), frame, ON_WINDOWS.get(("chromium", state))))
         # The test sees a picture that did not wait: the page's own wait and the checker's are both taken away.
         wait = "const faces=Promise.all("
         self.assertEqual(html.count(wait), 1)
@@ -344,8 +352,10 @@ class Rain(LivingPage):
                     want = self.rain(pixel, t).astype(int)
                     apart = np.abs(self.rain(table, t).astype(int) - want).max(axis=2)
                     if sys.platform == "win32":
-                        # Two programs round the same product of seconds and speed differently there: 0.05 percent of the pixels after a day.
-                        self.assertLess((apart > 8).mean(), .001)
+                        # Two programs round the same product of seconds and speed differently there: 1.4 percent of the pixels
+                        # after a day, 0.23 by more than one step and 0.05 by more than eight.
+                        for level, share in ((0, .02), (1, .004), (8, .001)):
+                            self.assertLess((apart > level).mean(), share)
                     else:
                         self.assertLessEqual(apart.max(), 1)
                         self.assertLess((apart > 0).mean(), 1e-4)
@@ -378,12 +388,15 @@ class Rain(LivingPage):
                     want, living = self.approved(state), self.rain(page, t, colour=colour)
                     print(name, state, "against the mockup", preview.metrics(want, living))
                     measured = ON_WINDOWS.get((name, state))
-                    self.assertIsNone(preview.held("glyphfall", want, living, measured))
+                    self.assertIsNone(refused(want, living, measured))
+                    cut = living.copy()
+                    cut[:, :14] = 0
+                    self.assertIsNotNone(refused(want, cut, measured))
                     if browser is self.browser:
                         self.assertIsNone(preview.compare("glyphfall", want, self.frame(state)))
                         self.assertIsNone(preview.unlike_approved(state, self.frame(state)))
                     for wrong in (self.rain(page, t, 0, colour), self.rain(page, t + 1, colour=colour)):
-                        self.assertIsNotNone(preview.held("glyphfall", want, wrong, measured))
+                        self.assertIsNotNone(refused(want, wrong, measured))
 
     def test_blue_and_green_are_told_apart(self):
         for state, other in (("glyphfall-living-38", "glyphfall-living-38-green"), ("glyphfall-living-38-green", "glyphfall-living-38")):
@@ -417,8 +430,8 @@ class Rain(LivingPage):
                     got = page.evaluate("() => { time = 38; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }")
                     got = picture(io.BytesIO(base64.b64decode(got)))
                     here = want is living
-                    self.assertIsNone(preview.held("glyphfall", want, got, ON_WINDOWS.get(("chromium", states[here]))))
-                    self.assertIsNotNone(preview.held("glyphfall", approved if here else living, got, ON_WINDOWS.get(("chromium", states[not here]))))
+                    self.assertIsNone(refused(want, got, ON_WINDOWS.get(("chromium", states[here]))))
+                    self.assertIsNotNone(refused(approved if here else living, got, ON_WINDOWS.get(("chromium", states[not here]))))
 
     def test_without_float_targets(self):
         page, small = self.page(), self.page(before=WITHOUT_FLOAT)
