@@ -64,12 +64,21 @@ def record():
             for here in sorted(said.keys() | has.keys()) if said.get(here) != has.get(here) or not has.get(here)]
 
 
-def write():
-    """The record is written only from what the owners list now. Returns the faults, and then nothing was written."""
+def write(repair=False):
+    """The record is written only from what the owners list now. Returns the faults, and then nothing was written.
+
+    A repair by a machine has fetched the rows it may. The others are a person's to renew: such a row keeps its place in the record as long
+    as every file of it is the one recorded, so an owner's newer code does not hold up a picture."""
     rows, faults, seen = [], nobodys(), set()
+    said, now = {r["name"]: r for r in json.loads((ROOT / RECORD).read_text())["copies"]} if repair else {}, digests()
     for row in copies():
+        pairs, kept = files(row), said.get(row["name"])
+        if kept and row.get("repair") != "machine" and kept["owner"] == row["owner"] and kept["files"] == {here: now[here] for here in pairs}:
+            faults += [f"{here}: two rows name it" for here in pairs if here in seen]
+            seen |= set(pairs)
+            rows.append({"name": row["name"], "owner": row["owner"], "commit": kept["commit"], "pairs": pairs})
+            continue
         commit, there = tree(row["owner"])
-        pairs = files(row)
         for source_here, source in row.get("folders", {}).items():
             pairs |= {source_here + p.removeprefix(source): p for p in there if p.startswith(source + "/")}
         for here, source in sorted(pairs.items()):
@@ -95,6 +104,22 @@ def write():
     new.write_text(json.dumps({"copies": rows, "told": old.get("told")}, indent=2) + "\n")
     new.replace(path)
     return []
+
+
+def whole():
+    """The pictures that a machine may fetch are whole and have the size their place asks for: an owner can publish half a file too."""
+    from PIL import Image
+    faults = []
+    for here in sorted(permitted() - {"family.json", RECORD}):
+        size = (1280, 640) if here.endswith("social-preview.png") else (2560, 720)
+        try:
+            with Image.open(ROOT / here) as shown:
+                shown.load()
+                if (shown.format, shown.size) != ("PNG", size):
+                    faults.append(f"{here}: a {shown.format} of {shown.size[0]} x {shown.size[1]}, and its place asks for a PNG of {size[0]} x {size[1]}")
+        except (OSError, SyntaxError, ValueError) as error:
+            faults.append(f"{here}: is no whole picture: {error}")
+    return faults
 
 
 def by_hand():

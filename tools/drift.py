@@ -30,7 +30,7 @@ def look(row, given):
         faults = copies.CHECKS[row["kind"]]()
         left = faults
         if given.repair and row["kind"] == "record" and faults:
-            left = copies.write()
+            left = copies.write(repair=True)
             done = [] if left else [copies.RECORD]
         state = "changed" if faults else state
     except drift.Unreachable as error:

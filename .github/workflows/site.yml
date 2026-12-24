@@ -10,9 +10,6 @@ on:
       keep:        # keep the built site, for the job that publishes it
         type: boolean
         default: false
-      repair:      # a commit that only repairs pictures is not held up by prose that a person has to mend
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -42,7 +39,7 @@ jobs:
       - name: The copies are those of the record
         run: python3 -m unittest -v tests.test_family tests.test_readme
         env:
-          REPAIR: ${{ inputs.repair && '1' || '' }}
+          REPAIR: 1      # prose that a person has to mend holds up no website and no repair: Build and drift.yml name it
       - name: The savers are the program's, and none flashes
         run: python3 -m unittest -v tests.test_site
       - name: Browsers

@@ -40,7 +40,7 @@ class Copies(unittest.TestCase):
     def test_what_is_here_is_in_step(self):
         self.assertEqual(copies.record(), [])
 
-    @unittest.skipIf(os.environ.get("REPAIR"), "prose is a person's to mend, and holds up no repair of a picture")
+    @unittest.skipIf(os.environ.get("REPAIR"), "prose is a person's to mend, and holds up no repair and no website")
     def test_the_texts_are_in_step(self):
         self.assertEqual((copies.words(), copies.by_hand()), ([], []))
 
@@ -49,6 +49,14 @@ class Copies(unittest.TestCase):
             text = (ROOT / name).read_text(encoding="utf-8")
             for part in ("4 hours old or there are 15", "A refused push is repaired before new work", "a review has seen"):
                 self.assertIn(part, text, name)
+
+    @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read a picture")
+    def test_the_pictures_a_machine_fetches_are_whole(self):
+        self.assertEqual(copies.whole(), [])
+
+    def test_a_drawing_holds_no_script(self):
+        for path in (ROOT / "identity").rglob("*.svg"):
+            self.assertNotRegex(path.read_text(encoding="utf-8").lower(), r"<script|<foreignobject|\son\w+\s*=|(?:href|src)\s*=\s*[\"'](?!#)", path.name)
 
     @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read the icon")
     def test_the_icon_shows_its_pictures(self):
@@ -125,6 +133,28 @@ class Planted(unittest.TestCase):
         self.assertEqual((code, (self.root / "tools/kit/x.py").read_bytes(), (self.root / "README.md").read_bytes()), (1, b"code", before))
         self.assertIn("tools/kit/x.py", found["kit"]["left"][0])
         self.assertIn("docs/nowhere.md", found["words"]["left"][0])
+
+    def test_newer_code_of_an_owner_holds_up_no_picture(self):
+        self.there |= {"kit/x.py": b"newer code", "art/a.png": b"newer a"}
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["art"]["repaired"], found["record"]["repaired"], found["kit"]["repaired"]), (1, ["identity/a.png"], [copies.RECORD], []))
+        self.assertIn("tools/kit/x.py", found["kit"]["left"][0])
+        self.assertEqual((copies.record(), (self.root / "tools/kit/x.py").read_bytes()), ([], b"code"))
+        self.assertTrue(copies.write(), "a person's record is that of the owners' newest files only")
+        self.put("tools/kit/x.py", b"my own code")
+        self.put("identity/a.png", b"old a")
+        self.assertTrue(self.run_all(repair=True)[1]["record"]["left"], "a local edit of code passes into the record")
+
+    @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read a picture")
+    def test_a_picture_that_is_not_whole_is_named(self):
+        good = (ROOT / "identity/social-preview.png").read_bytes()
+        for name in ("a", "b"):
+            self.put(f"identity/{name}.png", (ROOT / "identity/banner-dark.png").read_bytes())
+        for content, said in ((good, None), (good[:len(good) // 2], "no whole picture"), (b"<svg/>", "no whole picture"),
+                              ((ROOT / "identity/icon-64.png").read_bytes(), "asks for a PNG of 1280 x 640")):
+            self.put("identity/social-preview.png", content)
+            faults = copies.whole()
+            self.assertTrue(faults == [] if said is None else len(faults) == 1 and said in faults[0], faults)
 
     def test_the_record_takes_no_local_edit(self):
         old = (self.root / copies.RECORD).read_bytes()
@@ -264,6 +294,10 @@ class Workflows(unittest.TestCase):
             needs = body.get("needs", [])
             asked = set(re.findall(r"\bneeds\.([\w-]+)", json.dumps(body))) - set([needs] if isinstance(needs, str) else needs)
             found += [f"{job} asks for {other}, which it does not need" for other in sorted(asked)]
+        if name == "site":
+            texts = next(s for s in flow["jobs"]["test"]["steps"] if "tests.test_family" in s.get("run", ""))
+            if texts.get("env") != {"REPAIR": 1}:
+                found.append("a fault in prose holds up the website")
         if name == "pages":
             deploy = flow["jobs"]["deploy"]
             if deploy.get("needs") != "build" or "refs/heads/main" not in deploy.get("if", ""):
@@ -299,7 +333,7 @@ class Workflows(unittest.TestCase):
             ("site", "  contents: read\n", "  contents: write\n"), ("site", "  test:\n", '  test:\n    permissions: {contents: "write"}\n'),
             ("site", "  test:\n", "  test:\n    permissions: write-all\n"), ("pages", "    needs: build\n", ""),
             ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
-            ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
+            ("site", "          REPAIR: 1 ", "          REPAIR: '' "), ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
             ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, land]\n"),
             ("drift", "echo publish=yes", "echo nothing"), ("drift", " && needs.look.outputs.publish", " && false"),
             ("drift", "  group: drift\n", "  group: drift-${{ github.run_id }}\n"), ("drift", 'grep -vxFf "$RUNNER_TEMP/permitted"', "grep -v ."),
