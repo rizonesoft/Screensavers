@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 27 | Checklist items: 308
+Sections: 27 | Checklist items: 309
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -26,7 +26,7 @@ Sections: 27 | Checklist items: 308
 | [-]    | D01 T03 §30 | Every animal true to its species                              | none  | 10    |
 | [-]    | D01 T03 §31 | A manta and a turtle much improved                            | none  | 13    |
 | [ ]    | D01 T03 §33 | Living star clouds proved in the design page                  | none  | 22    |
-| [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near                  | none  | 9     |
+| [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near                  | none  | 10    |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 22    |
 | [x]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 24    |
 | [ ]    | D01 T03 §42 | The second look proved in the design page                     | none  | 8     |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 22/127 verified sections, 9 withdrawn, 15 ready to run now.
 
-Checklist: 249/1043 items completed (includes Commit items).
+Checklist: 249/1044 items completed (includes Commit items).
