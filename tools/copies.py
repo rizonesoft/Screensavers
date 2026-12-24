@@ -104,22 +104,32 @@ def by_hand():
     return [f"identity/social-preview.png changed: ask for it to be put in the settings on GitHub, then write {now} as told in site/copies.json"] if told != now else []
 
 
-def anchors(text):
-    plain = re.sub(r"```.*?```", "", text, flags=re.S)
-    return {re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-") for h in re.findall(r"^#+ +(.+?) *#*$", plain, re.M)} | set(re.findall(r'\bid="([^"]+)"', text))
+class Text:
+    """What a text shows as GitHub reads it: CommonMark with tables and HTML in it. Every way to write a link, a picture or a heading is
+    the parser's to know, and a word in a code block is none of them."""
 
-
-def pictures(text):
-    """The pictures that a text shows."""
-    return re.findall(r"!\[[^\]]*\]\(<?([^)>\s]+)", text) + Tags(text).pictures
+    def __init__(self, text):
+        from markdown_it import MarkdownIt      # here, because the Build of the program has no need of it
+        reader, given = MarkdownIt("commonmark", {"html": True}).enable("table"), {}
+        parts = reader.parse(text, given)
+        tags = Tags(reader.renderer.render(parts, reader.options, given))
+        self.themes, self.pictures = tags.themes, [unquote(p) for p in tags.pictures]
+        self.links = tags.links + [r["href"] for r in given.get("references", {}).values()]      # a named address that nothing uses as well
+        self.anchors = set(tags.ids)
+        for before, part in zip(parts, parts[1:]):
+            if before.type == "heading_open":
+                shown = "".join(c.content for c in part.children or [] if c.type in ("text", "code_inline"))
+                name = re.sub(r"[^\w\- ]", "", shown.lower()).strip().replace(" ", "-")
+                again = sum(1 for a in self.anchors if re.fullmatch(re.escape(name) + r"(-\d+)?", a))
+                self.anchors.add(f"{name}-{again}" if name in self.anchors else name)
 
 
 class Tags(HTMLParser):
-    """What the HTML in a text shows and links, and the pictures it keeps for one theme, however its attributes are ordered and quoted."""
+    """The links, pictures and names in HTML, and the pictures it keeps for one theme."""
 
     def __init__(self, text):
         super().__init__()
-        self.links, self.themes, self.pictures = [], [], []
+        self.links, self.themes, self.pictures, self.ids = [], [], [], []
         self.feed(text)
         self.close()
 
@@ -128,8 +138,13 @@ class Tags(HTMLParser):
         pictures = [part.split()[0] for part in given.get("srcset", "").split(",") if part.strip()] + [given[each] for each in ["src"] if each in given]
         self.pictures += pictures
         self.links += pictures + [given[each] for each in ["href"] if each in given]
-        if theme := re.search(r"prefers-color-scheme\s*:\s*(\w+)", given.get("media", "")):
-            self.themes += [(theme[1], picture) for picture in pictures]
+        self.ids += [given[each] for each in ("id", "name") if each in given]
+        # CSS knows no capitals here. What asks for a theme in a way that is not read is named as "unknown", which no picture's name holds.
+        media = re.sub(r"/\*.*?\*/|\s", "", given.get("media", "").lower())
+        if "color-scheme" in media:
+            theme = re.fullmatch(r"(?:(?:only)?(?:screen|all)and)?\(prefers-color-scheme:(dark|light)\)", media)
+            self.themes += [(theme[1] if theme else "unknown", picture) for picture in pictures]
+        self.themes += [(theme[1], picture) for picture in pictures if (theme := re.search(r"#gh-(dark|light)-mode-only$", picture))]
 
 
 def words():
@@ -137,9 +152,8 @@ def words():
     faults = []
     for name in TEXTS:
         text = (ROOT / name).read_text(encoding="utf-8")
-        plain = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", text, flags=re.S))
-        asked = re.findall(r"\]\(<?([^)>\s]+)", plain) + re.findall(r"^ {0,3}\[[^\]]+\]: *<?([^>\s]+)", plain, re.M) + (tags := Tags(plain)).links
-        for link in asked:
+        read = Text(text)
+        for link in read.links:
             if re.match(r"[a-z][a-z0-9+.-]*:|//", link, re.I) or link.startswith("/") and name in PAGES:
                 continue
             path, _, anchor = link.partition("#")
@@ -147,10 +161,10 @@ def words():
             there = (base / unquote(path).lstrip("/")).resolve() if path else ROOT / name
             if not there.exists():
                 faults.append(f"{name}: {link} is not there")
-            elif anchor and there.suffix == ".md" and anchor not in anchors(there.read_text(encoding="utf-8")):
+            elif anchor and there.suffix == ".md" and anchor not in Text(there.read_text(encoding="utf-8")).anchors:
                 faults.append(f"{name}: {link} names no heading")
-        for theme, picture in tags.themes:
-            if theme not in picture:
+        for theme, picture in read.themes:
+            if theme not in picture.partition("#")[0]:
                 faults.append(f"{name}: {picture} stands for the {theme} theme")
     given = facts()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -128,7 +128,7 @@ if HERE:
             return website.SAVERS[int(np.argmin(off))][0] != name or min(off) >= 5
 
         def test_the_pictures_in_the_texts_are_the_savers(self):
-            shown = {path for text in copies.TEXTS for path in copies.pictures((ROOT / text).read_text(encoding="utf-8")) if copies.SAVER.fullmatch(path)}
+            shown = {path for text in copies.TEXTS for path in copies.Text((ROOT / text).read_text(encoding="utf-8")).pictures if copies.SAVER.fullmatch(path)}
             for path in shown:
                 self.assertFalse(self.of_another(copies.SAVER.fullmatch(path)[1], ROOT / path), path)
             site = shell.Site(commit="0" * 40)

@@ -57,7 +57,7 @@ class Copies(unittest.TestCase):
     def test_a_picture_in_a_text_has_a_maker(self):
         """An owner's copy, or the picture of a saver in docs/pictures/, which tests.test_site holds to what the engine draws."""
         for name in copies.TEXTS:
-            for path in copies.pictures((ROOT / name).read_text(encoding="utf-8")):
+            for path in copies.Text((ROOT / name).read_text(encoding="utf-8")).pictures:
                 self.assertTrue(path in copies.digests() or copies.SAVER.fullmatch(path), f"{name}: {path}")
 
 
@@ -159,7 +159,11 @@ class Planted(unittest.TestCase):
                           ('<source media="(prefers-color-scheme: dark)" srcset="identity/social-preview.png">', "stands for the dark theme"),
                           ("<source srcset='identity/social-preview.png 2x' media='(prefers-color-scheme:dark)'>", "stands for the dark theme"),
                           ("[x](/docs/gone.md)", "/docs/gone.md is not there"), ("<a class=x href=/docs/gone.md>x</a>", "/docs/gone.md is not there"),
-                          ("[x](/docs/savers.md#nowhere)", "names no heading")):
+                          ("[x](/docs/savers.md#nowhere)", "names no heading"),
+                          ('<source media="(PREFERS-COLOR-SCHEME: Dark)" srcset=identity/social-preview.png>', "stands for the dark theme"),
+                          ('<source media="screen and (min-width: 9px) and (prefers-color-scheme: light)" srcset=identity/social-preview.png>', "stands for the unknown theme"),
+                          ("![x](identity/social-preview.png#gh-dark-mode-only)", "stands for the dark theme"),
+                          ("![x][]\n\n[x]: gone.png 'title'", "gone.png is not there"), ("<div>\n\n![x](<gone too.png>)\n\n</div>", "gone%20too.png is not there")):
             with self.subTest(add):
                 self.put("README.md", self.TEXT + add)
                 self.assertIn(said, copies.words()[0])
@@ -168,6 +172,17 @@ class Planted(unittest.TestCase):
         self.put("README.md", "# Savers\nSilk\n")
         for said in ("README.md: Clock is not named", "README.md: https://us.example/ is not linked", "README.md: https://art.example/ is not linked"):
             self.assertIn(said, copies.words())
+
+    def test_every_way_to_show_a_picture_is_read(self):
+        for text in ("![Silk](docs/pictures/silk.jpg)", "![Silk](<docs/pictures/silk.jpg> 'title')", "![Silk][s]\n\n[s]: docs/pictures/silk.jpg", "![s][]\n\n[S]: docs/pictures/silk.jpg",
+                     "![s]\n\n[s]: docs/pictures/silk.jpg", "![a [b] c](docs/pictures/silk.jpg)", "[![Silk](docs/pictures/silk.jpg)](https://x.example)", "| a |\n| - |\n| ![s](docs/pictures/silk.jpg) |",
+                     "<IMG SRC=docs/pictures/silk.jpg>", "<p align=center>\n\n![s](docs/pictures/silk.jpg)\n\n</p>", "![s](docs/pictures/%73ilk.jpg)"):
+            with self.subTest(text):
+                self.assertEqual(copies.Text(text).pictures, ["docs/pictures/silk.jpg"])
+        for text in ("`![Silk](docs/pictures/silk.jpg)`", "```\n![Silk](docs/pictures/silk.jpg)\n```", "    <img src=docs/pictures/silk.jpg>"):
+            with self.subTest(text):
+                self.assertEqual(copies.Text(text).pictures, [])
+        self.assertEqual(copies.Text("# A `b` c!\n\nA b c\n=====\n\n<a name=d></a>\n").anchors, {"a-b-c", "a-b-c-1", "d"})
 
     def test_a_new_social_picture_is_told_to_a_person(self):
         record = json.loads((self.root / copies.RECORD).read_text())
