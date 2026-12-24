@@ -26,6 +26,23 @@ BROKEN = {
     "the vertices": ("variant('rain',FULL,", "variant('rain','nonsense;'+FULL,"),
     "the link": ("vec3 c=rgb*.0012+vec3(.0002,.0003,.0006);\n float sway", "vec3 c=never+rgb*.0012+vec3(.0002,.0003,.0006);\n float sway"),
 }
+# The same browsers on Windows, whose own font renderer draws the signs of the atlas: how far each state is from its mockup, and strength 0 from its
+# stored frame. GitHub's run 51599218672 and a PC with Windows 11 gave the same numbers on 2026-12-24.
+ON_WINDOWS = {
+    ("chromium", "glyphfall-38"): (12.279, 1.626, 0.028, 1.226),
+    ("chromium", "glyphfall-living-3"): (10.187, 0.987, 0.004, 1.041),
+    ("chromium", "glyphfall-living-38"): (14.466, 1.455, 0.017, 1.355),
+    ("chromium", "glyphfall-living-140"): (11.422, 1.138, 0.009, 1.148),
+    ("chromium", "glyphfall-living-430-thin"): (10.148, 0.978, 0.012, 1.034),
+    ("chromium", "glyphfall-living-507-heavy"): (15.420, 1.547, 0.018, 1.397),
+    ("chromium", "glyphfall-living-38-green"): (12.061, 1.104, 0.010, 1.144),
+    ("firefox", "glyphfall-living-3"): (14.829, 6.243, 2.476, 2.290),
+    ("firefox", "glyphfall-living-38"): (20.631, 9.044, 3.623, 3.186),
+    ("firefox", "glyphfall-living-140"): (16.210, 7.124, 2.832, 2.550),
+    ("firefox", "glyphfall-living-430-thin"): (14.938, 6.247, 2.498, 2.319),
+    ("firefox", "glyphfall-living-507-heavy"): (20.383, 9.265, 3.795, 3.246),
+    ("firefox", "glyphfall-living-38-green"): (18.282, 8.277, 3.298, 2.858),
+} if sys.platform == "win32" else {}
 WITHOUT_FLOAT = """
     const real = WebGL2RenderingContext.prototype.getExtension
     WebGL2RenderingContext.prototype.getExtension = function(name) {
@@ -118,7 +135,7 @@ class Checker(CheckerPage, unittest.TestCase):
         html = HTML.replace("<script>", late, 1).replace(atlas, atlas + "if(!there.has('Rain')||!there.has('RainMono'))throw Error('an atlas without its faces');")
         with another_page(html):
             for state, frame in preview.draw((960, 540), ["glyphfall-living-38"], STATES).items():
-                self.assertIsNone(preview.compare("glyphfall", picture(preview.FRAMES / f"living/{state}.png"), frame))
+                self.assertIsNone(preview.held("glyphfall", picture(preview.FRAMES / f"living/{state}.png"), frame, ON_WINDOWS.get(("chromium", state))))
         # The test sees a picture that did not wait: the page's own wait and the checker's are both taken away.
         wait = "const faces=Promise.all("
         self.assertEqual(html.count(wait), 1)
@@ -326,11 +343,15 @@ class Rain(LivingPage):
                 with self.subTest(browser=name, size=size, t=t):
                     want = self.rain(pixel, t).astype(int)
                     apart = np.abs(self.rain(table, t).astype(int) - want).max(axis=2)
-                    self.assertLessEqual(apart.max(), 1)
-                    self.assertLess((apart > 0).mean(), 1e-4)
+                    if sys.platform == "win32":
+                        # Two programs round the same product of seconds and speed differently there: 0.05 percent of the pixels after a day.
+                        self.assertLess((apart > 8).mean(), .001)
+                    else:
+                        self.assertLessEqual(apart.max(), 1)
+                        self.assertLess((apart > 0).mean(), 1e-4)
         for fault in wrong:
             seen = np.abs(self.rain(self.page(size, html=fault, browser=self.browsers[name]), t).astype(int) - want).max(axis=2)
-            self.assertGreater((seen > 8).mean(), .001)
+            self.assertGreater((seen > 8).mean(), .005)
 
     def test_the_cost(self):
         """The bound is that of Mesa, which measured it. Chromium's renderer is written down beside it."""
@@ -356,12 +377,13 @@ class Rain(LivingPage):
                     colour = GREEN if "green" in state else BLUE
                     want, living = self.approved(state), self.rain(page, t, colour=colour)
                     print(name, state, "against the mockup", preview.metrics(want, living))
-                    self.assertIsNone(preview.compare("glyphfall", want, living))
+                    measured = ON_WINDOWS.get((name, state))
+                    self.assertIsNone(preview.held("glyphfall", want, living, measured))
                     if browser is self.browser:
                         self.assertIsNone(preview.compare("glyphfall", want, self.frame(state)))
                         self.assertIsNone(preview.unlike_approved(state, self.frame(state)))
                     for wrong in (self.rain(page, t, 0, colour), self.rain(page, t + 1, colour=colour)):
-                        self.assertIsNotNone(preview.compare("glyphfall", want, wrong))
+                        self.assertIsNotNone(preview.held("glyphfall", want, wrong, measured))
 
     def test_blue_and_green_are_told_apart(self):
         for state, other in (("glyphfall-living-38", "glyphfall-living-38-green"), ("glyphfall-living-38-green", "glyphfall-living-38")):
@@ -383,7 +405,8 @@ class Rain(LivingPage):
         }"""))
 
     def test_the_ways_in_and_back(self):
-        approved, living = picture(preview.FRAMES / "glyphfall-38.png"), self.frame("glyphfall-living-38")
+        states = "glyphfall-38", "glyphfall-living-38"
+        approved, living = picture(preview.FRAMES / f"{states[0]}.png"), self.frame(states[1])
         for fragment, keys, order in (("", "lLs", (approved, living, approved, living)), ("#living", "lL", (living, approved, living)),
                                       ("#second", "lsl", (living, approved, living, approved))):
             page = self.page(fragment=fragment)
@@ -392,7 +415,10 @@ class Rain(LivingPage):
                     if turn:
                         page.keyboard.press(keys[turn - 1])
                     got = page.evaluate("() => { time = 38; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }")
-                    self.assertIsNone(preview.compare("glyphfall", want, picture(io.BytesIO(base64.b64decode(got)))))
+                    got = picture(io.BytesIO(base64.b64decode(got)))
+                    here = want is living
+                    self.assertIsNone(preview.held("glyphfall", want, got, ON_WINDOWS.get(("chromium", states[here]))))
+                    self.assertIsNotNone(preview.held("glyphfall", approved if here else living, got, ON_WINDOWS.get(("chromium", states[not here]))))
 
     def test_without_float_targets(self):
         page, small = self.page(), self.page(before=WITHOUT_FLOAT)
