@@ -1,13 +1,18 @@
 /* One engine and one saver, away from the page. The page asks for a picture; the answer is the picture, or that it is not yet time. */
 let engine, cost = 0;
 onmessage = async ({data: ask}) => {
+  let beat;
   try {
     if (ask.engine) {
+      const coming = () => postMessage({coming: true});
+      beat = setInterval(coming, 1000);
+      coming();
       const answer = await fetch(ask.engine);
       if (!answer.ok) throw Error(`the engine answers ${answer.status}`);
       // WORKAROUND: in WebKit 26.6 the promise of WebAssembly.instantiate sometimes never settles in a worker, and the page waited for ever.
       // The worker has nothing else to do, so it compiles at once.
       engine = new WebAssembly.Instance(new WebAssembly.Module(await answer.arrayBuffer())).exports;
+      clearInterval(beat);
       postMessage({ready: true});
     }
     const start = performance.now(), {width, height} = ask;
@@ -23,6 +28,7 @@ onmessage = async ({data: ask}) => {
     postMessage({turn: ask.turn, width, height, pixels, level: engine.level(), elapsed: engine.elapsed()}, [pixels.buffer]);
     cost = performance.now() - start;
   } catch (error) {
+    clearInterval(beat);
     postMessage({turn: ask.turn, error: String(error?.message ?? error)});
   }
 };

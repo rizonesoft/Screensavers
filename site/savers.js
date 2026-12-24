@@ -1,6 +1,6 @@
 /* The six panels. One saver runs at a time, in one worker, and only while it can be seen and may move. */
 (() => {
-  const PANEL = [640, 360], FULL = 1280 * 720, LONGEST = 1280, LOW = .2, SILENT = 15000, GAP = 29, BLUE = '#248cff';
+  const PANEL = [640, 360], FULL = 1280 * 720, LONGEST = 1280, LOW = .2, BEAT = 3000, SILENT = 5, UNHEARD = 15, GAP = 29, BLUE = '#248cff';
   const main = document.getElementById('main'), files = JSON.parse(main.dataset.files), full = document.getElementById('full'), view = full.querySelector('.view'), big = view.querySelector('canvas');
   const cards = [...document.querySelectorAll('.saver')].map(box => ({
     box, id: +box.dataset.saver, stage: box.querySelector('.stage'), canvas: box.querySelector('.stage canvas'),
@@ -19,7 +19,7 @@
   let chosen = null;        // the one a reader asked for; without one, the panel that is most in view
   let asked = null;         // the one whose Play or full screen was pressed: a wish for less movement does not hold that one back
   let paused = false, low = false, broken = '';
-  let worker = null, ready = false, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, owed = false, size = PANEL;
+  let worker = null, ready = false, heard = false, quiet = 0, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, owed = false, size = PANEL;
   const wide = () => full.open, hint = view.querySelector('p');
 
   const rest = () => broken ? broken
@@ -31,8 +31,8 @@
 
   const end = why => {
     worker?.terminate();
-    clearTimeout(waiting);
-    worker = null; ready = false; waiting = 0; broken = why; fresh = true;
+    clearInterval(waiting);
+    worker = null; ready = heard = false; waiting = 0; broken = why; fresh = true;
     if (wide()) leave();
     say();
   };
@@ -71,12 +71,19 @@
     pick(chosen ?? cards.reduce((a, b) => b.seen > a.seen + .01 ? b : a));
   };
 
-  // Only an engine that is here can fall silent. How long it is on its way is up to the connection and the device.
-  const listen = () => { clearTimeout(waiting); waiting = setTimeout(() => end('The savers stay still: the engine stopped answering.'), SILENT); };
+  // The worker says every second that it is there while its engine is on its way, however long that takes. One that says nothing for 15 seconds
+  // is gone, or for 45 when its own file may still be on its way. Beats are counted and not time, because a device that slept has let time pass and no beat.
+  const listen = () => {
+    clearInterval(waiting);
+    quiet = 0;
+    waiting = setInterval(() => { if (++quiet >= (heard ? SILENT : UNHEARD)) end('The savers stay still: the engine stopped answering.'); }, BEAT);
+  };
 
   function answered({data}) {
+    heard = true;
+    if (data.coming) return listen();
     if (data.ready) { ready = true; listen(); return say(); }
-    clearTimeout(waiting);
+    clearInterval(waiting);
     waiting = 0;
     redraw ||= owed && !!data.wait;     // it was too soon after the last picture: a new setting is asked for again, or it would never show at rest
     next();
@@ -96,7 +103,7 @@
     const first = !worker.told;
     worker.told = true;
     owed = redraw; fresh = redraw = false; since = now;
-    if (ready) listen(); else waiting = -1;
+    listen();
     worker.postMessage({turn, now, open, engine: first && files.engine, saver: card.id, seed: 1 + Math.floor(Math.random() * 0xfffffffe), width: size[0], height: size[1],
       colour: parseInt(colour.value.slice(1), 16), hours: +hours.checked, shown,
       wall: [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()]});

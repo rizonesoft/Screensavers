@@ -37,7 +37,7 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     return [...pen.getImageData(0, 0, 8, 8).data];
   }, where);
   const apart = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
-  const says = (page, text, what) => page.waitForFunction(t => [...document.querySelectorAll('.why')].some(w => w.textContent.includes(t)), text, {timeout: 25000}).catch(() => say(`${engine}: ${what}: the page does not say "${text}"`));
+  const says = (page, text, what, limit = 25000) => page.waitForFunction(t => [...document.querySelectorAll('.why')].some(w => w.textContent.includes(t)), text, {timeout: limit}).catch(() => say(`${engine}: ${what}: the page does not say "${text}"`));
   const filled = async (page, what) => {
     await page.waitForFunction(() => document.getElementById('full').open && document.querySelector('.view').classList.contains('moving') && document.getElementById('main').dataset.size !== '640x360', null, {timeout: 20000}).catch(() => say(`${engine}: ${what}: does not fill the screen`));
     const [w, h] = (await page.evaluate(() => document.getElementById('main').dataset.size)).split('x').map(Number);
@@ -204,27 +204,28 @@ export default async function ({browser, engine, address, say, folder, shots}) {
 ${worker.replace('const said =', 'const until = performance.now() + (quick ? 0 : 60); while (performance.now() < until);\n    const said =').replace('(cost + ask.shown) * 1000', '(quick ? 5 : cost + ask.shown) * 1000')}`})));
   const at = (level, limit) => slow.page.waitForFunction(n => document.getElementById('main').dataset.level === n, level, {timeout: limit}).then(() => true, () => false);
   // A picture drawn at half size is laid out between its own points. Two neighbours on each side of a point then give the same point, and in one that was drawn whole they do not.
-  const halves = () => slow.page.evaluate(() => {
+  // Both ways are asked, across and down: the larger share of the two when it should be half, the smaller when it should be whole.
+  const halves = () => slow.page.evaluate(() => [false, true].map(down => {
     const canvas = document.querySelector('.saver[data-name=starfield] canvas'), {width, height} = canvas, all = canvas.getContext('2d').getImageData(0, 0, width, height).data;
-    const small = width / 2, step = (small - 1) / (width - 1);
+    const [along, across] = down ? [height, width] : [width, height], small = along / 2, step = (small - 1) / (along - 1);
     let off = 0, seen = 0;
-    for (let y = 0; y < height; y++) for (let i = 1; i < small - 1; i++) {
-      const x = Math.floor(i / step), near = [x - 1, x, x + 1, x + 2].map(at => [at * step - i, all[4 * (y * width + at) + 1]]);
+    for (let line = 0; line < across; line++) for (let i = 1; i < small - 1; i++) {
+      const x = Math.floor(i / step), near = [x - 1, x, x + 1, x + 2].map(at => [at * step - i, all[4 * (down ? at * width + line : line * width + at) + 1]]);
       const [a, b, c, d] = near, left = b[1] - (b[1] - a[1]) / (b[0] - a[0]) * b[0], right = c[1] - (d[1] - c[1]) / (d[0] - c[0]) * c[0];
       if (Math.max(...near.map(n => n[1])) - Math.min(...near.map(n => n[1])) > 24) { seen++; if (Math.abs(left - right) > 4) off++; }
     }
     return seen ? off / seen : -1;
-  });
+  }));
   await run(card(slow.page, 'starfield'));
   await slow.page.waitForFunction(() => document.querySelector('.saver[data-name=starfield]').classList.contains('moving'), null, {timeout: 20000}).catch(() => say(`${engine}: Starfield does not start on a slow device`));
   if (!await at('4', 40000)) say(`${engine}: a slow device does not come to half`);
   const time = () => slow.page.evaluate(() => +document.getElementById('main').dataset.elapsed), then = await time(), half = await halves();
-  if (!(half >= 0 && half < .02)) say(`${engine}: a slow device does not draw at half size: ${half}`);
+  if (!half.every(share => share >= 0 && share < .02)) say(`${engine}: a slow device does not draw at half size: ${half}`);
   await slow.page.waitForFunction(n => +document.getElementById('main').dataset.elapsed > n + 1500, then, {timeout: 60000}).catch(() => say(`${engine}: time stands still on a slow device`));
   await slow.page.evaluate(() => { new BroadcastChannel('device').postMessage('quick'); });
   if (!await at('0', 90000)) say(`${engine}: a device that is fast again does not draw whole pictures`);
   const whole = await halves();
-  if (!(whole > .2)) say(`${engine}: a device that is fast again still draws at half size: ${whole}`);
+  if (!whole.every(share => share > .2)) say(`${engine}: a device that is fast again still draws at half size: ${whole}`);
   await slow.context.close();
 
   // A slow connection: the engine is longer on its way than a silent one is waited for, and still it comes.
@@ -247,11 +248,16 @@ ${worker.replace('const said =', 'const until = performance.now() + (quick ? 0 :
     'no WebAssembly': [page => page.addInitScript(() => { delete window.WebAssembly; }), 'cannot run the engine'],
     'a broken engine': [page => page.route('**/engine.wasm*', route => route.fulfill({body: 'no engine'})), 'could not be loaded'],
     'no memory': [page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('!engine.open(', '!!engine.open(')})), 'no memory'],
+    'a worker that ends before its first word': [page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: 'close();'})), 'stopped answering', 60000],
+    'a worker that ends while its engine is on its way': [async page => {
+      await page.route('**/engine.wasm*', () => {});
+      await page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('const answer =', 'setTimeout(close, 2500);\n      const answer =')}));
+    }, 'stopped answering', 40000],
     'a worker that ends': [page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('const start =', 'if (engine.elapsed() > 5e5) return close();\n    const start =')})), 'stopped answering'],
   };
-  await Promise.all(Object.entries(wrong).map(async ([what, [plant, text]]) => {
+  await Promise.all(Object.entries(wrong).map(async ([what, [plant, text, limit]]) => {
     const at = await visit({}, plant);
-    await says(at.page, text, what);
+    await says(at.page, text, what, limit);
     await stands(at.page, what);
     await at.context.close();
   }));
