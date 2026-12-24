@@ -1,11 +1,16 @@
 """The design page in both browsers, for the tests of a living look: each test asks for the pictures it needs."""
 
 import base64
+import contextlib
+import hashlib
 import importlib.util
 import io
+import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -33,6 +38,84 @@ def picture(data):
 def share(one, other):
     """The percentage of pixels whose worst channel differs by more than 2 steps."""
     return preview.metrics(one, other)[0]
+
+
+@contextlib.contextmanager
+def another_page(html):
+    """The checker with a page of its own, and with copies of the references that it may write."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "screensavers.html").write_text(html, encoding="utf-8")
+        shutil.copytree(preview.FRAMES / "living", root / "frames/living")
+        with patch.object(preview, "HERE", root), patch.object(preview, "FRAMES", root / "frames"):
+            yield root / "frames/living"
+
+
+def write(saver):
+    with patch.object(sys, "argv", ["check_preview", "--living", "--write", "--savers", saver]), \
+            contextlib.redirect_stdout(io.StringIO()):
+        return preview.main()
+
+
+def files(folder):
+    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in folder.glob("*.png")}
+
+
+def reference(state):
+    """A committed frame, read as the checker reads it: never half of a set that is being written."""
+    folder = preview.FRAMES / ("living" if state in preview.LIVING else "")
+    with preview.locked_dir_for_read(folder):
+        return picture(folder / f"{state}.png")
+
+
+def lose(page):
+    """The page loses its graphics card and gets it back, with every strength as it was."""
+    page.evaluate("""async () => {
+        const strengths = () => [silkLive, auroraLive, driftLive, starLive, glyphLive, clockLive].join(), before = strengths()
+        const loss = gl.getExtension('WEBGL_lose_context')
+        await new Promise((done, fail) => {
+            setTimeout(() => fail(Error('the context did not come back in a minute')), 60000)
+            glc.addEventListener('webglcontextlost', () => setTimeout(() => loss.restoreContext()), {once: true})
+            glc.addEventListener('webglcontextrestored', () => setTimeout(done), {once: true})
+            loss.loseContext()
+        })
+        if (strengths() !== before) throw Error(`the strengths were ${before} and are ${strengths()}`)
+    }""")
+
+
+def approved(state):
+    """The picture the operator saw."""
+    _, t, setting = preview.LIVING[state]
+    folder, name = preview.APPROVED[preview.strength(setting)]
+    return picture(ROOT / "docs/design-log" / folder / name.format(t=t, state=state))
+
+
+class CheckerPage:
+    """What the checker takes and refuses, for the living STATES of one saver."""
+
+    STATES = {}
+
+    def test_only_the_approved_picture_is_written(self):
+        """The browser is left out: what is asked is which pictures the checker takes."""
+        good = {state: approved(state) for state in self.STATES}
+        saver = next(iter(self.STATES.values()))[0]
+        state, other = f"{saver}-living-38", f"{saver}-living-140"
+        for held, dim, taken in ((None, 0, True), (None, 6, False), ((100, 0, 0, 6), 6, True), ((100, 0, 0, 6), 12, False)):
+            some = good | {state: (good[state].astype(int) + dim).clip(0, 255).astype(np.uint8)}
+            with self.subTest(held=held, dim=dim), another_page(HTML) as folder, \
+                    patch.object(preview, "draw", lambda size, only, states, some=some: some), \
+                    patch.object(preview, "HELD", {state: held} if held else {}):
+                before = files(folder)
+                if taken:
+                    self.assertEqual(write(saver), 0)
+                    np.testing.assert_array_equal(picture(folder / f"{state}.png"), some[state])
+                else:
+                    with self.assertRaisesRegex(SystemExit, state):
+                        write(saver)
+                    self.assertEqual(files(folder), before)
+        with another_page(HTML), self.assertRaisesRegex(SystemExit, state), \
+                patch.object(preview, "draw", lambda size, only, states: good | {state: good[other]}):
+            write(saver)
 
 
 class LivingPage(unittest.TestCase):
@@ -103,12 +186,7 @@ class LivingPage(unittest.TestCase):
         return np.frombuffer(base64.b64decode(data), np.float32).reshape(h, w, 4)[::-1]
 
     def lose(self, page):
-        page.evaluate("""() => new Promise(done => {
-            const loss = gl.getExtension('WEBGL_lose_context')
-            glc.addEventListener('webglcontextlost', () => setTimeout(() => loss.restoreContext()), {once: true})
-            glc.addEventListener('webglcontextrestored', () => setTimeout(done), {once: true})
-            loss.loseContext()
-        })""")
+        lose(page)
 
     def cost(self, page, t):
         """Milliseconds of a frame, approved and living, each the least of four taken in turns, so that other work falls on both."""
@@ -130,9 +208,7 @@ class LivingPage(unittest.TestCase):
         )
 
     def frame(self, state):
-        return picture(preview.FRAMES / "living" / f"{state}.png")
+        return reference(state)
 
     def approved(self, state):
-        _, t, setting = self.STATES[state]
-        folder, name = preview.APPROVED[preview.strength(setting)]
-        return picture(ROOT / "docs/design-log" / folder / name.format(t=t, state=state))
+        return approved(state)

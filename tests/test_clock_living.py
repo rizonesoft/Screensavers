@@ -1,13 +1,9 @@
 """Browser evidence for the living clock and its reference frames (D01 T03 §40)."""
 
 import base64
-import contextlib
-import hashlib
 import io
 import math
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -15,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from living_page import HTML, ROOT, LivingPage, picture, preview, share, without
+from living_page import HTML, ROOT, CheckerPage, LivingPage, another_page, files, picture, preview, reference, share, without, write
 
 STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "clock"}
 CALL = "if(clockLive){clockLiveDraw(r,t,wide,hours,mins,sec,hr);return}"
@@ -82,29 +78,10 @@ def light_of(t):
     return -3 * math.pi / 4 + math.tau * t / 7200
 
 
-@contextlib.contextmanager
-def another_page(html):
-    """The checker with a page of its own, and with copies of the references that it may write."""
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        (root / "screensavers.html").write_text(html, encoding="utf-8")
-        shutil.copytree(preview.FRAMES / "living", root / "frames/living")
-        with patch.object(preview, "HERE", root), patch.object(preview, "FRAMES", root / "frames"):
-            yield root / "frames/living"
-
-
-def write():
-    with patch.object(sys, "argv", ["check_preview", "--living", "--write", "--savers", "clock"]), \
-            contextlib.redirect_stdout(io.StringIO()):
-        return preview.main()
-
-
-def files(folder):
-    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in folder.glob("*.png")}
-
-
-class Checker(unittest.TestCase):
+class Checker(CheckerPage, unittest.TestCase):
     """The checker starts its own browser, which Playwright refuses beside another one."""
+
+    STATES = STATES
 
     def test_the_states(self):
         self.assertEqual({state: row[1] for state, row in STATES.items()}, {
@@ -124,27 +101,6 @@ class Checker(unittest.TestCase):
             self.assertEqual(preview.draw((960, 540), states=approved), dict.fromkeys(approved, False))
         play.firefox.launch.assert_not_called()
 
-    def test_only_the_approved_picture_is_written(self):
-        """The browser is left out: what is asked is which pictures the checker takes."""
-        good = {state: picture(ROOT / f"docs/design-log/clock-living/{state}.png") for state in STATES}
-        state = "clock-living-38"
-        for held, dim, taken in ((None, 0, True), (None, 6, False), ((100, 0, 0, 6), 6, True), ((100, 0, 0, 6), 12, False)):
-            some = good | {state: (good[state].astype(int) + dim).clip(0, 255).astype(np.uint8)}
-            with self.subTest(held=held, dim=dim), another_page(HTML) as folder, \
-                    patch.object(preview, "draw", lambda size, only, states, some=some: some), \
-                    patch.object(preview, "HELD", {state: held} if held else {}):
-                before = files(folder)
-                if taken:
-                    self.assertEqual(write(), 0)
-                    np.testing.assert_array_equal(picture(folder / f"{state}.png"), some[state])
-                else:
-                    with self.assertRaisesRegex(SystemExit, state):
-                        write()
-                    self.assertEqual(files(folder), before)
-        with another_page(HTML) as folder, self.assertRaisesRegex(SystemExit, state), \
-                patch.object(preview, "draw", lambda size, only, states: good | {state: good["clock-living-140"]}):
-            write()
-
     def test_a_page_without_its_clock_or_its_faces_writes_nothing(self):
         for what, (html, says) in {
             "clockLiveDraw is not called": (without(CALL, ""), "drew the approved picture"),
@@ -157,7 +113,7 @@ class Checker(unittest.TestCase):
             with self.subTest(what), another_page(html) as folder:
                 before = files(folder)
                 with self.assertRaisesRegex(SystemExit, rf"clock-living-3: (.|\n)*({says})"):
-                    write()
+                    write("clock")
                 self.assertEqual(files(folder), before)
 
 
@@ -448,10 +404,12 @@ class Clock(LivingPage):
             print(f"a frame at {size[0]} x {size[1]}: {living:.1f} ms against {approved:.1f} ms")
 
     def test_the_ways_in_and_back(self):
-        """One page takes the whole way, in each renderer, beside that renderer's own pictures of both clocks."""
+        """One page takes the whole way, in each renderer. Where the renderer drew a stored frame its steps are that frame."""
+        stored, drawn_by = (reference("clock-38"), reference("clock-living-38")), ("chromium", preview.browser_of("clockLive=1"))
         for name, browser in self.browsers.items():
             fresh = [self.clock(self.page(browser=browser), 38, live) for live in (0, 1)]
-            self.assertIsNotNone(preview.compare("clock", *fresh))
+            wanted = [stored[live] if name == drawn_by[live] else fresh[live] for live in (0, 1)]
+            self.assertIsNotNone(preview.compare("clock", *wanted))
             for fragment, order in (("", (0, 1, 0)), ("#living", (1, 0, 1))):
                 page = self.page(browser=browser, fragment=fragment)
                 for turn, live in enumerate(order):
@@ -459,7 +417,10 @@ class Clock(LivingPage):
                         if turn:
                             page.keyboard.press("l" if turn == 1 else "L")
                         got = page.evaluate(f"() => {{ time = 38; now = {preview.NOW}; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }}")
-                        self.assertIsNone(preview.compare("clock", fresh[live], picture(io.BytesIO(base64.b64decode(got)))))
+                        got = picture(io.BytesIO(base64.b64decode(got)))
+                        self.assertIsNone(preview.compare("clock", wanted[live], got))
+                        right, wrong = (preview.metrics(stored[which], got)[3] for which in (live, 1 - live))
+                        self.assertLess(right, wrong / 2, "nearer to the stored frame of the other clock")
 
 
 if __name__ == "__main__":

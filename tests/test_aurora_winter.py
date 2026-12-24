@@ -1,23 +1,19 @@
 """Browser evidence for Aurora's winter land and its reference frames (D01 T03 §21)."""
 
 import base64
-import importlib.util
 import io
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-from PIL import Image
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("check_preview", ROOT / "design/check_preview.py")
-preview = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(preview)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from living_page import HTML, ROOT, CheckerPage, another_page, files, lose, picture, preview, reference, write
 
-HTML = (ROOT / "design/screensavers.html").read_text(encoding="utf-8")
 AURORA = preview.SAVERS.index("aurora")
 TIMES = (3, 38, 140)
 STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "aurora"}
@@ -46,11 +42,6 @@ def without(old, new, count):
     return HTML.replace(old, new)
 
 
-def picture(data):
-    with Image.open(data) as source:
-        return np.asarray(source.convert("RGB"))
-
-
 def step(frame):
     """How much the green of the water changes from one pixel to the next, in a box of a 1920 x 1080 picture."""
     return np.abs(np.diff(frame[850:970, 950:1378, 1].astype(int), axis=1)).mean()
@@ -75,6 +66,33 @@ class Browsers(unittest.TestCase):
                 self.assertEqual(list(made), list(preview.LIVING))
         self.assertEqual({row[2] for row in STATES.values()} & preview.IN_FIREFOX, {"auroraLive=1"})
         self.assertEqual(len(preview.STATES), 22)
+
+
+class Checker(CheckerPage, unittest.TestCase):
+    """The checker starts its own browser, which Playwright refuses beside another one."""
+
+    STATES = STATES
+
+    def test_a_land_without_its_winter_is_never_written(self):
+        """A page that lost the strength in one of its three programs, or in all."""
+        parts = HTML.split("fine:auroraLive")
+        self.assertEqual(len(parts), 4)
+        for lost in ((0,), (1,), (2,), (0, 1, 2)):
+            html = "".join(part + ("" if i == 3 else "fine:0" if i in lost else "fine:auroraLive") for i, part in enumerate(parts))
+            with self.subTest(lost), another_page(html) as folder:
+                before = files(folder)
+                with self.assertRaisesRegex(SystemExit, "aurora-living-3: "):
+                    write("aurora")
+                self.assertEqual(files(folder), before)
+
+    def test_a_small_fault_in_a_held_state_is_refused(self):
+        """36 pixels: each number of a held state is held to what was measured, not to the wider limit."""
+        for state in preview.HELD:
+            if state in STATES:
+                frame = reference(state).copy()
+                self.assertIsNone(preview.unlike_approved(state, frame))
+                frame[260:266, 500:506] ^= 128
+                self.assertIn("by more than 24", preview.unlike_approved(state, frame))
 
 
 class Winter(unittest.TestCase):
@@ -136,7 +154,7 @@ class Winter(unittest.TestCase):
         return mask
 
     def frame(self, state):
-        return picture(preview.FRAMES / ("living" if state in preview.LIVING else "") / f"{state}.png")
+        return reference(state)
 
     def assertFrame(self, state, got):
         self.assertIsNone(preview.compare("aurora", self.frame(state), got), state)
@@ -160,21 +178,6 @@ class Winter(unittest.TestCase):
                 print(state, preview.metrics(want, self.frame(state)))
                 self.assertIsNone(preview.held("aurora", want, self.frame(state), preview.HELD.get(state)))
                 self.assertIsNotNone(preview.held("aurora", want, np.roll(want, 1, axis=1), preview.HELD.get(state)))
-
-    def test_a_land_without_its_winter_is_never_written(self):
-        """What the checker asks before it takes a picture, of a page that lost the strength in one of three programs."""
-        ran = preview.RAN["auroraLive=1"]
-        page = self.page(size=(96, 54))
-        self.draw(page, 38, 0)
-        self.assertFalse(page.evaluate(ran))
-        self.draw(page, 38, 1)
-        self.assertTrue(page.evaluate(ran))
-        for one in range(3):
-            parts = HTML.split("fine:auroraLive")
-            html = "".join(part + ("" if i == 3 else "fine:0" if i == one else "fine:auroraLive") for i, part in enumerate(parts))
-            broken = self.page(size=(96, 54), html=html)
-            self.draw(broken, 38, 1)
-            self.assertFalse(broken.evaluate(ran), one)
 
     def test_both_browsers_draw_the_winter_land(self):
         for name, browser in self.browsers.items():
@@ -254,13 +257,8 @@ class Winter(unittest.TestCase):
     def test_a_lost_context_comes_back_to_the_winter(self):
         page = self.page()
         want = self.draw(page, 38, 1)
-        page.evaluate("""() => new Promise(done => {
-            const loss = gl.getExtension('WEBGL_lose_context')
-            glc.addEventListener('webglcontextlost', () => setTimeout(() => loss.restoreContext()), {once: true})
-            glc.addEventListener('webglcontextrestored', () => setTimeout(done), {once: true})
-            loss.loseContext()
-        })""")
-        self.assertIsNone(preview.compare("aurora", want, self.draw(page, 38, 1)))
+        lose(page)
+        self.assertIsNone(preview.compare("aurora", want, self.draw(page, 38)))
 
     def test_the_winter_costs_little_more(self):
         page = self.page()

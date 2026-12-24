@@ -11,7 +11,7 @@ Use --living for the separate living references in design/frames/living.
 Add --savers silk clock to any of them for those savers alone.
 
 Needs Pillow and NumPy for offline candidate comparison, plus Python Playwright with Chromium to draw the page, and Firefox
-for the dive. The page is drawn by a software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
+for the dive and the winter land. The page is drawn by a software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
 design/SPEC.md, "Pixel acceptance", says how.
 """
 import argparse
@@ -583,9 +583,8 @@ def compare(name, want, got, limits=None):
 
 
 def held(name, want, got, measured=None):
-    """compare(), for a frame that may be one and a half times as far off as was measured."""
-    limits = LIMITS[name] if measured is None else tuple(max(pair) for pair in zip(LIMITS[name], (1.5 * was for was in measured)))
-    return compare(name, want, got, limits)
+    """compare(), for a frame that may be one and a half times as far off as was measured, in each of its numbers."""
+    return compare(name, want, got, measured and tuple(1.5 * was for was in measured))
 
 
 def siblings(state, states):
