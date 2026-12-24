@@ -1,0 +1,315 @@
+"""Browser evidence for Starfield's living star clouds and their reference frames (D01 T03 §33)."""
+
+import base64
+import hashlib
+import io
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+from playwright.sync_api import Error
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import nebula_volume
+from living_page import HTML, ROOT, CheckerPage, LivingPage, another_page, files, picture, preview, reference, share, without, write
+
+STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "starfield"}
+VARIANTS = {"cloudnoise~live", "clouds~live", "cloudmix~live", "star~live"}
+WITHOUT_FLOAT = """
+    const real = WebGL2RenderingContext.prototype.getExtension
+    WebGL2RenderingContext.prototype.getExtension = function(name) {
+        return name.startsWith('EXT_color_buffer_') ? null : real.call(this, name)
+    }
+"""
+# Each living source with a word in it that no compiler knows.
+BROKEN = {
+    "cloudnoise": ("variant('cloudnoise',FULL,HEAD+`in vec2 uv;", "variant('cloudnoise',FULL,HEAD+`nonsense;in vec2 uv;"),
+    "clouds": ("const NEBULA_FS=`in vec2 uv;", "const NEBULA_FS=`nonsense;in vec2 uv;"),
+    "cloudmix": ("const NEBMIX_FS=`in vec2 uv;", "const NEBMIX_FS=`nonsense;in vec2 uv;"),
+    "star": ("LIVESTAR_FS=`in vec2 l;", "LIVESTAR_FS=`nonsense;in vec2 l;"),
+    "the star's vertices": ("const LIVESTAR_VS=`layout(location=0)", "const LIVESTAR_VS=`nonsense;layout(location=0)"),
+}
+
+
+def exact_filter():
+    """The page with its living clouds read from the volume by hand: the eight values round a place, at both levels, weighed in floats."""
+    start, end = HTML.index("const NEBULA_FS=`"), HTML.index("const NEBMIX_FS=`")
+    source = HTML[start:end].replace("textureLod(vol,", "exact(").replace("const float ZS=9.;", """const float ZS=9.;
+vec4 level(vec3 p,int l){ivec3 n=textureSize(vol,l);vec3 q=p*vec3(n)-.5,f=fract(q);ivec3 a=ivec3(floor(q));vec4 s=vec4(0);
+ for(int k=0;k<8;k++){ivec3 o=ivec3(k&1,(k>>1)&1,k>>2),b=((a+o)%n+n)%n;vec3 w=mix(1.-f,f,vec3(o));s+=texelFetch(vol,b,l)*w.x*w.y*w.z;}return s;}
+vec4 exact(vec3 p,float l){l=clamp(l,0.,7.);int a=int(floor(l));float f=l-float(a);vec4 s=level(p,a);return f>0.?mix(s,level(p,min(a+1,7)),f):s;}""", 1)
+    if source.count("exact(") < 6:
+        raise AssertionError("the clouds are not read from the volume")
+    return HTML[:start] + source + HTML[end:]
+
+
+class Checker(CheckerPage, unittest.TestCase):
+    STATES = STATES
+
+    def test_the_states(self):
+        self.assertEqual(STATES, {f"starfield-living-{t}": ("starfield", t, "starLive=1") for t in (3, 38, 140, 3300)})
+        self.assertEqual(len(preview.STATES), 22)
+
+    def test_each_state_is_drawn_in_the_browser_the_table_names(self):
+        play = MagicMock()
+        firefox, chromium = play.firefox.launch.return_value, play.chromium.launch.return_value
+        for table in ({"starLive=1"}, set()):
+            with self.subTest(table), patch("playwright.sync_api.sync_playwright") as start, \
+                    patch.object(preview, "IN_FIREFOX", table), \
+                    patch.object(preview, "_draw_in", lambda browser, size, states: dict.fromkeys(states, browser)):
+                start.return_value.__enter__.return_value = play
+                self.assertEqual(preview.draw((960, 540), states=STATES), dict.fromkeys(STATES, firefox if table else chromium))
+
+    def test_a_page_without_its_clouds_writes_nothing(self):
+        call = "if(starLive){starfieldLive(q,w,h,t,aspect,speed,dist,roll,cx,cy);return}"
+        for what, html in {"starfieldLive is not called": without(call, ""), **{
+                name: without(*change) for name, change in BROKEN.items()}}.items():
+            with self.subTest(what), another_page(html) as folder:
+                before = files(folder)
+                with self.assertRaises((SystemExit, Error)) as caught:
+                    write("starfield")
+                self.assertRegex(str(caught.exception), "starfield-living-3|nonsense|syntax|ERROR")
+                self.assertEqual(files(folder), before)
+
+
+class Clouds(LivingPage):
+    SAVER, LIVE, STATES = "starfield", "starLive", STATES
+
+    # How far Chromium is from two of the mockups. It filters the volume exactly, as Firefox does on Windows (3.950 and 6.513 percent there).
+    # Mesa, which drew the mockups and which Firefox uses on Linux, does so in coarse steps: docs/design-log.md, "The living star clouds' reference frames".
+    OTHER = {"starfield-living-3": (4.167, 0.080, 0.001, 0.414), "starfield-living-3300": (6.550, 0.038, 0.0, 0.562)}
+
+    def test_the_frames_are_the_approved_pictures(self):
+        for state in STATES:
+            with self.subTest(state):
+                want, got = self.approved(state), self.frame(state)
+                print(state, preview.metrics(want, got))
+                self.assertIsNone(preview.held("starfield", want, got, preview.HELD.get(state)))
+                self.assertIsNotNone(preview.held("starfield", want, np.roll(want, 1, axis=1), preview.HELD.get(state)))
+                self.assertIsNone(preview.unlike_approved(state, got))
+
+    def test_both_browsers_draw_the_living_clouds(self):
+        for name, browser in self.browsers.items():
+            page = self.page(browser=browser)
+            for state, (_, t, _) in STATES.items():
+                with self.subTest(browser=name, state=state):
+                    living, approved = self.draw(page, t), self.draw(page, t, 0)
+                    print(name, state, "against the mockup", preview.metrics(self.approved(state), living), "against strength 0", share(living, approved))
+                    self.assertGreater(share(living, approved), 90)
+                    measured = (preview.HELD if browser is self.browser and sys.platform != "win32" else self.OTHER).get(state)
+                    self.assertIsNone(preview.held("starfield", self.approved(state), living, measured))
+                    for wrong in (approved, *(self.approved(other) for other in STATES if other != state)):
+                        self.assertIsNotNone(preview.held("starfield", self.approved(state), wrong, measured))
+
+    def test_the_four_living_programs(self):
+        page = self.page((96, 54))
+        ran = preview.RAN["starLive=1"]
+        self.draw(page, 38, 0, shot=False)
+        self.assertFalse(page.evaluate(ran))
+        self.draw(page, 38, shot=False)
+        self.assertTrue(page.evaluate(ran))
+        self.assertEqual(set(page.evaluate("Object.keys(programs).filter(id => id.endsWith('~live'))")), VARIANTS)
+        same = page.evaluate("""ids => {
+            const source = id => gl.getAttachedShaders(programs[id].p).map(s => gl.getShaderSource(s)).join('')
+            return ids.filter(id => source(id) === source(id.replace('~live', '')))
+        }""", sorted(VARIANTS))
+        self.assertEqual(same, [])
+        for one in VARIANTS:
+            self.assertFalse(page.evaluate("([id, ran]) => { const keep = programs[id]; delete programs[id]; const got = eval(ran); programs[id] = keep; return got }", [one, ran]), one)
+
+    def test_a_broken_source_draws_nothing_in_its_place(self):
+        for what, change in BROKEN.items():
+            with self.subTest(what):
+                page = self.page((96, 54), html=without(*change))
+                with self.assertRaises(Error):
+                    self.draw(page, 38, shot=False)
+                self.assertFalse(page.evaluate(preview.RAN["starLive=1"]))
+                self.assertFalse(page.evaluate("['cloudnoise', 'clouds', 'cloudmix', 'star'].some(id => programs[id])"), "an approved program ran")
+
+    def assertVolume(self, page):
+        data, spreads, setting = page.evaluate("""() => {
+            const fb = gl.createFramebuffer(), all = new Uint8Array(128 * 128 * 128 * 4), levels = []
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+            for (let level = 0, n = 128; level < 8; level++, n >>= 1) {
+                const got = level ? new Uint8Array(n * n * n * 4) : all
+                for (let z = 0; z < n; z++) {
+                    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, nebulaNoise, level, z)
+                    gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, got, z * n * n * 4)
+                }
+                const mean = [0, 0, 0, 0], square = [0, 0, 0, 0], count = n * n * n
+                for (let i = 0; i < got.length; i++) { mean[i & 3] += got[i] / count; square[i & 3] += got[i] * got[i] / count }
+                levels.push([mean, square.map((s, k) => Math.sqrt(Math.max(0, s - mean[k] * mean[k])))])
+            }
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb)
+            gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, nebulaNoise)
+            const has = k => gl.getTexParameter(gl.TEXTURE_3D, k)
+            const setting = has(gl.TEXTURE_MIN_FILTER) === gl.LINEAR_MIPMAP_LINEAR && has(gl.TEXTURE_MAG_FILTER) === gl.LINEAR
+                && [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R].every(k => has(k) === gl.REPEAT)
+            gl.activeTexture(gl.TEXTURE0)
+            if (gl.getError()) throw Error('WebGL failure')
+            const out = []
+            for (let i = 0; i < all.length; i += 32768) out.push(String.fromCharCode(...all.subarray(i, i + 32768)))
+            return [btoa(out.join('')), levels, setting]
+        }""")
+        self.assertTrue(setting, "the volume is not read trilinearly, or does not repeat")
+        for level in range(1, 8):
+            for channel in range(4):
+                self.assertLess(abs(spreads[level][0][channel] - spreads[0][0][channel]), 2, (level, channel))
+                self.assertLess(spreads[level][1][channel], spreads[level - 1][1][channel], (level, channel))
+        return np.frombuffer(base64.b64decode(data), np.uint8).reshape(128, 128, 128, 4)
+
+    def test_the_volume(self):
+        page = self.page((96, 54))
+        self.draw(page, 38, shot=False)
+        got, want = self.assertVolume(page).astype(int), nebula_volume.volume()
+        self.assertEqual(hashlib.sha256(want.tobytes()).hexdigest(), nebula_volume.SHA256)
+        off = np.abs(got - want)
+        print("volume: most", off.max(), "share that differs", (off > 0).mean())
+        self.assertLessEqual(off.max(), 1)
+        for axis in range(3):
+            inside = np.abs(np.diff(got, axis=axis)).mean()
+            seam = np.abs(np.take(got, 0, axis) - np.take(got, -1, axis)).mean()
+            self.assertLess(seam, 1.5 * inside, axis)
+        self.lose(page)
+        self.draw(page, 38, shot=False)
+        np.testing.assert_array_equal(self.assertVolume(page), got)
+
+    def test_the_stars_lead(self):
+        page = self.page((480, 270))
+        dark = self.page((480, 270), html=without("if(t>0.){tl[i]=t;gw[i]=g*l.w*f;}", "if(t>0.){tl[i]=t;gw[i]=0.;}"))
+        # What the three depths of stars add to the frame, read before the first and after the last of them.
+        for one in (page, dark):
+            one.evaluate("""() => {
+                const draw = gl.drawArraysInstanced.bind(gl)
+                const read = () => { const q = pool(480, 270), got = new Float32Array(480 * 270 * 4); gl.readPixels(0, 0, 480, 270, gl.RGBA, gl.FLOAT, got); return got }
+                let before = null, count = 0
+                gl.drawArraysInstanced = (...args) => {
+                    if (!count) before = read()
+                    draw(...args)
+                    if (++count === 3) {
+                        const after = read(); count = 0; window.star = 0
+                        for (let i = 0; i < after.length; i += 4) window.star = Math.max(window.star, (after[i] + after[i + 1] + after[i + 2] - before[i] - before[i + 1] - before[i + 2]) / 3)
+                    }
+                }
+            }""")
+        opened = []
+        for t in range(0, 3600, 60):
+            self.draw(page, t, shot=False)
+            opened.append((self.buffer(page, "half")[:, :, 3] > 0.90).mean())
+            self.draw(dark, t, shot=False)
+            cloud = self.buffer(dark, "half")[:, :, :3].mean(axis=2).max()
+            self.assertLess(cloud, dark.evaluate("window.star"), f"at {t} s a cloud is brighter than the brightest star")
+        print("open sky: least", min(opened), "at", 60 * int(np.argmin(opened)), "mean", np.mean(opened))
+        self.assertGreaterEqual(min(opened), 0.50)
+
+    def second_difference(self, page, t):
+        layers = []
+        for k in range(3):
+            self.draw(page, t + k / 60, shot=False)
+            layers.append(np.clip(self.buffer(page, "half")[:, :, :3], 0, 1) * 255)
+        off = np.abs(layers[0] - 2 * layers[1] + layers[2])
+        return off.mean(), np.percentile(off, 99)
+
+    def test_the_clouds_hold_still(self):
+        """The page itself, with a volume filter that is exact: Chromium has one, and Firefox is given one."""
+        page = self.page((1920, 1080), browser=self.browsers["chromium"])
+        for t in (3, 688, 3300):
+            mean, most = self.second_difference(page, t)
+            print("second difference at", t, mean, most)
+            self.assertLessEqual(mean, 1.5)
+            self.assertLessEqual(most, 6)
+        fine = self.page((1920, 1080), browser=self.browsers["chromium"], html=without("return log2(max(1.,ds*sc*24.));", "return 0.;"))
+        mean, most = self.second_difference(fine, 3300)
+        print("second difference with the finest level", mean, most)
+        self.assertTrue(mean > 1.5 or most > 6, "the test does not see a cloud that shimmers")
+
+    def test_what_firefox_adds_to_the_movement_is_its_filter(self):
+        """Mesa takes the volume's values between its points in coarse steps. That is what Firefox shows over Chromium, and nothing of the page."""
+        exact = self.second_difference(self.page(html=exact_filter()), 3300)
+        chromium = self.second_difference(self.page(browser=self.browsers["chromium"]), 3300)
+        firefox = self.second_difference(self.page(), 3300)
+        print("second difference at 960 x 540, Firefox, Firefox with an exact filter, Chromium", firefox, exact, chromium)
+        np.testing.assert_allclose(exact, chromium, rtol=.05)
+        for got, measured in zip(firefox, (0.412, 7.377)):
+            self.assertLessEqual(got, 1.5 * measured)
+
+    def roundness(self, page):
+        """How unlike the breadth and the height of the brightest star in the cloud layer are, as a ratio of the squares of the two."""
+        self.draw(page, 140, shot=False)
+        light = self.buffer(page, "half")[:, :, :3].mean(axis=2)
+        y, x = np.unravel_index(light.argmax(), light.shape)
+        around = np.median(light[max(0, y - 8):y + 9, max(0, x - 8):x + 9])
+        box = light[max(0, y - 4):y + 5, max(0, x - 4):x + 5] - around
+        rows, columns = np.nonzero(box > box.max() / 5)
+        if len(set(rows)) < 3 or len(set(columns)) < 3:
+            return np.inf
+        # The light of a disc falls off as exp(-m * m): its logarithm is a parabola, whose two curves are the breadth and the height.
+        curve = np.linalg.lstsq(np.stack([rows ** 2, columns ** 2, rows, columns, np.ones(len(rows))], axis=1), np.log(box[rows, columns]), rcond=None)[0]
+        return max(curve[:2] / curve[1::-1])
+
+    def test_the_stars_inside_the_clouds_are_round(self):
+        # The young stars beside it are left out: one of them in the box is no part of the disc that is measured.
+        alone = without("for(int j=0;j<3;j++){vec3 c=d+", "for(int j=0;j<0;j++){vec3 c=d+")
+        breadth = "float w=t*max(.0022,1.3/rows),"
+        self.assertEqual(alone.count(breadth), 1)
+        for size in ((480, 270), (960, 540), (1920, 1080)):
+            off = self.roundness(self.page(size, html=alone))
+            print("the brightest star at", size, off)
+            self.assertLess(off, 1.2)
+        off = self.roundness(self.page((480, 270), html=alone.replace(breadth, "float w=t*.0022,")))
+        print("without the least breadth", off)
+        self.assertGreaterEqual(off, 1.2, "the test does not see a star that is no disc")
+
+    def test_the_cost(self):
+        page = self.page((1920, 1080))
+        for t in (3, 38, 140):
+            approved, living = self.cost(page, t)
+            print(f"a frame at {t} s: {living:.0f} ms against {approved:.0f} ms")
+            self.assertLessEqual(living, 3.3 * approved)
+
+    def test_a_lost_context_comes_back_to_the_living_clouds(self):
+        page = self.page()
+        want = self.draw(page, 38)
+        self.lose(page)
+        self.assertIsNone(preview.compare("starfield", want, self.draw(page, 38)))
+
+    def test_a_context_that_goes_before_the_layer_is_read_leaves_no_empty_layer(self):
+        """On a busy computer Chromium took it away there, and an empty layer passed for clouds that jump."""
+        page = self.page((480, 270))
+        self.draw(page, 38, shot=False)
+        want = self.buffer(page, "half")
+        self.lose(page)
+        np.testing.assert_allclose(self.buffer(page, "half"), want, atol=1 / 255)
+
+    def test_the_ways_in_and_back(self):
+        approved, living = reference("starfield-38"), self.frame("starfield-living-38")
+        for fragment, order in (("", (approved, living)), ("#living", (living, approved, living))):
+            # Both references, whichever browser drew each: the approved ones are Chromium's.
+            pages = {id(approved): self.page(browser=self.browsers["chromium"], fragment=fragment), id(living): self.page(fragment=fragment)}
+            for turn, want in enumerate(order):
+                with self.subTest(fragment=fragment, turn=turn):
+                    page = pages[id(want)]
+                    got = page.evaluate("() => { time = 38; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }")
+                    self.assertIsNone(preview.compare("starfield", want, picture(io.BytesIO(base64.b64decode(got)))))
+                    for each in pages.values():
+                        each.keyboard.press("L" if turn else "l")
+
+    def test_without_float_targets(self):
+        page = self.page()
+        small = self.page(before=WITHOUT_FLOAT)
+        self.assertTrue(page.evaluate("HDR"))
+        self.assertFalse(small.evaluate("HDR"))
+        for state, (_, t, _) in STATES.items():
+            with self.subTest(state):
+                want, got = self.draw(page, t), self.draw(small, t)
+                old, small_old = self.draw(page, t, 0), self.draw(small, t, 0)
+                loss = [preview.metrics(a, b)[3] for a, b in ((want, got), (old, small_old), (got, old))]
+                print("without float targets", state, "living loses", loss[0], "approved loses", loss[1], "living from approved", loss[2])
+                self.assertLess(loss[0], loss[2])
+
+
+if __name__ == "__main__":
+    unittest.main()

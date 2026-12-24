@@ -222,6 +222,8 @@ Operator words (2026-12-20): "You should pay special attention to drift (every f
 
 Added to `design/screensavers.html` behind the strength `starLive`, under the approved program names `cloudnoise`, `clouds`, `cloudmix` and `star`. What he asked for: each cloud is gas and dust around the star that lights it, a glowing cloud red with a paler heart and a bright edge on its dust, a scattering cloud blue, both with strands at four sizes, an edge torn into strands and dark lanes, in place of soft dark lumps with a flat rose puff. On top of it: the star that lights each cloud and three young stars beside it are drawn inside the gas; the sky is darker, with a band of far stars and a rift of dust; far stars dim and redden behind a cloud; and every lookup is as coarse as the step that reads it, so the clouds hold still as the camera moves. `design/SPEC.md` "The living star clouds" is the contract, with every number.
 
+**Drawn by browsers since 2026-12-24:** Firefox on Mesa llvmpipe draws the reference frames, and every number below stands beside the browser's in "The living star clouds' reference frames" further down.
+
 These pictures are mockups to build towards and to compare with, not reference frames, and where §36 says the near clouds are short of what is wanted the mockup is a starting point, not the target. The page's own script was run with a recording WebGL 2 context and its calls replayed on Mesa llvmpipe (OpenGL 4.5 core, `#version 300 es`); it was not opened in a browser, and §33 writes the reference frames from Chromium.
 
 | State at 960 x 540 | Picture |
@@ -532,3 +534,35 @@ On Windows the same browsers write the figures with Windows' own font renderer. 
 - A new minute has 0.75, 0.875, 1 and 1 of the figures' light at 0, 0.25, 0.5 and 30 seconds, within 0.03. A paused page kept three quarters of it for the whole first second, because it was drawn once a second. It is drawn at every frame of that half second now, and then rests.
 - In the tall layout AM stands below the time: [with 24 hours](design-log/clock-living/cpu/clock-living-38-tall.png) and [with 12](design-log/clock-living/cpu/clock-living-38-tall-12h.png), both drawn by the frames' renderer.
 - A frame takes 86 ms against the approved clock's 66 at 1920 x 1080, and 344 against 259 at 3840 x 2160, over 120 frames each, each read back before the next, on a busy PC with six cores. The approved clock keeps its dial in a picture and the living one draws it again each time, because its light moves. The painters keep theirs (`D01 T03 §41`).
+
+## 2026-12-24: The living star clouds' reference frames (`D01 T03 §33`)
+
+The four states of the living star clouds are reference frames now, in `design/frames/living/`. They are drawn by Playwright's headless Firefox on Mesa llvmpipe, whose worst mean against the pictures the operator saw is 0.328 steps, against 0.562 in headless Chromium on SwiftShader. All four are inside `LIMITS["starfield"]`, so none is in `HELD`.
+
+| Against the picture he saw | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
+| --- | --- | --- | --- | --- |
+| 3 s, the frame | 0.586 | 0.000 | 0.000 | 0.232 |
+| 38 s, the frame | 0.060 | 0.000 | 0.000 | 0.207 |
+| 140 s, the frame | 0.147 | 0.000 | 0.000 | 0.183 |
+| 3300 s, the frame | 0.388 | 0.000 | 0.000 | 0.328 |
+| 3 s, Chromium | 4.167 | 0.080 | 0.001 | 0.414 |
+| 38 s, Chromium | 2.278 | 0.052 | 0.000 | 0.343 |
+| 140 s, Chromium | 2.695 | 0.050 | 0.001 | 0.321 |
+| 3300 s, Chromium | 6.550 | 0.038 | 0.000 | 0.562 |
+
+**Why Chromium is further off.** Mesa takes a value between two points of the noise volume in coarse steps, and SwiftShader does not. The limit is 3.3 percent over 2 steps, and the thin gas at 3 and 3300 seconds passes it. Two things show that the filter is the cause. With the eight values round each place read and weighed in the shader, Firefox on Mesa is 3.857, 2.021, 2.426 and 6.427 percent off the same pictures and at most 0.40 percent off Chromium. On Windows, where Firefox draws with Microsoft's own renderer, it is 3.950, 2.042, 2.487 and 6.513 percent off with the page as it is. Codex, shown each of the two pairs without labels, in opposite orders, found nothing missing or misplaced and answered "neither worse" both times. `tests/test_starfield_living.py` holds those two states to one and a half times what was measured in the browsers that filter exactly, and shows that the bound refuses another moment and the approved clouds.
+
+- 3 s: [what he saw](design-log/starfield-living/starfield-living-3.png), [the frame](../design/frames/living/starfield-living-3.png), [in Chromium](design-log/starfield-living/chromium/starfield-living-3.png).
+- 38 s: [what he saw](design-log/starfield-living/starfield-living-38.png), [the frame](../design/frames/living/starfield-living-38.png).
+- 140 s: [what he saw](design-log/starfield-living/starfield-living-140.png), [the frame](../design/frames/living/starfield-living-140.png).
+- 3300 s: [what he saw](design-log/starfield-living/starfield-living-3300.png), [the frame](../design/frames/living/starfield-living-3300.png), [in Chromium](design-log/starfield-living/chromium/starfield-living-3300.png).
+
+**The rest of what "Living star clouds for Starfield" claims,** in the frames' own renderer unless another is named:
+
+- The share of pixels more than 2 steps from the approved Starfield is 99.3, 98.9, 98.1 and 98.8 percent at 3, 38, 140 and 3300 seconds, as Mesa measured.
+- The volume is at most one step from that of `tools/nebula_volume.py`, and fewer than one value in 100,000 differs at all. Its seven smaller levels are there, it repeats on all three axes, and it is the same after a lost context.
+- Open sky is never under 0.687 of the layer, at 3300 seconds, and 0.868 on average over 60 frames a minute apart. No gas is as bright as a star.
+- The clouds hold still. In Chromium, whose filter is exact, the second difference over three frames 1/60 second apart at 1920 x 1080 is 0.03, 0.03 and 0.18 of a step on average and 0.6, 0.6 and 3.1 at the 99th percentile, at 3, 688 and 3300 seconds. With the finest level read everywhere it is 0.52 and 8.9 at 3300 seconds. Mesa's coarse filter adds a flicker of its own there: 0.41 and 7.4 in Firefox at 960 x 540, and 0.17 and 3.1, equal to Chromium, once the filter is exact. The numbers of 2026-12-21 were Mesa's.
+- The brightest star inside the clouds is 1.08, 1.16 and 1.14 times as broad one way as the other at 480 x 270, 960 x 540 and 1920 x 1080. Without its least breadth it is a line of single pixels.
+- A frame at 1920 x 1080 took 599, 636 and 579 ms at 3, 38 and 140 seconds against 236, 197 and 211 ms approved, on a PC with six cores: 2.5 to 3.2 times.
+- Without float targets the living clouds lose 3.4, 3.6, 4.0 and 3.3 steps on average at the four moments, against the approved clouds' 3.0, 3.7, 3.8 and 3.5, and stay far nearer to the float picture than to the approved Starfield.

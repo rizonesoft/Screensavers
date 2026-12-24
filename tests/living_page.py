@@ -168,6 +168,7 @@ class LivingPage(unittest.TestCase):
                 time = t; {self.LIVE} = live
                 paint(stage.firstChild, active)
                 if (gl.isContextLost() || gl.getError()) throw Error('WebGL failure')
+                window.drawnWith = programs
                 return shot && stage.firstChild.toDataURL().split(',')[1]
             }}""",
             [t, live, shot],
@@ -176,14 +177,18 @@ class LivingPage(unittest.TestCase):
 
     def buffer(self, page, which):
         """A float buffer of the pool, first row at the top."""
+        # A busy computer may take the context away after the frame was drawn. The page then starts anew with empty buffers.
+        page.wait_for_function("!gl.isContextLost()")
         data, w, h = page.evaluate(
             """which => {
+                if (window.drawnWith !== programs) paint(stage.firstChild, active)
+                window.drawnWith = programs
                 const q = pool(stage.firstChild.width, stage.firstChild.height), from = which === 'half' ? q.half() : q.hdr
                 const got = new Float32Array(from.w * from.h * 4)
                 gl.bindFramebuffer(gl.FRAMEBUFFER, from.fb)
                 gl.readPixels(0, 0, from.w, from.h, gl.RGBA, gl.FLOAT, got)
                 gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-                if (gl.getError()) throw Error('WebGL failure')
+                if (gl.isContextLost() || gl.getError()) throw Error('WebGL failure')
                 const raw = new Uint8Array(got.buffer), out = []
                 for (let i = 0; i < raw.length; i += 32768) out.push(String.fromCharCode(...raw.subarray(i, i + 32768)))
                 return [btoa(out.join('')), from.w, from.h]

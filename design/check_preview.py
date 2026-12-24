@@ -11,7 +11,7 @@ Use --living for the separate living references in design/frames/living.
 Add --savers silk clock to any of them for those savers alone.
 
 Needs Pillow and NumPy for offline candidate comparison, plus Python Playwright with Chromium to draw the page, and Firefox
-for the dive and the winter land. The page is drawn by a software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
+for the dive, the winter land and the living star clouds. The page is drawn by a software renderer, so no graphics card is needed. LIMITS are measured, not chosen:
 design/SPEC.md, "Pixel acceptance", says how.
 """
 import argparse
@@ -41,13 +41,16 @@ LIVING = {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 14
 LIVING |= {f"drift-dive-{t}": ("drift", t, "driftLive=1")
            for t in (26, 168, 266, 346, 660, 986, 1146, 1306, 1786, 1946, 2586, 2906, 3386, 3546, 3706, 3866)}
 LIVING |= {f"aurora-living-{t}": ("aurora", t, "auroraLive=1") for t in (3, 38, 140)}
+LIVING |= {f"starfield-living-{t}": ("starfield", t, "starLive=1") for t in (3, 38, 140, 3300)}
 LIVING |= {f"clock-living-{t}": ("clock", t, "clockLive=1") for t in (3, 38, 140, 3600)}
 LIVING |= {"clock-living-38-12h": ("clock", 38, "clockLive=1;document.querySelector('#hour').checked=false"),
            "clock-living-38-night": ("clock", 38, "clockLive=1;now=new Date(2026,11,17,22,30,10)")}
 # Without a half-float target the page draws the approved sea in place of the dive, by design. That is no picture of the dive.
 # The winter land is one shader's strength in three programs, and a program that lost it draws the approved land.
 # The living clock keeps its rays in a canvas that the approved one never touches.
+# The living star clouds are four second sources under known names.
 RAN = {"clockLive=1": "rays.size > 0",
+       "starLive=1": "['cloudnoise', 'clouds', 'cloudmix', 'star'].every(id => programs[id + '~live']) && !!nebulaNoise",
        "driftLive=1": "castPrograms['water~dive']?.gl === programs",
        "auroraLive=1": "['peaks', 'land', 'shore'].every(id => programs[id]?.u('fine') && gl.getUniform(programs[id].p, programs[id].u('fine')) === 1)"}
 # The faces a saver writes with, each with a character it draws. A picture made without one of them has another face's.
@@ -55,7 +58,7 @@ FACES = {"clock": [("Selenium", 300, "0"), ("Selenium", 600, "A")]}
 # The dive is drawn in Firefox, whose renderer places a corner to a 256th of a pixel, as the approved pictures have it. Chromium's
 # takes a 16th, and thousands of thin branches of coral come out coarser.
 # It also comes closest to the approved winter land: docs/design-log.md, "Winter mountains for Aurora".
-IN_FIREFOX = {"driftLive=1", "auroraLive=1"}
+IN_FIREFOX = {"driftLive=1", "auroraLive=1", "starLive=1"}
 # The living clock is drawn in Chromium with a canvas on the CPU. The software graphics card draws edges of a canvas more roughly
 # than the approved pictures have them: docs/design-log.md, "The living clock's reference frames".
 ON_THE_CPU = {"clockLive=1"}
@@ -67,6 +70,7 @@ LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "dr
 
 # The pictures the operator approved, by the strength that draws them, which a state's setting begins with. No living frame is written that is not one of these again.
 APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png"), "auroraLive=1": ("aurora-winter", "aurora-winter-{t}.png"),
+            "starLive=1": ("starfield-living", "{state}.png"),
             "clockLive=1": ("clock-living", "{state}.png")}
 # A state may be further off, by one and a half times what is written here, only when design/SPEC.md, "Pixel acceptance", calls it
 # close enough. 3546 s: docs/design-log.md, "The dive's reference frames".
