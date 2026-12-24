@@ -509,7 +509,7 @@ With that done Codex called neither picture worse for Chromium on the CPU and fo
 | 38 s, 12 hours, Firefox | 2.693 | 0.942 | 0.415 | 1.440 |
 | 38 s, night, Firefox | 1.153 | 0.500 | 0.161 | 0.732 |
 
-`HELD` in `design/check_preview.py` holds the five frames outside `LIMITS["clock"]` to one and a half times these numbers, and `tests/test_clock_living.py` holds Firefox the same way. The night is inside the limits.
+`HELD` in `design/check_preview.py` holds the five frames outside `LIMITS["clock"]` to one and a half times these numbers, and `tests/test_clock_living.py` holds Firefox the same way. The night is inside the limits. A sign as small as AM is 0.03 percent of a frame, which no number of a whole frame sees, so the checker also looks at the pixels in which two settings of one moment differ, and refuses a picture that is not at least twice as near to its own.
 
 - 3 s: [what he saw](design-log/clock-living/clock-living-3.png), [the frame](../design/frames/living/clock-living-3.png), [in Firefox](design-log/clock-living/firefox/clock-living-3.png).
 - 38 s: [what he saw](design-log/clock-living/clock-living-38.png), [the frame](../design/frames/living/clock-living-38.png), [in Firefox](design-log/clock-living/firefox/clock-living-38.png).
@@ -523,6 +523,6 @@ With that done Codex called neither picture worse for Chromium on the CPU and fo
 - At least 13 percent of the pixels are more than 2 steps from the approved clock at every state, and all of them at night.
 - At 0, 1800, 3600 and 5400 seconds the rim is brightest within 3 degrees of the light, the wall darkest within 8 of the opposite side, as a share of its light in the approved clock, and the face brightest within 3.
 - The night leaves 0.49 of the light at 22:30 and at 03:00, 0.74 at 21:55 and at 06:05 and all of it at 21:49 and at 06:11, the same within 0.01 for the wall, the dial, the hands and the figures.
-- A hand loses 3.3 percent of its contrast to the glass at worst, over 12 places of the hand at four places of the light, and the glass alters 35 percent of the dial's pixels by 2 steps or more.
+- A hand loses 3.4 percent of its contrast to the glass at worst, over 12 places of the hand at four places of the light, and the glass alters 35 percent of the dial's pixels by 2 steps or more.
 - A new minute has 0.75, 0.875, 1 and 1 of the figures' light at 0, 0.25, 0.5 and 30 seconds, within 0.03.
-- A frame takes 45 ms against the approved clock's 28 at 1920 x 1080, and 170 against 114 at 3840 x 2160, over 120 frames each on a busy PC with six cores. The approved clock keeps its dial in a picture and the living one draws it again each time, because its light moves. The painters keep theirs (`D01 T03 §41`).
+- A frame takes 86 ms against the approved clock's 66 at 1920 x 1080, and 344 against 259 at 3840 x 2160, over 120 frames each, each read back before the next, on a busy PC with six cores. The approved clock keeps its dial in a picture and the living one draws it again each time, because its light moves. The painters keep theirs (`D01 T03 §41`).

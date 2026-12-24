@@ -225,9 +225,13 @@ class Clock(LivingPage):
         for t in (3, 38, 140):
             rim, ring = roughness(self.clock(page, t), t)
             old_rim, old_ring = roughness(picture(preview.FRAMES / f"clock-{t}.png"), t)
-            print("roughness at", t, "living", rim, ring, "approved", old_rim, old_ring, "480 x 270", roughness(self.clock(small, t), t))
+            small_rim, small_ring = roughness(self.clock(small, t), t)
+            print("roughness at", t, "living", rim, ring, "approved", old_rim, old_ring, "480 x 270", small_rim, small_ring)
+            self.assertLess(small_rim, .12)
+            self.assertLess(small_ring, .17)
             self.assertLess(rim, old_rim)
             self.assertLess(ring, old_ring)
+            # The plan asked for 0.12 and 0.17 here too. What is left is in docs/design-log.md, and D01 T03 §41 holds the painter to them.
             self.assertLess(rim, .125)
             self.assertLess(ring, .2)
 
@@ -329,13 +333,14 @@ class Clock(LivingPage):
         for t in (0, 1800, 3600, 5400):
             for k in range(12):
                 hour, minute = 7 + (k + 11) % 12, 5 * k
-                now = time_of(hour, minute, (minute + 15) % 60)
+                second = (minute + 15) % 60
+                now = time_of(hour, minute, second)
                 seen, bare = self.clock(page, t, now=now), self.clock(clear, t, now=now)
                 contrast = []
                 for img in (seen, bare):
                     light, far, turn = dial(img, t)
                     row = []
-                    for a, low, high in ((minute / 60 + .25 / 60, .3, .6), ((hour + minute / 60) / 12, .15, .35)):
+                    for a, low, high in (((minute + second / 60) / 60, .3, .6), ((hour + minute / 60) / 12, .15, .35)):
                         off = (turn - (a * math.tau - math.pi / 2) + math.pi) % math.tau - math.pi
                         reach = (far > low) & (far < high)
                         row.append(light[reach & (abs(off * far) < .015)].mean() - light[reach & (abs(off * far) > .10) & (abs(off * far) < .14)].mean())
@@ -435,26 +440,26 @@ class Clock(LivingPage):
                 gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); now = {preview.NOW}
                 for (let turn = 0; turn < 13; turn++) for (const live of [0, 1]) {{
                     clockLive = live; const start = performance.now()
-                    for (let k = 0; k < 10; k++) {{ time = 38 + (turn * 10 + k) / 60; paint(stage.firstChild, active) }}
-                    done(); if (turn) sum[live] += performance.now() - start
+                    for (let k = 0; k < 10; k++) {{ time = 38 + (turn * 10 + k) / 60; paint(stage.firstChild, active); done() }}
+                    if (turn) sum[live] += performance.now() - start
                 }}
                 return sum.map(s => s / 120)
             }}""")
             print(f"a frame at {size[0]} x {size[1]}: {living:.1f} ms against {approved:.1f} ms")
 
     def test_the_ways_in_and_back(self):
-        approved, living = picture(preview.FRAMES / "clock-38.png"), self.frame("clock-living-38")
-        for fragment, order in (("", (approved, living)), ("#living", (living, approved, living))):
-            # The approved references are drawn with the other canvas, so two pages take the same way.
-            pages = {id(approved): self.page(browser=self.browsers["chromium"], fragment=fragment), id(living): self.page(fragment=fragment)}
-            for turn, want in enumerate(order):
-                with self.subTest(fragment=fragment, turn=turn):
-                    if turn:
-                        for each in pages.values():
-                            each.keyboard.press("l" if turn == 1 else "L")
-                    page = pages[id(want)]
-                    got = page.evaluate(f"() => {{ time = 38; now = {preview.NOW}; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }}")
-                    self.assertIsNone(preview.compare("clock", want, picture(io.BytesIO(base64.b64decode(got)))))
+        """One page takes the whole way, in each renderer, beside that renderer's own pictures of both clocks."""
+        for name, browser in self.browsers.items():
+            fresh = [self.clock(self.page(browser=browser), 38, live) for live in (0, 1)]
+            self.assertIsNotNone(preview.compare("clock", *fresh))
+            for fragment, order in (("", (0, 1, 0)), ("#living", (1, 0, 1))):
+                page = self.page(browser=browser, fragment=fragment)
+                for turn, live in enumerate(order):
+                    with self.subTest(browser=name, fragment=fragment, turn=turn):
+                        if turn:
+                            page.keyboard.press("l" if turn == 1 else "L")
+                        got = page.evaluate(f"() => {{ time = 38; now = {preview.NOW}; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }}")
+                        self.assertIsNone(preview.compare("clock", fresh[live], picture(io.BytesIO(base64.b64decode(got)))))
 
 
 if __name__ == "__main__":

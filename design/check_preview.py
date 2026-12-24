@@ -588,14 +588,39 @@ def held(name, want, got, measured=None):
     return compare(name, want, got, limits)
 
 
+def siblings(state, states):
+    """The states that show the same saver at the same moment with another setting."""
+    return [other for other, row in states.items() if other != state and row[:2] == states[state][:2]]
+
+
+def another_state(state, frame, pictures, states):
+    """What a whole frame is too large to tell: a small sign, as the AM of a clock, that is the one of another setting."""
+    want = pictures[state].astype(np.int16)
+    for other in siblings(state, states):
+        if other not in pictures or not want.shape == pictures[other].shape == frame.shape:
+            continue
+        there = np.abs(want - pictures[other]).max(axis=2) > 24
+        if not there.any():
+            return f"has the same picture as {other}"
+        own, its = (np.abs(frame[there].astype(np.int16) - picture[there]).mean() for picture in (want, pictures[other].astype(np.int16)))
+        if own > its / 2:
+            return f"where {state} and {other} differ it is {own:.1f} steps from the one and {its:.1f} from the other"
+    return None
+
+
+def approved_picture(state):
+    _, t, setting = LIVING[state]
+    folder, file = APPROVED[strength(setting)]
+    return load_rgb_image(ROOT / "docs/design-log" / folder / file.format(t=t, state=state), f"approved {state}")
+
+
 def unlike_approved(state, frame):
     """What is wrong with a living frame beside the picture the operator approved, or None."""
-    name, t, setting = LIVING[state]
+    name, _, setting = LIVING[state]
     if strength(setting) not in APPROVED:
         return None
-    folder, file = APPROVED[strength(setting)]
-    want = load_rgb_image(ROOT / "docs/design-log" / folder / file.format(t=t, state=state), f"approved {state}")
-    return held(name, want, frame, HELD.get(state))
+    pictures = {each: approved_picture(each) for each in (state, *siblings(state, LIVING))}
+    return held(name, pictures[state], frame, HELD.get(state)) or another_state(state, frame, pictures, LIVING)
 
 
 def controls(frames, states=STATES):
@@ -609,6 +634,9 @@ def controls(frames, states=STATES):
                               ("drawn at another moment", moment)):
             if not compare(name, frame, changed):
                 yield f"{state}: the comparison accepts it {what}"
+        for other in siblings(state, states):
+            if other in frames and not another_state(state, frames[other], frames, states):
+                yield f"{state}: the comparison accepts {other}"
 
 
 def main():
@@ -741,7 +769,7 @@ def main():
         if (arr.shape[1], arr.shape[0]) != size:
             faults.append(f"{state}: is {arr.shape[1]}x{arr.shape[0]}, not {size[0]}x{size[1]}")
             continue
-        fault = compare(states[state][0], frames[state], arr)
+        fault = compare(states[state][0], frames[state], arr) or another_state(state, arr, frames, states)
         if fault:
             faults.append(f"{state}: {fault}")
     print("\n".join(faults) if faults else f"{len(wanted)} states match, and every planted difference is caught")

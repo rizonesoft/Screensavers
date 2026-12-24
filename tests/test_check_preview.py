@@ -30,6 +30,19 @@ class Compare(unittest.TestCase):
         self.frames = {state: np.asarray(self.check.Image.open(self.check.FRAMES / f"{state}.png").convert("RGB"))
                        for state in self.check.STATES}
 
+    def test_a_small_sign_of_another_setting_is_refused(self):
+        """AM is 0.03 percent of a frame: no whole-frame number sees that it is missing."""
+        for states, folder, state, other in ((self.check.LIVING, "living", "clock-living-38-12h", "clock-living-38"), (self.check.STATES, "", "clock-38-12h", "clock-38")):
+            frames = {each: self.check.load_rgb_image(self.check.FRAMES / folder / f"{each}.png", each) for each in (state, other)}
+            for one, wrong in ((state, other), (other, state)):
+                with self.subTest(one):
+                    self.assertIsNone(self.check.compare("clock", frames[one], frames[wrong]))
+                    self.assertIsNone(self.check.another_state(one, frames[one], frames, states))
+                    self.assertIn("differ", self.check.another_state(one, frames[wrong], frames, states))
+        frames = {each: self.check.load_rgb_image(self.check.FRAMES / f"living/{each}.png", each) for each in ("clock-living-38", "clock-living-38-12h")}
+        self.assertIsNone(self.check.unlike_approved("clock-living-38-12h", frames["clock-living-38-12h"]))
+        self.assertIn("differ", self.check.unlike_approved("clock-living-38-12h", frames["clock-living-38"]))
+
     def test_every_state_has_its_reference(self):
         self.assertEqual({p.stem for p in self.check.FRAMES.glob("*.png")}, set(self.check.STATES))
 
