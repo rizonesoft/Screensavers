@@ -9,5 +9,9 @@
       "id": "screensavers-selector",
       "what": "The screen saver selector lists the savers, previews them and opens each one's settings"
     }
-  ]
+  ],
+  "limits": {
+    "no_window": "Windows starts a saver with arguments, and the settings window is not built yet",
+    "file_kb": 300
+  }
 }
