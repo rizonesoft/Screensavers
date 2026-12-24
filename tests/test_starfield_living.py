@@ -272,6 +272,21 @@ class Clouds(LivingPage):
         print("without the least breadth", off)
         self.assertGreaterEqual(off, 1.2, "the test does not see a star that is no disc")
 
+    def test_a_place_without_gas_is_passed_over_exactly(self):
+        """The march reads nothing where no gas can be. Without that shortcut each value of the layer is the same."""
+        shortcut = "if(zfade<=0.||length((p.xy-way(p.z))*vec2(.62,1.))<=2.||max(e0+2.9/rr.x,e1+2.9/rr.y)<-.6){x+=ds;if(x>24.)break;continue;}"
+        slow = without(shortcut, "").replace("if(base>0.){", "if(base>0.&&zfade>0.){")
+        for name, browser in self.browsers.items():
+            pages = [self.page((480, 270), html=html, browser=browser) for html in (HTML, slow, slow.replace("(env*1.05+", "(env*1.06+"))]
+            for t in (3, 688, 3300):
+                layers = []
+                for page in pages:
+                    self.draw(page, t, shot=False)
+                    layers.append(self.buffer(page, "half"))
+                with self.subTest(browser=name, t=t):
+                    np.testing.assert_array_equal(layers[0], layers[1])
+                    self.assertFalse(np.array_equal(layers[0], layers[2]), "the test does not see another cloud")
+
     def test_the_cost(self):
         page = self.page((1920, 1080))
         for t in (3, 38, 140):

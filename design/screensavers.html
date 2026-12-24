@@ -433,9 +433,11 @@ void main(){vec2 s=(uv*2.-1.)*vec2(aspect,1)-heading;vec3 rd=normalize(vec3(s*.6
   // Far from every cloud: stride on.
   if(max(e0,e1)<-1.75){x+=ds*3.2;if(x>24.)break;continue;}
   float zfade=smoothstep(3.6,9.5,x)*(1.-smoothstep(15.,24.,x));
+  // No gas: faded out, inside the passage, or farther from both clouds than the warp below can reach, which is 2.9 of their sizes at most.
+  if(zfade<=0.||length((p.xy-way(p.z))*vec2(.62,1.))<=2.||max(e0+2.9/rr.x,e1+2.9/rr.y)<-.6){x+=ds;if(x>24.)break;continue;}
   vec3 w1=(textureLod(vol,p*.023+vec3(.13,.57,.31),0.).rgb-.5)*6.5,q=p+w1;vec4 a;
   float base=body(p,q,ds,l0,l1,rr,a);
-  if(base>0.&&zfade>0.){
+  if(base>0.){
    // Strands at three sizes, pulled along the larger flow, and lanes of dust.
    vec3 q2=q+(a.gbr-.5)*2.4;
    vec4 b=textureLod(vol,q2*.17,lod(ds,.17)),d=textureLod(vol,q2*.53+(b.rgb-.5)*.35,lod(ds,.53));
