@@ -70,7 +70,7 @@ title: "TODO-03 -- Living scenes"
 | 34 | §34 | Living star clouds in the CPU painter | §33, T01 §14 | [ ] |
 | 35 | §35 | Living star clouds on the GPU | §33, T02 §6, T02 §7 | [ ] |
 | 36 | §36 | Star clouds that hold up when they pass near | §33 | [ ] |
-| 37 | §37 | Living rain proved in the design page | §17 | [ ] |
+| 37 | §37 | Living rain proved in the design page | §17 | [x] |
 | 38 | §38 | Living rain in the CPU painter | §37, T01 §3 | [ ] |
 | 39 | §39 | Living rain on the GPU | §37, T02 §5 | [ ] |
 | 40 | §40 | Living clock proved in the design page | §17 | [x] |
@@ -1535,9 +1535,12 @@ The detail and movement passes of §32 on Glyphfall belong to the last section t
 - [x] Draw the living rain in Firefox in `tests/test_glyphfall_living.py`. Done when: all six states draw in both browsers with zero WebGL errors, and in the browser that does not draw the references too each is inside `LIMITS["glyphfall"]` of its mockup or inside one and a half times what is written down in the test as measured there, and such a wider bound is written down only after the cause was looked for and the reviewer, shown both pictures without names, found nothing missing, misplaced or worse; the same test shows that the bound refuses another moment and the picture at strength 0. Cheaper substitute: one browser alone.
 - [x] Put the browser's numbers beside the Mesa ones in `docs/design-log.md`. Done when: the entry "Living rain for Glyphfall" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
 - [x] Say in `design/SPEC.md` "The living rain" and "Pixel acceptance" what the browsers measured, the six states, their browser and `--savers glyphfall`. Done when: neither passage calls the living look unproved in a browser. Cheaper substitute: the script's help text.
-- [ ] Commit: `design: living rain proved in the page`
+- [x] Commit: `design: living rain proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Glyphfall's six and every living state that was there before, `python3 -m unittest tests.test_shaders tests.test_signs` passes, and `python3 -m unittest tests.test_glyphfall_living` passes and fails when `glyphLive` is forced to 0 in `design/screensavers.html`.
+
+> **Verified:** 2026-12-24 | §37 | 29fd611e00abaa80bcf9c556cbd2d38e0a8de96b
+> **Review:** `docs/reviews/d01-t03-s37.json`
 
 ## 38. Living rain in the CPU painter
 
