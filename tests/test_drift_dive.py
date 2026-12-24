@@ -257,7 +257,8 @@ class Browser(unittest.TestCase):
 
     def frame(self, state):
         folder = preview.FRAMES / "living" if state in DIVE else preview.FRAMES
-        return picture(folder / f"{state}.png")
+        with preview.locked_dir_for_read(folder):
+            return picture(folder / f"{state}.png")
 
     def assertFrame(self, state, got):
         self.assertIsNone(preview.compare("drift", self.frame(state), got), state)
