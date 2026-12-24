@@ -73,7 +73,7 @@ title: "TODO-03 -- Living scenes"
 | 37 | §37 | Living rain proved in the design page | §17 | [ ] |
 | 38 | §38 | Living rain in the CPU painter | §37, T01 §3 | [ ] |
 | 39 | §39 | Living rain on the GPU | §37, T02 §5 | [ ] |
-| 40 | §40 | Living clock proved in the design page | §17 | [ ] |
+| 40 | §40 | Living clock proved in the design page | §17 | [x] |
 | 41 | §41 | The made clock in the CPU painter | §40, T01 §7 | [ ] |
 | 42 | §42 | The second look proved in the design page | §17, §21, §33, §37, §40 | [ ] |
 | 43 | §43 | Folds and one light on Silk on the CPU | §20, §42 | [ ] |
@@ -1661,9 +1661,12 @@ The detail and movement passes of §32 on Clock belong to the last section that 
 - [x] Put the browser's numbers beside the stand-in's in `docs/design-log.md`. Done when: the entry "Living clock" names the browser, its renderer and each number above. Cheaper substitute: a sentence.
 - [x] Say in `design/SPEC.md` "The living clock" and "Pixel acceptance" what the browsers measured, the six states, their browser and `--savers clock`. Done when: "Pixel acceptance" names the six states, the browser, the command and each held state, and "The living clock" has the numbers of the browsers in place of the sentence that calls them unproved. Cheaper substitute: the script's help text.
 - [x] Take out of `clockLiveDraw` in `design/screensavers.html` what a browser drew worse than the picture he saw. Done when: the text has no coloured fringe, the fans tint nothing blue, a paused page shows the time after a jump of whole hours, the test of the paused page fails without that, and the reviewer, shown the frame and the picture without labels, calls neither worse. Cheaper substitute: a wider bound.
-- [ ] Commit: `design: living clock proved in the page`
+- [x] Commit: `design: living clock proved in the page`
 
 **Test checkpoint:** `python3 design/check_preview.py` exits 0 with its 22 states, `python3 design/check_preview.py --living` exits 0 with Clock's six and every living state that was there before, and `python3 -m unittest tests.test_clock_living` passes and fails when `clockLive` is forced to 0 in `design/screensavers.html`.
+
+> **Verified:** 2026-12-24 | §40 | 3f96c69ea2dbaedd8b5af6c84c1532e2b481a61b
+> **Review:** `docs/reviews/d01-t03-s40.json`
 
 ## 41. The made clock in the CPU painter
 

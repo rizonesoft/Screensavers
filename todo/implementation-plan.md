@@ -28,7 +28,7 @@ Sections: 27 | Checklist items: 308
 | [ ]    | D01 T03 §33 | Living star clouds proved in the design page                  | none  | 22    |
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near                  | none  | 9     |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 22    |
-| [ ]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 24    |
+| [x]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 24    |
 | [ ]    | D01 T03 §42 | The second look proved in the design page                     | none  | 8     |
 | [x]    | D01 T05 §1  | The dive proved in the design page                            | none  | 16    |
 | [ ]    | D01 T05 §2  | One swim, no transition, never the same place                 | none  | 9     |
@@ -182,6 +182,6 @@ Sections: 1 | Checklist items: 4
 | ------ | ---------- | ------------------- | -------- | ----- |
 | [ ]    | D01 T04 §5 | The operator's look | operator | 4     |
 
-Progress: 21/127 verified sections, 9 withdrawn, 15 ready to run now.
+Progress: 22/127 verified sections, 9 withdrawn, 15 ready to run now.
 
-Checklist: 230/1043 items completed (includes Commit items).
+Checklist: 231/1043 items completed (includes Commit items).
