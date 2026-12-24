@@ -266,13 +266,16 @@ class Clock(LivingPage):
         got = self.clock(page, 38, day=False)
         self.assertIsNone(preview.another_state("clock-living-38-12h", got, near, preview.LIVING))
         self.assertIsNotNone(preview.another_state("clock-living-38", got, near, preview.LIVING))
-        if sys.platform == "win32":     # its fonts are drawn another way, and a cut as small as a word is nothing but its edges
-            return
         cx, cy, r = place(38)
         y, x = int(cy + .45 * r), int(cx + 2.16 * r)
         part = np.s_[y - 10:y + 10, x - 14:x + 14]
         self.assertIsNotNone(preview.compare("clock", day[part], half[part]))
+        # A cut as small as a word is nothing but its edges, and Windows' own font renderer draws them another way: there it is held to a picture
+        # drawn on Windows, which is itself the reference but for its letters.
+        if sys.platform == "win32":
+            half = picture(OWN / "windows/clock-living-38-12h.png")
         self.assertIsNone(preview.compare("clock", got[part], half[part]))
+        self.assertIsNotNone(preview.compare("clock", self.clock(page, 38)[part], half[part]))
 
     def test_the_tall_layout(self):
         # The moments at which the clock is farthest to each side, and highest and lowest: its way is a sine across and one down.
@@ -399,16 +402,30 @@ class Clock(LivingPage):
         self.addCleanup(page.close)
         page.set_default_timeout(120000)
         page.clock.set_fixed_time(datetime.datetime(2026, 12, 17, 20, 8, 36))
+        # The test gives the page its frames, one at a time.
+        page.add_init_script("""const waiting = []
+            window.requestAnimationFrame = f => waiting.push(f)
+            window.step = () => { for (const f of waiting.splice(0)) f(performance.now()) }""")
         page.goto((ROOT / "design/screensavers.html").as_uri() + "#living")
         page.evaluate("faces")
         text = self.text(page)
         page.evaluate("openScene(5)")
-        page.wait_for_function("texts.some(row => row[0] === '20:08')", timeout=30000)
+        page.evaluate("step()")
+        self.assertIn("20:08", [row[0] for row in text()])
+        # Opening it scrolls and loads, and each of those has it drawn once more. It has to be at rest before the time jumps.
+        quiet = 0
+        for _ in range(100):
+            page.wait_for_timeout(20)
+            page.evaluate("step()")
+            quiet = 0 if text() else quiet + 1
+            if quiet == 10:
+                break
+        self.assertEqual(quiet, 10, "a paused clock is drawn again and again though nothing changes")
         light = lambda: page.evaluate("() => { const d = stage.firstChild.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return sum / d.length }")
         evening = light()
-        text()
         page.clock.set_fixed_time(datetime.datetime(2026, 12, 17, 22, 8, 36))
-        page.wait_for_function("texts.some(row => row[0] === '22:08')", timeout=30000)
+        page.evaluate("step()")
+        self.assertIn("22:08", [row[0] for row in text()])
         self.assertAlmostEqual(light() / evening, .5, delta=.06)
 
     def test_the_rays_are_drawn_once_for_a_size(self):
