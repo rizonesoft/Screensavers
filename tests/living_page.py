@@ -113,9 +113,14 @@ class CheckerPage:
                     with self.assertRaisesRegex(SystemExit, state):
                         write(saver)
                     self.assertEqual(files(folder), before)
-        with another_page(HTML), self.assertRaisesRegex(SystemExit, state), \
-                patch.object(preview, "draw", lambda size, only, states: good | {state: good[other]}):
-            write(saver)
+        for held in (None, (100, 0, 0, 6)):
+            with self.subTest("another moment", held=held), another_page(HTML) as folder, \
+                    patch.object(preview, "HELD", {state: held} if held else {}), \
+                    patch.object(preview, "draw", lambda size, only, states: good | {state: good[other]}):
+                before = files(folder)
+                with self.assertRaisesRegex(SystemExit, state):
+                    write(saver)
+                self.assertEqual(files(folder), before)
 
 
 class LivingPage(unittest.TestCase):

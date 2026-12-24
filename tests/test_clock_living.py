@@ -227,6 +227,9 @@ class Clock(LivingPage):
                 want, got = self.approved(state), self.frame(state)
                 print(state, preview.metrics(want, got))
                 self.assertIsNone(preview.held("clock", want, got, preview.HELD.get(state)))
+                self.assertIsNone(preview.unlike_approved(state, got))
+        for state, other in (("clock-living-38-12h", "clock-living-38"), ("clock-living-38", "clock-living-38-12h")):
+            self.assertIn("differ", preview.unlike_approved(state, self.frame(other)))
 
     def test_both_browsers_draw_the_living_clock(self):
         for name, browser in self.browsers.items():
@@ -386,6 +389,22 @@ class Clock(LivingPage):
             self.assertLess(max(falls.values()) - min(falls.values()), .04)
         by_saver_time = self.page(html=without("const day=hours+mins/60,night", "const day=t/3600%24,night"))
         self.assertGreater(self.clock(by_saver_time, 43200, now=time_of(22, 30))[field].mean(), .9 * self.clock(bare, 43200, now=time_of(22, 30))[field].mean())
+
+    def test_a_thin_second_hand_is_paler_and_not_broader(self):
+        """Under a pixel a hand is drawn a pixel wide and as much paler, so it gives as much light for its size as in a large picture."""
+        hand = "g.fillRect(-w/2,-r*.881,w,r*1.09)"
+        pale = "g.globalAlpha=min(1,.008*r);"
+
+        def light(size, html):
+            r = place(38, size)[2]
+            on, off = (self.clock(self.page(size, html=page), 38)[:, :, 0].astype(float) for page in (html, html.replace(hand, "0")))
+            return np.clip(on - off, 0, None).sum() / r ** 2
+
+        self.assertEqual((HTML.count(hand), HTML.count(pale)), (1, 1))
+        large, small, full = light((1920, 1080), HTML), light((480, 270), HTML), light((480, 270), HTML.replace(pale, ""))
+        print("the second hand's light for its size, large, small and small at full strength:", large, small, full)
+        self.assertAlmostEqual(small / large, 1, delta=.12)
+        self.assertGreater(full / large, 1.4)
 
     def test_a_new_minute(self):
         page = self.page()

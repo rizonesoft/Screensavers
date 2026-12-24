@@ -2714,7 +2714,7 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  }
  hand((hours+mins/60)*TAU/12,.52,.052,.020);hand(mins*TAU/60,.80,.038,.030)
  g.save();g.rotate(sec*TAU/60);g.shadowColor='#000a';g.shadowBlur=.03*r;g.shadowOffsetX=-lx*.04*r;g.shadowOffsetY=-ly*.04*r;g.fillStyle='#ff9451'
- {const w=max(.008*r,1);g.fillRect(-w/2,-r*.881,w,r*1.09)}
+ {const w=max(.008*r,1);g.globalAlpha=min(1,.008*r);g.fillRect(-w/2,-r*.881,w,r*1.09);g.globalAlpha=1}
  dot(0,.205*r,.032*r,'#ff9451');dot(0,.205*r,.018*r,'#112030');g.restore()
  // The cap is a small dome with a recess at its centre: the dome's highlight sits towards the light, and the recess is darkest under its wall on that side.
  const cap=g.createRadialGradient(lx*.022*r,ly*.022*r,0,0,0,.054*r);cap.addColorStop(0,'#fff6e2');cap.addColorStop(.45,'#f1c08e');cap.addColorStop(1,'#8f5231')
