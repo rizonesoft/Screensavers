@@ -60,11 +60,11 @@ Sections: 11 | Checklist items: 70
 
 ### Phase 2: Windows programs
 
-Sections: 8 | Checklist items: 54
+Sections: 8 | Checklist items: 55
 
 | Status | Reference   | Deliverable                              | Needs                         | Items |
 | ------ | ----------- | ---------------------------------------- | ----------------------------- | ----- |
-| [ ]    | D01 T01 §4  | Windows screensaver contract             | windows-host, display-session | 8     |
+| [ ]    | D01 T01 §4  | Windows screensaver contract             | windows-host, display-session | 9     |
 | [ ]    | D01 T01 §10 | Every monitor at its own size            | windows-host, display-session | 6     |
 | [ ]    | D01 T01 §11 | Choices kept between runs                | windows-host, display-session | 7     |
 | [ ]    | D01 T01 §5  | Settings windows                         | windows-host, display-session | 9     |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 23/127 verified sections, 9 withdrawn, 16 ready to run now.
 
-Checklist: 274/1045 items completed (includes Commit items).
+Checklist: 274/1046 items completed (includes Commit items).

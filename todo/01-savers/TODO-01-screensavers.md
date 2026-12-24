@@ -187,6 +187,8 @@ Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave
 
 **SDK delivered 2026-12-21:** Pin d492abe in 8c4ca80 answers 1797778456328014-c069fd. SDK build 50679954776 passed all seven jobs. The parser, input policy and six-painter player are in src/ and tests/host_tests.c. Resume at dispatch in src/main.c and run the desktop tests before review. Use im_command_line, im_local_time, im_instance_acquire and im_instance_release from impossible/base.h. Use im_window_monitor (primary index 0), im_window_open_fullscreen, im_window_open_child, im_window_open_owned, im_window_hide_cursor and im_window_pointer_position from impossible/window.h. Follow the SDK guide docs/guide/first-window.md for lifetime, events and coordinates. Keep parsing, rendering and exit policy in the app.
 
+**State 2026-12-24:** `sdk.json` names SDK 1e8480b5, which holds this section's contribution. The work of the steps below is on the branch `waiting/saver-contract` on GitHub (`40998c9`): the contract itself, and `limits` in `app.json` as SDK 8a4589b7 asks. Resume there: take `main` in, read its Build, then review.
+
 **Surface:** yes
 **Fidelity:** `design/SPEC.md` "Rules for all six" and "Pixel acceptance", `design/frames/`.
 **Job:** rest the eyes, and go away at a touch.
@@ -211,6 +213,7 @@ Windows starts a saver with `/s`, `/p <window>` or `/c`, and expects it to leave
 - [ ] Hide the pointer while running and give it back in `src/fullscreen.c`. Done when: it stays hidden through cursor updates over fullscreen only and returns on normal exit, painter failure and process death. Cheaper substitute: hiding for good.
 - [ ] Run one saver at a time in `src/fullscreen.c`. Done when: simultaneous fullscreen starts across saver names in one session leave one running and every duplicate exits promptly with code 0. Preview and settings are independent. Killing the survivor permits a fresh start. Cheaper substitute: two on top of each other.
 - [ ] Raise the program from tier 0 to tier 1 in `app.json` and `CMakeLists.txt` with the first window call. Done when: the build's measured tier equals the declared one (the SDK refuses more than is used). Cheaper substitute: the highest tier.
+- [ ] Take in the program's pages as SDK 8a4589b7 asks: `page` in `app.json`, and the parts of `README.md` that `tools/program_pages.py readme` of the SDK writes between their marks. Done when: `app_build.py` checks both, the README keeps the family's banner and the link to the website, and `tools/website.py` stays the one maker of the website. Cheaper substitute: the README's own words alone.
 - [ ] Commit: `savers: the Windows contract`
 
 **Test checkpoint:** `python3 ../SDK/tools/prove.py .` exits 0 after the commit and discovers tests/test_windows.py against the committed production binary. Check actual window geometry, frame contents, messages and lifecycle on the private desktop. Verify physical input and cursor visibility on an input desktop. No required case may skip. Independently remove each behaviour and verify its test fails.
