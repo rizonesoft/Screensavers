@@ -114,6 +114,7 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     window.woken = 0;
     const real = requestAnimationFrame;
     window.requestAnimationFrame = run => { window.woken++; return real(run); };
+    Date.prototype.getHours = () => 21;      // from ten to one both ways of telling the hour look the same
   }));
   await still(calm.page, 'less movement');
   if (await frames(calm.page) || await calm.page.evaluate(() => window.woken)) say(`${engine}: less movement: it is awake`);
@@ -123,11 +124,20 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await calm.page.check('#hours');
   await calm.page.waitForFunction(() => document.querySelector('.saver[data-name=clock]').classList.contains('moving'), null, {timeout: 10000}).catch(() => say(`${engine}: a setting does not show at rest`));
   await still(calm.page, 'the saver that was not asked to move');
-  const [day, night] = [await look(calm.page, '.saver[data-name=clock] canvas'), await (async () => { await calm.page.uncheck('#hours'); await more(calm.page, '12 hours', await frames(calm.page) - 1); await calm.page.waitForTimeout(500); return look(calm.page, '.saver[data-name=clock] canvas'); })()];
-  if (!apart(day, night)) say(`${engine}: 24 hours look like 12`);
+  const day = await look(calm.page, '.saver[data-name=clock] canvas'), last = await frames(calm.page);
+  await calm.page.uncheck('#hours');
+  if (await more(calm.page, '12 hours', last) && !apart(day, await look(calm.page, '.saver[data-name=clock] canvas'))) say(`${engine}: 24 hours look like 12`);
   await calm.page.setViewportSize({width: 1000, height: 700});
   await still(calm.page, 'another size at rest');
   await calm.context.close();
+
+  // A setting that comes sooner after the last picture than the engine draws the next one is shown all the same.
+  const worker = readFileSync(join(folder, 'worker.js'), 'utf8'), soon = worker.replace('if (!said)', 'if (!said || ask.hours !== engine.told && (engine = {...engine, told: ask.hours}))');
+  if (soon === worker) say(`${engine}: the worker has no answer for a picture that comes too soon`);
+  const quick = await visit({reducedMotion: 'reduce'}, page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: soon})));
+  await quick.page.setChecked('#hours', !await quick.page.isChecked('#hours'));
+  await more(quick.page, 'a setting that came too soon', 0);
+  await quick.context.close();
 
   // A battery at a fifth rests it, a plug starts it, and Play does not go over it.
   const power = await visit({}, page => page.addInitScript(() => {
@@ -149,7 +159,6 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await power.context.close();
 
   // A slow device: the loop draws smaller, no smaller than half, and its time goes on. Then it is fast again.
-  const worker = readFileSync(join(folder, 'worker.js'), 'utf8');
   const slow = await visit({}, page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('const said =', 'const until = performance.now() + (engine.elapsed() < 4e6 ? 60 : 0); while (performance.now() < until);\n    const said =')})));
   const level = () => slow.page.evaluate(() => +document.getElementById('main').dataset.level);
   await slow.page.waitForFunction(() => document.getElementById('main').dataset.level === '4', null, {timeout: 40000}).catch(async () => say(`${engine}: a slow device stays at step ${await level()}`));

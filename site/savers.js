@@ -19,7 +19,7 @@
   let chosen = null;        // the one a reader asked for; without one, the panel that is most in view
   let asked = null;         // the one whose Play or full screen was pressed: a wish for less movement does not hold that one back
   let paused = false, low = false, broken = '';
-  let worker = null, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, size = PANEL;
+  let worker = null, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, owed = false, size = PANEL;
   const wide = () => full.open, hint = view.querySelector('p');
 
   const rest = () => broken ? broken
@@ -74,6 +74,7 @@
   function answered({data}) {
     clearTimeout(waiting);
     waiting = 0;
+    redraw ||= owed && !!data.wait;     // it was too soon after the last picture: a new setting is asked for again, or it would never show at rest
     next();
     if (data.error) return end(data.error === 'memory' ? 'The savers stay still: this device has no memory left for them.' : 'The savers stay still: the engine could not be loaded.');
     if (data.wait || data.turn !== turn) return;
@@ -90,7 +91,7 @@
     if (!worker) start();
     const first = !worker.told;
     worker.told = true;
-    fresh = redraw = false; since = now;
+    owed = redraw; fresh = redraw = false; since = now;
     waiting = setTimeout(() => end('The savers stay still: the engine stopped answering.'), SILENT);
     worker.postMessage({turn, now, open, engine: first && files.engine, saver: card.id, seed: 1 + Math.floor(Math.random() * 0xfffffffe), width: size[0], height: size[1],
       colour: parseInt(colour.value.slice(1), 16), hours: +hours.checked, shown,

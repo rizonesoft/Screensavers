@@ -57,7 +57,11 @@ class Selection(unittest.TestCase):
         )
 
     def test_unsupported(self):
-        with patch.object(preview, "draw") as draw:
+        # Silk alone, so that a saver whose living scene comes later does not change what is asked here.
+        with (
+            patch.object(preview, "draw") as draw,
+            patch.object(preview, "LIVING", LIVING),
+        ):
             for savers in (["aurora"], ["silk", "aurora"]):
                 with self.assertRaisesRegex(SystemExit, "unsupported"):
                     run_preview("--living", "--savers", *savers)
