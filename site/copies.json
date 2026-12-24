@@ -47,11 +47,11 @@
     {
       "name": "banners",
       "owner": "rizonesoft/ImpossibleBrand",
-      "commit": "ccf1ad0cd48762ff811785d95a9018f955a94fa7",
+      "commit": "7b5e15d13ca4b89bd9cb684b95ae53caa6449ae4",
       "files": {
-        "identity/banner-dark.png": "900ae7bd3afdd9db7e543828344f468043dc8bf9dfab99a7ab4119ba777c83e1",
-        "identity/banner-light.png": "7dc84311e81181b914b5380645ef10cc98503d73dfdac595b180796a4138f1e5",
-        "identity/social-preview.png": "bf141010521335dc18472836ca320d9136ed157eafc7e73e4171e19729a9b04b"
+        "identity/banner-dark.png": "ffb4b0bf4859dfb6f656677affdd19f25b24077b36dcd0329d26ea4f82a0e8c6",
+        "identity/banner-light.png": "6fd25d2dae3e4347d959f9bd5260bf38a24b0091a24477cd6fa15061aad9e41f",
+        "identity/social-preview.png": "1ee058f9bf2b455591bf7dbd1141fbc754c976511b43632fd6997640308de246"
       }
     }
   ],
