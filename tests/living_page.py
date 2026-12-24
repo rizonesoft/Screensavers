@@ -214,6 +214,8 @@ class LivingPage(unittest.TestCase):
                     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
                     if (turn) least[live] = Math.min(least[live], performance.now() - start)
                 }}
+                // A frame without a context costs nothing and says nothing.
+                if (gl.isContextLost() || gl.getError()) throw Error('WebGL failure')
                 return least
             }}""",
             t,

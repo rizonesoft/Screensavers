@@ -702,7 +702,8 @@ def main():
         drawn = draw((960, 540), wanted, states)
         unlike = [f"{state}: {fault}" for state, frame in drawn.items() if args.living and (fault := unlike_approved(state, frame))]
         if unlike:
-            raise SystemExit("check_preview: not the approved picture, and nothing was written:\n" + "\n".join(unlike))
+            where = "\nA living reference belongs to the renderer that drew it. Those here are written on Linux or in WSL." if sys.platform == "win32" else ""
+            raise SystemExit("check_preview: not the approved picture, and nothing was written:\n" + "\n".join(unlike) + where)
         if faults := list(controls(drawn, states)):
             raise SystemExit("check_preview: the pictures cannot be told apart, and nothing was written:\n" + "\n".join(faults))
         write_entries = [

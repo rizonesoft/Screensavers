@@ -101,6 +101,11 @@ class Clouds(LivingPage):
                     self.assertGreater(share(living, approved), 90)
                     measured = (preview.HELD if browser is self.browser and sys.platform != "win32" else self.OTHER).get(state)
                     self.assertIsNone(preview.held("starfield", self.approved(state), living, measured))
+                    if measured and measured == self.OTHER.get(state):
+                        # The picture of the renderers that filter the volume exactly, inside LIMITS, so that it cannot come nearer to Mesa's either.
+                        own = picture(ROOT / f"docs/design-log/starfield-living/chromium/{state}.png")
+                        self.assertIsNone(preview.compare("starfield", own, living))
+                        self.assertIsNotNone(preview.compare("starfield", own, self.approved(state)))
                     for wrong in (approved, *(self.approved(other) for other in STATES if other != state)):
                         self.assertIsNotNone(preview.held("starfield", self.approved(state), wrong, measured))
 
@@ -236,30 +241,34 @@ class Clouds(LivingPage):
         for got, measured in zip(firefox, (0.412, 7.377)):
             self.assertLessEqual(got, 1.5 * measured)
 
-    def roundness(self, page):
-        """How unlike the breadth and the height of the brightest star in the cloud layer are, as a ratio of the squares of the two."""
-        self.draw(page, 140, shot=False)
-        light = self.buffer(page, "half")[:, :, :3].mean(axis=2)
-        y, x = np.unravel_index(light.argmax(), light.shape)
-        around = np.median(light[max(0, y - 8):y + 9, max(0, x - 8):x + 9])
-        box = light[max(0, y - 4):y + 5, max(0, x - 4):x + 5] - around
-        rows, columns = np.nonzero(box > box.max() / 5)
-        if len(set(rows)) < 3 or len(set(columns)) < 3:
-            return np.inf
-        # The light of a disc falls off as exp(-m * m): its logarithm is a parabola, whose two curves are the breadth and the height.
-        curve = np.linalg.lstsq(np.stack([rows ** 2, columns ** 2, rows, columns, np.ones(len(rows))], axis=1), np.log(box[rows, columns]), rcond=None)[0]
-        return max(curve[:2] / curve[1::-1])
+    def roundness(self, size, change=lambda html: html):
+        """How unlike the second moments across and down are, of the light that the brightest star gives the cloud layer: the page with its
+        lighting stars less the page without them, so that the young stars beside it and the gas behind it are no part of it."""
+        light = []
+        for html in (change(HTML), change(without("float g=exp(-m*m/(w*w))*c0+.0009/(m*m+.0006*t*t);", "float g=0.;"))):
+            page = self.page(size, html=html)
+            self.draw(page, 140, shot=False)
+            light.append(self.buffer(page, "half")[:, :, :3].astype(float).mean(axis=2))
+        star = light[0] - light[1]
+        y, x = np.unravel_index(star.argmax(), star.shape)
+        down, across = np.mgrid[:star.shape[0], :star.shape[1]]
+        # The disc falls to 1/e in 1.08 points of the layer at each of the three sizes, so four points hold the whole of it. Farther out is the
+        # halo, which the gas in front dims here more and there less.
+        for _ in range(4):
+            weight = star * (np.hypot(down - y, across - x) < 4)
+            y, x = ((weight * at).sum() / weight.sum() for at in (down, across))
+        moments = [(weight * (at - middle) ** 2).sum() / weight.sum() for at, middle in ((down, y), (across, x))]
+        print("second moments down and across", moments)
+        return max(moments) / min(moments)
 
     def test_the_stars_inside_the_clouds_are_round(self):
-        # The young stars beside it are left out: one of them in the box is no part of the disc that is measured.
-        alone = without("for(int j=0;j<3;j++){vec3 c=d+", "for(int j=0;j<0;j++){vec3 c=d+")
-        breadth = "float w=t*max(.0022,1.3/rows),"
-        self.assertEqual(alone.count(breadth), 1)
         for size in ((480, 270), (960, 540), (1920, 1080)):
-            off = self.roundness(self.page(size, html=alone))
+            off = self.roundness(size)
             print("the brightest star at", size, off)
             self.assertLess(off, 1.2)
-        off = self.roundness(self.page((480, 270), html=alone.replace(breadth, "float w=t*.0022,")))
+        breadth = "float w=t*max(.0022,1.3/rows),"
+        self.assertEqual(HTML.count(breadth), 1)
+        off = self.roundness((480, 270), lambda html: html.replace(breadth, "float w=t*.0022,"))
         print("without the least breadth", off)
         self.assertGreaterEqual(off, 1.2, "the test does not see a star that is no disc")
 
@@ -285,17 +294,20 @@ class Clouds(LivingPage):
         np.testing.assert_allclose(self.buffer(page, "half"), want, atol=1 / 255)
 
     def test_the_ways_in_and_back(self):
-        approved, living = reference("starfield-38"), self.frame("starfield-living-38")
-        for fragment, order in (("", (approved, living)), ("#living", (living, approved, living))):
-            # Both references, whichever browser drew each: the approved ones are Chromium's.
-            pages = {id(approved): self.page(browser=self.browsers["chromium"], fragment=fragment), id(living): self.page(fragment=fragment)}
-            for turn, want in enumerate(order):
-                with self.subTest(fragment=fragment, turn=turn):
-                    page = pages[id(want)]
-                    got = page.evaluate("() => { time = 38; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }")
-                    self.assertIsNone(preview.compare("starfield", want, picture(io.BytesIO(base64.b64decode(got)))))
-                    for each in pages.values():
-                        each.keyboard.press("L" if turn else "l")
+        """One page takes the whole way in each browser."""
+        wants = reference("starfield-38"), self.frame("starfield-living-38")
+        for name, browser in self.browsers.items():
+            for fragment, order in (("", (0, 1, 0)), ("#living", (1, 0, 1))):
+                page = self.page(browser=browser, fragment=fragment)
+                for turn, live in enumerate(order):
+                    with self.subTest(browser=name, fragment=fragment, turn=turn):
+                        if turn:
+                            page.keyboard.press("l" if turn == 1 else "L")
+                        got = page.evaluate("() => { time = 38; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }")
+                        got = picture(io.BytesIO(base64.b64decode(got)))
+                        print(name, fragment, turn, preview.metrics(wants[live], got))
+                        self.assertIsNone(preview.compare("starfield", wants[live], got))
+                        self.assertIsNotNone(preview.compare("starfield", wants[1 - live], got))
 
     def test_without_float_targets(self):
         page = self.page()
