@@ -42,6 +42,9 @@ LIVING |= {f"drift-dive-{t}": ("drift", t, "driftLive=1")
            for t in (26, 168, 266, 346, 660, 986, 1146, 1306, 1786, 1946, 2586, 2906, 3386, 3546, 3706, 3866)}
 LIVING |= {f"aurora-living-{t}": ("aurora", t, "auroraLive=1") for t in (3, 38, 140)}
 LIVING |= {f"starfield-living-{t}": ("starfield", t, "starLive=1") for t in (3, 38, 140, 3300)}
+LIVING |= {f"glyphfall-living-{state}": ("glyphfall", t, "glyphLive=1;colour='#248cff'")
+           for state, t in (("3", 3), ("38", 38), ("140", 140), ("430-thin", 430), ("507-heavy", 507))}
+LIVING |= {"glyphfall-living-38-green": ("glyphfall", 38, "glyphLive=1;colour='#3ddc84'")}
 LIVING |= {f"clock-living-{t}": ("clock", t, "clockLive=1") for t in (3, 38, 140, 3600)}
 LIVING |= {"clock-living-38-12h": ("clock", 38, "clockLive=1;document.querySelector('#hour').checked=false"),
            "clock-living-38-night": ("clock", 38, "clockLive=1;now=new Date(2026,11,17,22,30,10)")}
@@ -51,10 +54,11 @@ LIVING |= {"clock-living-38-12h": ("clock", 38, "clockLive=1;document.querySelec
 # The living star clouds are four second sources under known names.
 RAN = {"clockLive=1": "rays.size > 0",
        "starLive=1": "['cloudnoise', 'clouds', 'cloudmix', 'star'].every(id => programs[id + '~live']) && !!nebulaNoise",
+       "glyphLive=1": "!!programs['rain~live']",
        "driftLive=1": "castPrograms['water~dive']?.gl === programs",
        "auroraLive=1": "['peaks', 'land', 'shore'].every(id => programs[id]?.u('fine') && gl.getUniform(programs[id].p, programs[id].u('fine')) === 1)"}
 # The faces a saver writes with, each with a character it draws. A picture made without one of them has another face's.
-FACES = {"clock": [("Selenium", 300, "0"), ("Selenium", 600, "A")]}
+FACES = {"glyphfall": [("Rain", 400, "ア"), ("RainMono", 700, "0")], "clock": [("Selenium", 300, "0"), ("Selenium", 600, "A")]}
 # The dive is drawn in Firefox, whose renderer places a corner to a 256th of a pixel, as the approved pictures have it. Chromium's
 # takes a 16th, and thousands of thin branches of coral come out coarser.
 # It also comes closest to the approved winter land: docs/design-log.md, "Winter mountains for Aurora".
@@ -71,6 +75,7 @@ LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "dr
 # The pictures the operator approved, by the strength that draws them, which a state's setting begins with. No living frame is written that is not one of these again.
 APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png"), "auroraLive=1": ("aurora-winter", "aurora-winter-{t}.png"),
             "starLive=1": ("starfield-living", "{state}.png"),
+            "glyphLive=1": ("glyphfall-living", "{state}.png"),
             "clockLive=1": ("clock-living", "{state}.png")}
 # A state may be further off, by one and a half times what is written here, only when design/SPEC.md, "Pixel acceptance", calls it
 # close enough. 3546 s: docs/design-log.md, "The dive's reference frames".
@@ -555,7 +560,7 @@ def _draw_in(browser, size, states):
             page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
             for family, weight, sign in FACES.get(name, ()):
                 if not page.evaluate("""([family, weight, sign]) => document.fonts.load(`${weight} 32px ${family}`, sign)
-                        .then(got => got.some(face => face.status === 'loaded' && +face.weight === weight))""", [family, weight, sign]):
+                        .then(got => got.some(face => face.status === 'loaded' && ({normal: 400, bold: 700}[face.weight] ?? +face.weight) === weight))""", [family, weight, sign]):
                     raise SystemExit(f"check_preview: {state}: the page has no {family} of weight {weight}")
             # A state's own setting comes last, so that it may ask for another time of day.
             page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = {SAVERS.index(name)}; time = {t}; now = {NOW}; "

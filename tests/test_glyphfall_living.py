@@ -1,0 +1,331 @@
+"""Browser evidence for Glyphfall's living rain and its reference frames (D01 T03 §37)."""
+
+import base64
+import io
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+from playwright.sync_api import Error
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from living_page import HTML, CheckerPage, LivingPage, another_page, files, picture, preview, share, without, write
+
+STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "glyphfall"}
+BLUE, GREEN = "#248cff", "#3ddc84"
+SHOWER = "return .6+.6*smoothstep(.17,.69,n);}"
+GAP = "*(gap?1.-smoothstep(1.5,4.5,x):1.);}"
+TRIAL = "float trial=age<.5&&tip<.54?1.+floor(tip*5.5):0.,"
+CALL = "if(glyphLive){glyphfallLive(q,w,h,t,unit,rgb);return}"
+# Each stage of the living rain broken by itself, and an input that the vertex stage does not write.
+BROKEN = {
+    "the pixels": ("const RAIN_FS=`in vec2 uv;", "const RAIN_FS=`nonsense;in vec2 uv;"),
+    "the vertices": ("variant('rain',FULL,", "variant('rain','nonsense;'+FULL,"),
+    "the link": ("vec3 c=rgb*.0012+vec3(.0002,.0003,.0006);\n float sway", "vec3 c=never+rgb*.0012+vec3(.0002,.0003,.0006);\n float sway"),
+}
+WITHOUT_FLOAT = """
+    const real = WebGL2RenderingContext.prototype.getExtension
+    WebGL2RenderingContext.prototype.getExtension = function(name) {
+        return name.startsWith('EXT_color_buffer_') ? null : real.call(this, name)
+    }
+"""
+
+
+def broken(what):
+    html = without(*BROKEN[what])
+    return html.replace("const RAIN_FS=`in vec2 uv;", "const RAIN_FS=`in vec2 uv;in vec3 never;") if what == "the link" else html
+
+
+def signs_themselves():
+    """The page that writes a cell's sign, whether it is a column's newest and how far its step is, in place of its light: the front sheet alone."""
+    shows = without("vec3 deep=rgb*rgb/max(max(rgb.r,rgb.g),max(rgb.b,.001));", "return vec3(k/255.,age<.5?1.:0.,tip);\n vec3 deep=rgb;")
+    front = "c+=rain(p,unit,1.,1.,1.,1.);"
+    if shows.count(front) != 1:
+        raise AssertionError("the front sheet is not drawn where it was")
+    return shows.replace(front, "o=vec4(rain(p,unit,1.,1.,1.,1.),1);return;")
+
+
+class Checker(CheckerPage, unittest.TestCase):
+    STATES = STATES
+
+    def test_each_state_is_drawn_in_the_browser_the_table_names(self):
+        play = MagicMock()
+        firefox, chromium = play.firefox.launch.return_value, play.chromium.launch.return_value
+        for table in ({"glyphLive=1"}, set()):
+            with self.subTest(table), patch("playwright.sync_api.sync_playwright") as start, \
+                    patch.object(preview, "IN_FIREFOX", table), \
+                    patch.object(preview, "_draw_in", lambda browser, size, states: dict.fromkeys(states, browser)):
+                start.return_value.__enter__.return_value = play
+                self.assertEqual(preview.draw((960, 540), states=STATES), dict.fromkeys(STATES, firefox if table else chromium))
+
+    def test_the_states(self):
+        self.assertEqual({state: row[1:] for state, row in STATES.items()}, {
+            f"glyphfall-living-{state}": (t, f"glyphLive=1;colour='{colour}'")
+            for state, t, colour in (("3", 3, BLUE), ("38", 38, BLUE), ("140", 140, BLUE), ("430-thin", 430, BLUE), ("507-heavy", 507, BLUE), ("38-green", 38, GREEN))})
+        self.assertEqual(len(preview.STATES), 22)
+        self.assertEqual({preview.browser_of(row[2]) for row in STATES.values()}, {"chromium"})
+
+    def test_a_page_without_its_rain_or_its_signs_writes_nothing(self):
+        cases = {"glyphfallLive is not called": (without(CALL, ""), "drew the approved picture"),
+                 "no kana": (without("font-family:Rain;", "font-family:Gone;"), "no Rain"),
+                 "no digits": (without("font-family:RainMono;", "font-family:Gone;"), "no RainMono"),
+                 "a broken face": (without("font-family:Rain;src:url(data:font/woff2;base64,", "font-family:Rain;src:url(data:font/woff2;base64,AAAA"), "did not draw|no Rain")}
+        for what, (html, says) in (cases | {what: (broken(what), "did not draw") for what in BROKEN}).items():
+            with self.subTest(what), another_page(html) as folder:
+                before = files(folder)
+                with self.assertRaisesRegex(SystemExit, rf"glyphfall-living-3: (.|\n)*({says})"):
+                    write("glyphfall")
+                self.assertEqual(files(folder), before)
+
+    def test_a_late_face_is_waited_for(self):
+        late = """<script>{const load = document.fonts.load.bind(document.fonts)
+            document.fonts.load = (...all) => new Promise(done => setTimeout(done, 1500)).then(() => load(...all))}</script><script>"""
+        with another_page(HTML.replace("<script>", late, 1)):
+            for state, frame in preview.draw((960, 540), ["glyphfall-living-38"], STATES).items():
+                self.assertIsNone(preview.compare("glyphfall", picture(preview.FRAMES / f"living/{state}.png"), frame))
+
+
+class Rain(LivingPage):
+    SAVER, LIVE, STATES = "glyphfall", "glyphLive", STATES
+
+    def rain(self, page, t, live=1, colour=BLUE, shot=True):
+        page.evaluate("c => { colour = c }", colour)
+        return self.draw(page, t, live, shot)
+
+    def test_strength_1_is_not_the_approved_rain(self):
+        page = self.page()
+        for t in (3, 38, 140):
+            differs = share(self.rain(page, t), self.rain(page, t, 0))
+            print("against strength 0 at", t, differs)
+            self.assertGreaterEqual(differs, 55)
+
+    def cells(self, page, t):
+        """What signs_themselves() writes, one value for each cell of the front sheet, read at the cell's middle."""
+        self.rain(page, t, shot=False)
+        page.wait_for_function("!gl.isContextLost()")
+        rows = page.evaluate("""() => {
+            if (window.drawnWith !== programs) paint(stage.firstChild, active)
+            window.drawnWith = programs
+            const {width: w, height: h} = stage.firstChild, unit = Math.max(8, Math.min(w / 26, h / 37)), from = pool(w, h).hdr
+            const got = new Float32Array(w * h * 4), rows = []
+            gl.bindFramebuffer(gl.FRAMEBUFFER, from.fb)
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, got)
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+            if (gl.isContextLost() || gl.getError()) throw Error('WebGL failure')
+            for (let row = 0; row < Math.floor(h / unit); row++) {
+                const line = []
+                for (let column = 0; column < Math.floor(w / unit / .84); column++) {
+                    const at = 4 * ((h - 1 - Math.floor((row + .5) * unit)) * w + Math.floor((column + .5) * unit * .84))
+                    line.push([...got.subarray(at, at + 3)])
+                }
+                rows.push(line)
+            }
+            return rows
+        }""")
+        return np.array(rows)
+
+    def lit(self, page, t):
+        return (self.rain(page, t).max(axis=2) > 70).mean()
+
+    def test_showers(self):
+        page = self.page()
+        even = self.page(html=without(SHOWER, "return 1.;}"))
+        ratio = np.array([self.lit(page, t) / self.lit(even, t) for t in range(3, 703, 7)])
+        print("showers: least", ratio.min(), "most", ratio.max(), "mean", ratio.mean())
+        self.assertTrue(self.showers(ratio))
+        for constant in (".6", "1."):
+            other = self.page(html=without(SHOWER, f"return {constant};}}"))
+            some = np.array([self.lit(other, t) / self.lit(even, t) for t in range(3, 703, 70)])
+            self.assertFalse(self.showers(some, 1), f"a rain at {constant} passes for showers")
+
+    @staticmethod
+    def showers(ratio, moments=10):
+        return (ratio.min() >= .75 and ratio.max() <= 1.25 and .95 <= ratio.mean() <= 1.10
+                and (ratio < .95).sum() >= moments and (ratio > 1.05).sum() >= moments)
+
+    def switched_off(self, page, frames=120, live=1):
+        """Cells of the front grid that lose more than three quarters of a light over 25 in one step of 1/30 second."""
+        unit = max(8, min(1920 / 26, 1080 / 37))
+        columns, rows = int(1920 / (unit * .84)), int(1080 / unit)
+        x, y = (np.arange(1920) / (unit * .84)).astype(int), (np.arange(1080) / unit).astype(int)
+        cell = (y[:, None] * (columns + 1) + x[None, :]).ravel()
+        size = np.bincount(cell)
+        whole = (np.arange(size.size) % (columns + 1) < columns) & (np.arange(size.size) // (columns + 1) < rows)
+        before, off = None, 0
+        for k in range(frames):
+            light = np.bincount(cell, self.rain(page, 124 + k / 30, live).max(axis=2).ravel()) / size
+            if before is not None:
+                off += int((whole & (before > 25) & (light < .25 * before)).sum())
+            before = light
+        return off
+
+    def test_no_sign_switches_off(self):
+        off = self.switched_off(self.page((1920, 1080)))
+        print("signs that switch off:", off)
+        self.assertLessEqual(off, 3)
+        # The measure sees the approved rain, whose gaps switch off.
+        self.assertGreater(self.switched_off(self.page((1920, 1080)), 30, live=0), 3)
+
+    def test_a_gap_cools_away(self):
+        """The front sheet's gaps alone: in the whole picture the sheets behind and the glow of the neighbours hide one that switches off."""
+        alone = HTML
+        for behind in (" c+=rain(p+vec2(unit*1.7+sway*.70,0),unit*.40,13.,.45,1.3,.35)*.038;\n",
+                       " c+=rain(p+vec2(unit*.3+sway*.42,0),unit*.56,7.,.62,1.1,.5)*.085;\n", " c+=rgb*mist*.010;\n"):
+            self.assertEqual(alone.count(behind), 1)
+            alone = alone.replace(behind, "")
+        off = [self.switched_off(self.page((1920, 1080), html=alone.replace(GAP, f"*(gap?{light}:0.);}}")), 60)
+               for light in ("1.-smoothstep(1.5,4.5,x)", "1.")]
+        print("gaps that switch off: as drawn, and with a light that is not multiplied", off)
+        self.assertLessEqual(off[0], 3)
+        self.assertGreater(off[1], 3)
+
+    def test_a_head_tries_three_signs_and_settles(self):
+        """The shader is asked for the sign itself: the front sheet's k of the newest cell, written in place of its light."""
+        html = signs_themselves()
+        signs = {}
+        for name, page in (("living", self.page(html=html)), ("still", self.page(html=html.replace(TRIAL, "float trial=0.,")))):
+            signs[name] = np.array([self.cells(page, 38 + k / 240) for k in range(60)])
+        # A column with a head that lands and leaves inside the quarter second.
+        for row, column in np.ndindex(signs["living"].shape[1:3]):
+            seen, plain = signs["living"][:, row, column], signs["still"][:, row, column]
+            here = [(round(k * 255), tip) for k, newest, tip in seen if newest > .5]
+            still = [round(k * 255) for k, newest, _ in plain if newest > .5]
+            if len(here) >= 12 and here[0][1] < .1 and here[-1][1] > .9:
+                order = [k for i, (k, _) in enumerate(here) if not i or here[i - 1][0] != k]
+                if len(set(order)) == 4:
+                    print("signs of a head:", order, "settled:", still[-1])
+                    self.assertEqual(len(order), 4)
+                    self.assertEqual({k for k, tip in here if tip >= .54}, {order[-1]})
+                    self.assertEqual(set(still), {order[-1]}, "strength 0 keeps the settled sign")
+                    return
+        self.fail("no head tries three signs")
+
+    def test_a_run_of_days(self):
+        page = self.page()
+        usual = self.rain(page, 38).mean()
+        for days in (1, 3, 10):
+            t = days * 86400
+            one, two = self.rain(page, t), self.rain(page, t + 1 / 30)
+            print("after", days, "days: share that moves", share(one, two), "light", two.mean() / usual)
+            self.assertGreater(share(one, two), 1)
+            self.assertTrue(.75 < two.mean() / usual < 1.35)
+
+    def test_heads_only_fall_after_days(self):
+        page = self.page(html=signs_themselves())
+        for days in (0, 1, 3, 10):
+            before, fell, stood = None, 0, 0
+            for k in range(30):
+                now = self.cells(page, days * 86400 + 38 + k / 30)[:, :, 1] > .5
+                if before is not None:
+                    down = np.vstack([np.ones(now.shape[1], bool), before[:-1]])
+                    # A head stands in its cell or is in the one below. From above the picture a new one may come at any time.
+                    self.assertFalse((now & ~before & ~down).any(), (days, k))
+                    fell, stood = fell + int((now & ~before)[1:].sum()), stood + int((now & before).sum())
+                before = now
+            print("after", days, "days: heads that fell a cell", fell, "and that stood", stood)
+            self.assertGreater(fell, 20)
+
+    def test_the_colour(self):
+        page = self.page()
+        pick = "c => { const i = document.querySelector('#tint input'); i.value = c; i.dispatchEvent(new Event('input')); return document.querySelector('#tint output').value }"
+        for colour in (GREEN, BLUE):
+            self.assertEqual(page.evaluate(pick, colour), colour.upper())
+            got = self.draw(page, 38).astype(float)
+            light = got.max(axis=2)
+            wanted = 1 if colour == GREEN else 2
+            for part in (got[light > 70], got[light <= np.quantile(light, .1)]):
+                mean = part.reshape(-1, 3).mean(axis=0)
+                self.assertEqual(int(mean.argmax()), wanted, (colour, mean))
+        page.evaluate(pick, GREEN)
+        page.reload()
+        self.assertEqual(page.evaluate("colour"), GREEN)
+        page.evaluate("document.querySelector('#tint button').click()")
+        self.assertEqual(page.evaluate("[colour, localStorage.getItem('glyphfall-colour')]"), [BLUE, BLUE])
+
+    def test_a_colour_that_cannot_be_kept_or_read(self):
+        refuses = "Object.defineProperty(window, 'localStorage', {get() { throw Error('refused') }})"
+        for before in (refuses, *(f"localStorage.setItem('glyphfall-colour', {value!r})" for value in ("no colour", "#12", "#zzzzzz", "red"))):
+            with self.subTest(before):
+                page = self.page(before=before + ";window.addEventListener('error', e => { window.fault = e.message })")
+                self.assertIsNone(page.evaluate("window.fault ?? null"))
+                self.assertEqual(page.evaluate("colour"), BLUE)
+                self.draw(page, 38, shot=False)
+
+    def test_the_cost(self):
+        """The bound is that of Mesa, which measured it. Chromium's renderer is written down beside it."""
+        for name in ("firefox", "chromium"):
+            page = self.page((1920, 1080), browser=self.browsers[name])
+            for t in (3, 38, 140):
+                approved, living = self.cost(page, t)
+                print(f"a frame at {t} s in {name}: {living:.0f} ms against {approved:.0f} ms")
+                if name == "firefox":
+                    self.assertLessEqual(living, 2.6 * approved)
+
+    def test_a_lost_context_comes_back_to_the_living_rain(self):
+        page = self.page()
+        want = self.rain(page, 38)
+        self.lose(page)
+        self.assertIsNone(preview.compare("glyphfall", want, self.rain(page, 38)))
+
+    def test_both_browsers_draw_the_approved_pictures(self):
+        for name, browser in self.browsers.items():
+            page = self.page(browser=browser)
+            for state, (_, t, setting) in STATES.items():
+                with self.subTest(browser=name, state=state):
+                    colour = GREEN if "green" in state else BLUE
+                    want, living = self.approved(state), self.rain(page, t, colour=colour)
+                    print(name, state, "against the mockup", preview.metrics(want, living))
+                    self.assertIsNone(preview.compare("glyphfall", want, living))
+                    if browser is self.browser:
+                        self.assertIsNone(preview.compare("glyphfall", want, self.frame(state)))
+                        self.assertIsNone(preview.unlike_approved(state, self.frame(state)))
+                    for wrong in (self.rain(page, t, 0, colour), self.rain(page, t + 1, colour=colour)):
+                        self.assertIsNotNone(preview.compare("glyphfall", want, wrong))
+
+    def test_blue_and_green_are_told_apart(self):
+        for state, other in (("glyphfall-living-38", "glyphfall-living-38-green"), ("glyphfall-living-38-green", "glyphfall-living-38")):
+            self.assertIsNotNone(preview.unlike_approved(state, self.frame(other)))
+
+    def test_a_broken_source_draws_nothing_in_its_place(self):
+        for what in BROKEN:
+            with self.subTest(what):
+                page = self.page((96, 54), html=broken(what))
+                with self.assertRaises(Error):
+                    self.draw(page, 38, shot=False)
+                self.assertEqual(page.evaluate("Object.keys(programs).filter(id => id.startsWith('rain'))"), [])
+        page = self.page((96, 54))
+        self.draw(page, 38, shot=False)
+        self.draw(page, 38, 0, shot=False)
+        self.assertTrue(page.evaluate("""() => {
+            const source = id => gl.getAttachedShaders(programs[id].p).map(s => gl.getShaderSource(s)).join('')
+            return source('rain~live') !== source('rain')
+        }"""))
+
+    def test_the_ways_in_and_back(self):
+        approved, living = picture(preview.FRAMES / "glyphfall-38.png"), self.frame("glyphfall-living-38")
+        for fragment, keys, order in (("", "lLs", (approved, living, approved, living)), ("#living", "lL", (living, approved, living)),
+                                      ("#second", "lsl", (living, approved, living, approved))):
+            page = self.page(fragment=fragment)
+            for turn, want in enumerate(order):
+                with self.subTest(fragment=fragment, turn=turn):
+                    if turn:
+                        page.keyboard.press(keys[turn - 1])
+                    got = page.evaluate("() => { time = 38; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }")
+                    self.assertIsNone(preview.compare("glyphfall", want, picture(io.BytesIO(base64.b64decode(got)))))
+
+    def test_without_float_targets(self):
+        page, small = self.page(), self.page(before=WITHOUT_FLOAT)
+        self.assertEqual([one.evaluate("HDR") for one in (page, small)], [True, False])
+        for state, (_, t, _) in STATES.items():
+            with self.subTest(state):
+                colour = GREEN if "green" in state else BLUE
+                want, got, old, small_old = (self.rain(one, t, live, colour) for one, live in ((page, 1), (small, 1), (page, 0), (small, 0)))
+                loss = [preview.metrics(a, b)[3] for a, b in ((want, got), (old, small_old), (got, old))]
+                print("without float targets", state, "living loses", loss[0], "approved loses", loss[1], "living from approved", loss[2])
+                self.assertLess(loss[0], loss[2])
+
+
+if __name__ == "__main__":
+    unittest.main()

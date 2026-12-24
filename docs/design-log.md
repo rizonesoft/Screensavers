@@ -258,6 +258,8 @@ Assets: the living Starfield uses no picture and no texture file. Its one new as
 
 ## 2026-12-21: Living rain for Glyphfall (`D01 T03 §37`)
 
+**Drawn by browsers since 2026-12-24:** the reference frames and each number beside the browser's are in "The living rain's reference frames" further down.
+
 Operator words (2026-12-20): "You should pay special attention to drift (every fish, movement, and realism), Starfield (realistic clouds that don't look like cotton), and Aurora (the mountains are pixelated and look unrealistic). But all of this on top of your own enhancements, fixes, and improvements." He named nothing wrong with Glyphfall, which he had approved, so everything here is the planner's own. He was shown it beside the approved rain as a before and after video on 2026-12-21, with the notes that the change is small in a wide view and clearer up close, that it was not seen in a browser or on a graphics card, and that one planned part of the showers (two columns sharing a run of signs, §10) is not in it. He answered "Bring it in".
 
 Added to `design/screensavers.html` behind the strength `glyphLive`, under the approved program name `rain`. A head no longer switches on as one white sign: it is struck, tries three signs as it lands, glows white and cools over the next cells. A sign that changes in a tail flares. A gap in a tail cools away where it used to switch off. The tail keeps the person's colour and deepens over its last two fifths, and leaves a faint afterimage. There is a third, farther sheet of rain, and the two sheets behind drift slowly sideways behind the front one. Each front column throws a faint shaft of light on the air beside it. The dark takes the chosen colour. And the rain comes in showers: each run takes its strength, from 0.6 to 1.2 of the approved one, from a slow field at the place and the second it begins. The cell, the 64 signs, the colour, the place and the timing of every head and `finish` are the approved ones. `design/SPEC.md` "The living rain" is the contract, with every constant.
@@ -566,3 +568,40 @@ The four states of the living star clouds are reference frames now, in `design/f
 - The second moments of the brightest star inside the clouds, across and down, are 1.17, 1.14 and 1.14 to 1 at 480 x 270, 960 x 540 and 1920 x 1080, on the disc alone: the page with its lighting stars less the page without them, four points of the layer round. Of that 1.07 is the flat perspective, which stretches what is not in the middle. Without its least breadth it is 1.30 to 1 at the smallest size.
 - A frame at 1920 x 1080 at 3, 38 and 140 seconds takes 2.0 to 2.6 times the approved one's time in Firefox on Mesa: 1558, 1583 and 1844 ms against 615, 716 and 861, and in a second run 2057, 2148 and 1820 against 803, 920 and 914, both on 2026-12-24 at noon. Each time is taken in turns with the other's and the turn with the median ratio counts, because the least time of a few turns gave 1.2 to 3.6 on the same busy PC with six cores. By the least time, in a quieter hour that morning, it was 599, 636 and 579 ms against 236, 197 and 211, which is 2.5 to 3.2 times. All stay under the limit of 3.3.
 - Without float targets the living clouds lose 3.4, 3.6, 4.0 and 3.3 steps on average at the four moments, against the approved clouds' 3.0, 3.7, 3.8 and 3.5, and stay far nearer to the float picture than to the approved Starfield.
+
+## 2026-12-24: The living rain's reference frames (`D01 T03 §37`)
+
+The six states of the living rain are reference frames now, in `design/frames/living/`. They are drawn by Playwright's headless Chromium on SwiftShader, whose worst mean against the pictures the operator saw is 0.305 steps, against 0.467 in headless Firefox on Mesa llvmpipe. Both browsers are inside `LIMITS["glyphfall"]` in all six, so none is in `HELD`.
+
+| Against the picture he saw | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
+| --- | --- | --- | --- | --- |
+| 3 s, the frame | 0.479 | 0.000 | 0.000 | 0.229 |
+| 38 s, the frame | 0.669 | 0.001 | 0.000 | 0.304 |
+| 140 s, the frame | 0.584 | 0.000 | 0.000 | 0.246 |
+| 430 s, thin, the frame | 0.504 | 0.001 | 0.000 | 0.230 |
+| 507 s, heavy, the frame | 0.688 | 0.001 | 0.000 | 0.305 |
+| 38 s, green, the frame | 0.406 | 0.001 | 0.000 | 0.269 |
+| 3 s, Firefox | 1.826 | 0.056 | 0.000 | 0.351 |
+| 38 s, Firefox | 2.701 | 0.087 | 0.000 | 0.459 |
+| 140 s, Firefox | 2.027 | 0.068 | 0.000 | 0.384 |
+| 430 s, thin, Firefox | 1.730 | 0.058 | 0.000 | 0.345 |
+| 507 s, heavy, Firefox | 2.759 | 0.090 | 0.000 | 0.467 |
+| 38 s, green, Firefox | 2.155 | 0.069 | 0.000 | 0.392 |
+
+- 3 s: [what he saw](design-log/glyphfall-living/glyphfall-living-3.png), [the frame](../design/frames/living/glyphfall-living-3.png).
+- 38 s: [what he saw](design-log/glyphfall-living/glyphfall-living-38.png), [the frame](../design/frames/living/glyphfall-living-38.png).
+- 140 s: [what he saw](design-log/glyphfall-living/glyphfall-living-140.png), [the frame](../design/frames/living/glyphfall-living-140.png).
+- 430 s, a thin shower: [what he saw](design-log/glyphfall-living/glyphfall-living-430-thin.png), [the frame](../design/frames/living/glyphfall-living-430-thin.png).
+- 507 s, a heavy shower: [what he saw](design-log/glyphfall-living/glyphfall-living-507-heavy.png), [the frame](../design/frames/living/glyphfall-living-507-heavy.png).
+- 38 s, green: [what he saw](design-log/glyphfall-living/glyphfall-living-38-green.png), [the frame](../design/frames/living/glyphfall-living-38-green.png).
+
+**The rest of what "Living rain for Glyphfall" claims,** in Chromium unless another is named:
+
+- The share of pixels more than 2 steps from the approved rain is 70.1, 78.7 and 67.7 percent at 3, 38 and 140 seconds, as Mesa measured.
+- The showers move the share of pixels over 70 of 255 between 0.83 and 1.21 of the same rain at one strength, over 100 moments 7 seconds apart, and it is 1.02 on average.
+- No sign of the front sheet switches off in 120 frames 1/30 second apart from 124 seconds at 1920 x 1080. The approved rain has 26 in the first two of those seconds. On the front sheet's gaps alone there are none either, and 39 in two seconds once their light is not multiplied by `1 - smoothstep(1.5, 4.5, x)`.
+- A head tries three signs and settles on the cell's own: 35, 58, 46 and then 39 in the column that the test found, and 39 is what strength 0 shows there.
+- After 1, 3 and 10 days 13.8, 15.6 and 16.8 percent of the pixels still change in 1/30 second, the light is 0.79, 0.86 and 0.83 of that at 38 seconds, and each head stands or falls one cell and never rises. The 32 bit seconds are fine enough for that long.
+- Without float targets the living rain loses 6.9 to 7.7 steps on average in the six states, against the approved rain's 8.2 to 9.9, and stays nearer to the float picture than to the approved rain, which is 13.6 to 16.3 away.
+- A frame at 1920 x 1080 at 3, 38 and 140 seconds took 568, 602 and 437 ms against 246, 295 and 201 approved in Firefox on Mesa, and 2636, 2222 and 3097 against 1054, 881 and 1329 in Chromium, on a busy PC with six cores: 2.0 to 2.3 times and 2.3 to 2.5 times.
+- A kept colour that is no whole colour used to end the drawing. The page now takes back only six hexadecimal digits after a `#`, and draws blue otherwise.

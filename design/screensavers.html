@@ -2519,7 +2519,8 @@ function aurora(t){present((w,h)=>{
 
 // ---------------------------------------------------------------- Glyphfall: the approved rain, with a second layer behind it
 let colour='#248cff'
-try{colour=localStorage.getItem('glyphfall-colour')||colour}catch{}
+// Only a whole colour is taken back: anything else that was kept would end the drawing.
+try{const kept=localStorage.getItem('glyphfall-colour');if(/^#[0-9a-f]{6}$/i.test(kept))colour=kept}catch{}
 const alphabet=Array.from('アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン01234567890123456789<>:=+*|/{}')
 let glyphs=null
 Promise.all([document.fonts.load('32px Rain','ア'),document.fonts.load('bold 32px RainMono','0')]).then(()=>{glyphs=null;force=true})
