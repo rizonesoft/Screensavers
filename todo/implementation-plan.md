@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 27 | Checklist items: 307
+Sections: 27 | Checklist items: 308
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -19,7 +19,7 @@ Sections: 27 | Checklist items: 307
 | [x]    | D01 T02 §1  | Every shader through the pinned compiler                      | none  | 8     |
 | [x]    | D01 T03 §17 | Living Silk proved in the design page                         | none  | 13    |
 | [ ]    | D01 T03 §21 | Winter mountains proved in the design page                    | none  | 18    |
-| [ ]    | D01 T03 §24 | Snow that holds up close                                      | none  | 7     |
+| [ ]    | D01 T03 §24 | Snow that holds up close                                      | none  | 8     |
 | [-]    | D01 T03 §25 | Living sea life proved in the design page                     | none  | 15    |
 | [-]    | D01 T03 §28 | Fins that are right on every fish                             | none  | 9     |
 | [-]    | D01 T03 §29 | Fish skin as rich as the approved fish's                      | none  | 9     |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 20/127 verified sections, 9 withdrawn, 14 ready to run now.
 
-Checklist: 210/1042 items completed (includes Commit items).
+Checklist: 210/1043 items completed (includes Commit items).
