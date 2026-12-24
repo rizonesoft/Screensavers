@@ -1628,6 +1628,8 @@ The detail and movement passes of §32 on Clock belong to the last section that 
 
 **Corrected 2026-12-24:** `D01 T03 §21` found that one page can give two pictures in two browsers, and the plan reviews of §21 and §33 named what a proof of a living look has to hold. So all six states are measured in both browsers against their mockups before a frame is written, `--write` refuses a picture that is not the approved one and a page that did not draw the living clock, and the ways in and back and a second bound for the browser that does not draw the references are items below. The mockups come from a stand-in and not from a renderer, so a state may well need `HELD`. The rule for a state that stays outside `LIMITS` is that of `design/SPEC.md` "Pixel acceptance", which names Drift and Aurora today: this saver joins it in words and in `HELD` only if a state needs it, after the reviewer saw both pictures without names and called neither worse. The other living states must not change, and only what the page itself causes is changed in the page.
 
+**Corrected 2026-12-24:** on Windows the same three browsers write the figures with another font renderer (GitHub run 51516572108), so there they are other renderers than those that drew the stored pictures. By the rule of `design/SPEC.md` "Pixel acceptance" each is held there to one and a half times what was measured on Windows, in the item on the ways in and back and in the one that draws the living clock in Firefox, and still refuses the other clock. The numbers are in `docs/design-log.md`. On Linux nothing changes.
+
 **Build order:**
 
 1. Find the cause of the rough rim in a browser. Done when: it is recorded with pictures.
