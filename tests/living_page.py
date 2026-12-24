@@ -122,6 +122,18 @@ class CheckerPage:
                     write(saver)
                 self.assertEqual(files(folder), before)
 
+    def test_a_refusal_on_windows_says_where_the_references_are_written(self):
+        """Its renderer is another one, and a picture of it is refused like any other: the reader is told why."""
+        good = {state: approved(state) for state in self.STATES}
+        saver = next(iter(self.STATES.values()))[0]
+        for platform in ("win32", "linux"):
+            with self.subTest(platform), another_page(HTML), patch.object(preview.sys, "platform", platform), \
+                    patch.object(preview, "HELD", {}), \
+                    patch.object(preview, "draw", lambda size, only, states: {state: 255 - picture for state, picture in good.items()}):
+                with self.assertRaises(SystemExit) as refused:
+                    write(saver)
+                self.assertEqual("on Linux or in WSL" in str(refused.exception), platform == "win32")
+
 
 class LivingPage(unittest.TestCase):
     """SAVER, LIVE and STATES are the test's own: the saver, the name of its strength and its living states."""
