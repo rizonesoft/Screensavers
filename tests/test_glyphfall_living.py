@@ -2,6 +2,7 @@
 
 import base64
 import io
+from math import ceil, floor
 import sys
 import unittest
 from pathlib import Path
@@ -54,6 +55,25 @@ def approved_signs_themselves():
     if shows.count(front) != 1:
         raise AssertionError("the approved front sheet is not drawn where it was")
     return shows.replace(front, "o=vec4(layer(p,unit,1.,1.),1);")
+
+
+def h4(x, y):
+    """The hash of design/SPEC.md, on whole numbers."""
+    def mixer(n):
+        n = (n ^ n >> 15) * 2246822519 & 0xffffffff
+        n = (n ^ n >> 13) * 3266489917 & 0xffffffff
+        return n ^ n >> 16
+    n = mixer((x * 1597334677 & 0xffffffff) ^ mixer(y * 3812015801 & 0xffffffff))
+    return [value / 2 ** 24 for value in (n >> 8, mixer(n + 1 & 0xffffffff) >> 8, mixer(n + 2 & 0xffffffff) >> 8, mixer(n + 3 & 0xffffffff) >> 8)]
+
+
+def expected_signs(row, column, t, height, unit):
+    """The three trials and the settled sign of a head of the front sheet, by "The living rain" and not by the shader."""
+    a, b, s = h4(column, 1), h4(column, 32), h4(column + 17, row + 17)
+    fall = ceil(height / unit) + 23 + floor(22 * a[3])
+    cycle = floor((floor(a[0] * fall + t * (6 + 8 * a[1])) - row) / fall)
+    turn = floor((t + 9 * s[3]) * 9 * (b[0] * s[1]) ** 3)
+    return [floor(64 * h4(row + 13 * cycle + 1, 3 * column + turn + 57 * trial)[0]) for trial in (1, 2, 3, 0)]
 
 
 class Checker(CheckerPage, unittest.TestCase):
@@ -212,20 +232,29 @@ class Rain(LivingPage):
         print("settled heads", int(settled.sum()))
         self.assertGreater(int(settled.sum()), 500)
         np.testing.assert_array_equal(signs["living"][settled][:, 0], signs["approved"][settled][:, 0])
-        # A column with a head that lands and leaves inside the quarter second.
+        backwards = self.page(html=signs_themselves().replace(TRIAL, "float trial=age<.5&&tip<.54?3.-floor(tip*5.5):0.,"))
+        signs["backwards"] = np.array([self.cells(backwards, 38 + k / 240) for k in range(60)])
+        # Every cell with a head that lands and leaves inside the quarter second.
+        orders, unit = [], max(8, min(960 / 26, 540 / 37))
         for row, column in np.ndindex(signs["living"].shape[1:3]):
-            seen, plain = signs["living"][:, row, column], signs["still"][:, row, column]
+            seen = signs["living"][:, row, column]
             here = [(round(k * 255), tip) for k, newest, tip in seen if newest > .5]
-            still = [round(k * 255) for k, newest, _ in plain if newest > .5]
-            if len(here) >= 12 and here[0][1] < .1 and here[-1][1] > .9:
-                order = [k for i, (k, _) in enumerate(here) if not i or here[i - 1][0] != k]
-                if len(set(order)) == 4:
-                    print("signs of a head:", order, "settled:", still[-1])
-                    self.assertEqual(len(order), 4)
-                    self.assertEqual({k for k, tip in here if tip >= .54}, {order[-1]})
-                    self.assertEqual(set(still), {order[-1]}, "without the trials it is the settled sign at once")
-                    return
-        self.fail("no head tries three signs")
+            if len(here) < 12 or here[0][1] >= .1 or here[-1][1] <= .9:
+                continue
+            first = 38 + next(k for k, one in enumerate(seen) if one[1] > .5) / 240
+            wanted = expected_signs(row, column, first, 540, unit)
+            # A sign of the tail may turn in between, and two trials may be the same sign: such a cell shows no order.
+            if len(set(wanted)) < 4 or wanted != expected_signs(row, column, first + len(here) / 240, 540, unit):
+                continue
+            order = lambda some: [k for i, (k, _) in enumerate(some) if not i or some[i - 1][0] != k]
+            self.assertEqual(order(here), wanted, (row, column))
+            self.assertEqual({k for k, tip in here if tip >= .54}, {wanted[3]})
+            other = [(round(k * 255), tip) for k, newest, tip in signs["backwards"][:, row, column] if newest > .5]
+            self.assertEqual(order(other), [wanted[2], wanted[1], wanted[0], wanted[3]])
+            self.assertEqual({round(k * 255) for k, newest, _ in signs["still"][:, row, column] if newest > .5}, {wanted[3]}, "without the trials it is the settled sign at once")
+            orders.append(wanted)
+        print("heads whose three trials and settled sign are those of the contract", len(orders), orders[:3])
+        self.assertGreater(len(orders), 5)
 
     def test_a_run_of_days(self):
         page = self.page()
