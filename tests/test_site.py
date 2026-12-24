@@ -60,6 +60,25 @@ if HERE:
             for path, text in words:
                 self.assertNotRegex(text, r"(?i)(savers|scenes)[^.<]{0,20} in one program", path)
 
+        def dead(self, files):
+            """The addresses on the pages, however they are quoted, that nothing of the site answers."""
+            found = []
+            for page in (path for path in files if path.endswith(".html")):
+                for link in copies.Tags(files[page].decode()).links:
+                    path, _, part = link.partition("#")
+                    path = path.partition("?")[0]
+                    if path.startswith("//") or not (path.startswith("/") or part and not path):
+                        continue
+                    there = path.lstrip("/") + ("index.html" if path.endswith("/") else "") if path else page
+                    if there not in files or part and there.endswith(".html") and part not in copies.Tags(files[there].decode()).ids:
+                        found.append(f"{page}: {link}")
+            return found
+
+        def test_every_address_of_the_site_answers(self):
+            self.assertEqual(self.dead(self.files), [])
+            for wrong in ("<a href='/missing/'>x</a>", "<a href=/docs/savers/#gone>x</a>", "<img src='/stills/none.jpg'>"):
+                self.assertEqual(len(self.dead(self.files | {"extra.html": wrong.encode()})), 1, wrong)
+
         def test_the_browser_test_has_its_own_part(self):
             self.assertIn("export default", (ROOT / "tools/browser/product.mjs").read_text())  # check.mjs of the kit goes on without it
 

@@ -1,5 +1,6 @@
 """Each copy has one owner, each planted drift is named, and a machine repairs pictures only (D01 T06 §4)."""
 
+import http.client
 import json
 import os
 import re
@@ -150,7 +151,7 @@ class Planted(unittest.TestCase):
         good = (ROOT / "identity/social-preview.png").read_bytes()
         for name in ("a", "b"):
             self.put(f"identity/{name}.png", (ROOT / "identity/banner-dark.png").read_bytes())
-        for content, said in ((good, None), (good[:len(good) // 2], "no whole picture"), (b"<svg/>", "no whole picture"),
+        for content, said in ((good, None), (good[:len(good) // 2], "no whole picture"), (good[:-12], "no whole picture"), (b"<svg/>", "no whole picture"),
                               ((ROOT / "identity/icon-64.png").read_bytes(), "asks for a PNG of 1280 x 640")):
             self.put("identity/social-preview.png", content)
             faults = copies.whole()
@@ -174,6 +175,16 @@ class Planted(unittest.TestCase):
         self.assertEqual((found["art"]["state"], (self.root / "identity/a.png").read_bytes()), ("unreachable", b"new a"))
         self.assertEqual(code, 2)
 
+    def test_a_row_that_breaks_leaves_the_others_theirs(self):
+        self.there["art/a.png"] = b"newer a"
+        for error in (AttributeError("'NoneType' object has no attribute 'get'"), http.client.IncompleteRead(b"abc", 30), KeyError("members"), json.JSONDecodeError("no", "x", 0)):
+            real = copies.CHECKS["words"]
+            with self.subTest(error), mock.patch.dict(copies.CHECKS, words=mock.Mock(side_effect=error)):
+                self.put("identity/a.png", b"new a")
+                code, found = self.run_all(repair=True)
+                self.assertEqual((code, found["words"]["state"], found["art"]["repaired"]), (2, "unreachable", ["identity/a.png"]))
+            self.assertIs(copies.CHECKS["words"], real)
+
     def test_an_owner_that_does_not_answer_is_no_success(self):
         def away(owner):
             raise kit.Unreachable("away")
@@ -185,6 +196,7 @@ class Planted(unittest.TestCase):
         self.assertEqual((code, found["words"]["state"]), (2, "changed"), "a fault of ours hides an outage")
 
     def test_words(self):
+        self.put("page.html", "<p id=there>")
         for add, said in (("[x][r]\n\n[r]: nowhere.md", "nowhere.md is not there"), ("[x](#nowhere)", "names no heading"), ("![x](gone.png)", "is not there"),
                           ('<source media="(prefers-color-scheme: dark)" srcset="identity/social-preview.png">', "stands for the dark theme"),
                           ("<source srcset='identity/social-preview.png 2x' media='(prefers-color-scheme:dark)'>", "stands for the dark theme"),
@@ -193,11 +205,11 @@ class Planted(unittest.TestCase):
                           ('<source media="(PREFERS-COLOR-SCHEME: Dark)" srcset=identity/social-preview.png>', "stands for the dark theme"),
                           ('<source media="screen and (min-width: 9px) and (prefers-color-scheme: light)" srcset=identity/social-preview.png>', "stands for the unknown theme"),
                           ("![x](identity/social-preview.png#gh-dark-mode-only)", "stands for the dark theme"),
-                          ("![x][]\n\n[x]: gone.png 'title'", "gone.png is not there"), ("<div>\n\n![x](<gone too.png>)\n\n</div>", "gone%20too.png is not there")):
+                          ("[x](page.html#gone)", "names no heading"), ("[x](docs/savers.md?plain=1#gone)", "names no heading"), ("![x][]\n\n[x]: gone.png 'title'", "gone.png is not there"), ("<div>\n\n![x](<gone too.png>)\n\n</div>", "gone%20too.png is not there")):
             with self.subTest(add):
                 self.put("README.md", self.TEXT + add)
                 self.assertIn(said, copies.words()[0])
-        self.put("README.md", self.TEXT + "[x](/docs/savers.md#savers) [y](//else.example/z) <img src='/identity/a.png'>")
+        self.put("README.md", self.TEXT + "[x](/docs/savers.md#savers) [y](//else.example/z) [z](page.html#there) [q](README.md?plain=1) <img src='/identity/a.png'>")
         self.assertEqual(copies.words(), [])
         self.put("README.md", "# Savers\nSilk\n")
         for said in ("README.md: Clock is not named", "README.md: https://us.example/ is not linked", "README.md: https://art.example/ is not linked"):
@@ -308,15 +320,21 @@ class Workflows(unittest.TestCase):
             jobs = flow["jobs"]
             if flow.get("concurrency") != {"group": "drift", "cancel-in-progress": False}:
                 found.append("two repairs at once")
+            pushes = [s for s in jobs["land"]["steps"] if "$GITHUB_REF" in s.get("run", "")]
             write = next(s["run"] for s in jobs["repair"]["steps"] if s.get("id") == "commit")
             order = [write.find(part) for part in ("--permitted >", "--repair --report", "git add --all", 'grep -vxFf "$RUNNER_TEMP/permitted"', "--summary | grep .", "git push origin")]
-            if -1 in order or order != sorted(order):
+            # The list is written once, before anything is fetched, and read once.
+            if -1 in order or order != sorted(order) or text.count("RUNNER_TEMP/permitted") != 2:
                 found.append("a repair is not held to its list")
+            if "unreachable" not in jobs["issue"]["steps"][-1]["run"].rpartition("issue.py")[2]:
+                found.append("an owner that does not answer is told to nobody")
+            if jobs["site"].get("with") != {"commit": "${{ needs.land.outputs.landed && needs.repair.outputs.commit || github.sha }}"} or \
+                    jobs["land"].get("outputs") != {"landed": "${{ steps.land.outputs.landed }}"} or "&& echo landed=yes" not in pushes[0]["run"]:
+                found.append("a repair that did not land is published, or holds up main")
             if any("download-artifact" in s.get("uses", "") for job in ("repair", "land") for s in jobs[job]["steps"]):
                 found.append("a job that writes takes a file from another job")
-            pushes = [s for s in jobs["land"]["steps"] if "$GITHUB_REF" in s.get("run", "")]
             if '"state": "changed"' not in (live := next(s["run"] for s in jobs["look"]["steps"] if s.get("id") == "website")) or "publish=yes" not in live or \
-                    "needs.land.result == 'skipped' && needs.repair.result == 'success' && needs.look.outputs.publish" not in jobs["site"].get("if", "") or \
+                    "(needs.land.outputs.landed || needs.look.outputs.publish)" not in jobs["site"].get("if", "") or \
                     jobs["look"].get("outputs") != {"publish": "${{ steps.website.outputs.publish }}"}:
                 found.append("a website that a broken-off run left behind is not published by the next one")
             if len(pushes) != 1 or pushes[0].get("if") != "needs.tests.result == 'success'" or "force" in text.split("jobs:")[1].replace("Never forced", ""):
@@ -334,10 +352,11 @@ class Workflows(unittest.TestCase):
             ("site", "  test:\n", "  test:\n    permissions: write-all\n"), ("pages", "    needs: build\n", ""),
             ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
             ("site", "          REPAIR: 1 ", "          REPAIR: '' "), ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
-            ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, land]\n"),
-            ("drift", "echo publish=yes", "echo nothing"), ("drift", " && needs.look.outputs.publish", " && false"),
+            ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, tests]\n"),
+            ("drift", "echo publish=yes", "echo nothing"), ("drift", " || needs.look.outputs.publish", ""), ("drift", "needs.land.outputs.landed && needs.repair", "needs.repair"),
+            ("drift", "          git add --all\n", "          git add --all\n          echo engine/file.c >> \"$RUNNER_TEMP/permitted\"\n"), ("drift", '"state": "unreachable"\' "$RUNNER', '"state": "x"\' "$RUNNER'),
             ("drift", "  group: drift\n", "  group: drift-${{ github.run_id }}\n"), ("drift", 'grep -vxFf "$RUNNER_TEMP/permitted"', "grep -v ."),
-            ("drift", "      - if: needs.tests.result == 'success'\n        run: git push", "      - run: git push"),
+            ("drift", "        if: needs.tests.result == 'success'\n        run: git push", "        run: git push"),
             ("drift", 'git push origin "HEAD:$GITHUB_REF"', 'git push --force origin "HEAD:$GITHUB_REF"')):
             text = self.text(name)
             self.assertIn(old, text)

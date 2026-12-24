@@ -114,6 +114,8 @@ def whole():
         size = (1280, 640) if here.endswith("social-preview.png") else (2560, 720)
         try:
             with Image.open(ROOT / here) as shown:
+                shown.verify()      # every chunk to the last one
+            with Image.open(ROOT / here) as shown:
                 shown.load()
                 if (shown.format, shown.size) != ("PNG", size):
                     faults.append(f"{here}: a {shown.format} of {shown.size[0]} x {shown.size[1]}, and its place asks for a PNG of {size[0]} x {size[1]}")
@@ -172,6 +174,9 @@ class Tags(HTMLParser):
         self.themes += [(theme[1], picture) for picture in pictures if (theme := re.search(r"#gh-(dark|light)-mode-only$", picture))]
 
 
+ANCHORS = {".md": lambda text: Text(text).anchors, ".html": lambda text: set(Tags(text).ids)}
+
+
 def words():
     """The links, anchors, pictures and names of the texts. They are written by people, so nothing here repairs them."""
     faults = []
@@ -182,11 +187,12 @@ def words():
             if re.match(r"[a-z][a-z0-9+.-]*:|//", link, re.I) or link.startswith("/") and name in PAGES:
                 continue
             path, _, anchor = link.partition("#")
+            path = path.partition("?")[0]
             base = ROOT if path.startswith("/") else (ROOT / name).parent       # GitHub begins at the top of the repository
             there = (base / unquote(path).lstrip("/")).resolve() if path else ROOT / name
             if not there.exists():
                 faults.append(f"{name}: {link} is not there")
-            elif anchor and there.suffix == ".md" and anchor not in Text(there.read_text(encoding="utf-8")).anchors:
+            elif anchor and there.suffix in ANCHORS and unquote(anchor) not in ANCHORS[there.suffix](there.read_text(encoding="utf-8")):
                 faults.append(f"{name}: {link} names no heading")
         for theme, picture in read.themes:
             if theme not in picture.partition("#")[0]:

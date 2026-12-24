@@ -14,11 +14,21 @@ import argparse
 import json
 import subprocess
 import sys
+from http.client import HTTPException
 from pathlib import Path
 
 import copies
 from common import drift
 from common.shell import MARK, ROOT
+
+
+def safe(row, given):
+    """One row that breaks on what an owner sent, or on a connection that ended in the middle, says so itself. The others are looked at all the same."""
+    try:
+        return look(row, given)
+    except (OSError, HTTPException, subprocess.SubprocessError, AttributeError, KeyError, IndexError, TypeError, ValueError) as error:
+        said = [f"what came could not be read: {type(error).__name__}: {error}"]
+        return dict(name=row["name"], state="unreachable", faults=said, repaired=[], left=said)
 
 
 def look(row, given):
@@ -67,7 +77,7 @@ def main():
         return 1
     order = [*drift.ORDER[:2], *copies.CHECKS, *drift.ORDER[2:]]
     rows = [r for r in drift.facts()["rows"] if (given.built if r["kind"] == "live" else not given.live_only)]
-    found = [look(row, given) for row in sorted(rows, key=lambda r: order.index(r["kind"]))]
+    found = [safe(row, given) for row in sorted(rows, key=lambda r: order.index(r["kind"]))]
     for r in found:
         print(f"{r['name']}: {r['state']}" + "".join(f"\n  {f}" for f in r["faults"][:8]) + (f"\n  repaired: {', '.join(r['repaired'][:8])}" if r["repaired"] else ""))
     if given.report:

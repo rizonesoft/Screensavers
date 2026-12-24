@@ -115,27 +115,31 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+    outputs:
+      landed: ${{ steps.land.outputs.landed }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.repair.outputs.commit }}
           fetch-depth: 0
       # Never forced. When the branch went on meanwhile git refuses, and the next look repairs the newer one.
-      - if: needs.tests.result == 'success'
-        run: git push origin "HEAD:$GITHUB_REF"
+      - id: land
+        if: needs.tests.result == 'success'
+        run: git push origin "HEAD:$GITHUB_REF" && echo landed=yes >> "$GITHUB_OUTPUT"
       - if: always()
         run: git push origin --delete "drift-repair/$GITHUB_RUN_ID"
 
   site:
     needs: [look, repair, tests, land]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.land.result == 'success' && needs.tests.result == 'success' || needs.land.result == 'skipped' && needs.repair.result == 'success' && needs.look.outputs.publish) }}
+    # What landed, or main as it is when the look found the website behind it: a repair that did not come to its end holds up neither.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.land.outputs.landed || needs.look.outputs.publish) }}
     permissions:
       contents: read
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
     with:
-      commit: ${{ needs.repair.outputs.commit || github.sha }}
+      commit: ${{ needs.land.outputs.landed && needs.repair.outputs.commit || github.sha }}
 
   issue:
     needs: [look, repair, tests, land, site]
@@ -162,3 +166,5 @@ jobs:
             test -s "$RUNNER_TEMP/drift/$report.json" || echo '[{"name": "website", "state": "unreachable", "faults": [], "repaired": [], "left": ["a report of the run did not arrive"]}]' > "$RUNNER_TEMP/drift/$report.json"
           done
           python3 tools/common/issue.py "$RUNNER_TEMP/drift/drift-look/website.json" "$RUNNER_TEMP/drift/drift-repair/repair.json"
+          # The issue names what a person can mend. An owner that does not answer is told by a red run.
+          if grep -l '"state": "unreachable"' "$RUNNER_TEMP"/drift/drift-*/*.json; then echo "::error::an owner or the website could not be asked"; exit 1; fi
