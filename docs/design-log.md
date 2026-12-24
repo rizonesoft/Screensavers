@@ -519,6 +519,8 @@ With that done Codex called neither picture worse for Chromium on the CPU and fo
 - 38 s, 12 hours: [what he saw](design-log/clock-living/clock-living-38-12h.png), [the frame](../design/frames/living/clock-living-38-12h.png), [in Firefox](design-log/clock-living/firefox/clock-living-38-12h.png).
 - 38 s, night: [what he saw](design-log/clock-living/clock-living-38-night.png), [the frame](../design/frames/living/clock-living-38-night.png).
 
+The way from one clock to the other and back is walked in all three renderers, and each step is inside `LIMITS["clock"]` of what that renderer drew on 2026-12-24: [the approved clock on the CPU](design-log/clock-living/cpu/clock-38.png) and [in Firefox](design-log/clock-living/firefox/clock-38.png), [the living one on the software graphics card](design-log/clock-living/gpu/clock-living-38.png) and in Firefox above, and the two reference frames.
+
 **The rest of what "Living clock" claims,** in the frames' own renderer:
 
 - At least 13 percent of the pixels are more than 2 steps from the approved clock at every state, and all of them at night.

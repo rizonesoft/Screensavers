@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from living_page import HTML, ROOT, CheckerPage, LivingPage, another_page, files, picture, preview, reference, share, without, write
+from living_page import HTML, ROOT, CheckerPage, LivingPage, another_page, files, picture, preview, share, without, write
 
 STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "clock"}
 CALL = "if(clockLive){clockLiveDraw(r,t,wide,hours,mins,sec,hr);return}"
@@ -21,13 +21,12 @@ GLASS = ";dot(0,0,r*.95,glass)"
 DIAL = "g.drawImage(dial,-dial.width/2,-dial.height/2)"
 STROKE = "g.lineWidth=r*w;g.beginPath()"
 RAY = "g.lineWidth=r*.002\n"
-# How far a renderer is off the stored frame of 38 seconds that another one drew, 0 the approved and 1 the living clock, 2026-12-24.
-# The two that drew them are held to LIMITS.
-FROM_STORED = {
-    ("chromium", 1): (6.169, 0.852, 0.303, 1.267),
-    ("chromium on the cpu", 0): (6.802, 1.118, 0.421, 1.235),
-    ("firefox", 0): (9.131, 1.427, 0.639, 1.705),
-    ("firefox", 1): (5.702, 0.638, 0.240, 1.410),
+# Both clocks at 38 seconds as each renderer drew them on 2026-12-24, the approved one first. Two are the reference frames.
+OWN = ROOT / "docs/design-log/clock-living"
+STORED = {
+    "chromium": (preview.FRAMES / "clock-38.png", OWN / "gpu/clock-living-38.png"),
+    "chromium on the cpu": (OWN / "cpu/clock-38.png", preview.FRAMES / "living/clock-living-38.png"),
+    "firefox": (OWN / "firefox/clock-38.png", OWN / "firefox/clock-living-38.png"),
 }
 WITHOUT_CONIC = "<script>delete CanvasRenderingContext2D.prototype.createConicGradient</script><script>"
 
@@ -412,9 +411,9 @@ class Clock(LivingPage):
             print(f"a frame at {size[0]} x {size[1]}: {living:.1f} ms against {approved:.1f} ms")
 
     def test_the_ways_in_and_back(self):
-        """One page takes the whole way in each renderer, and every step is held to its stored frame."""
-        stored = reference("clock-38"), reference("clock-living-38")
+        """One page takes the whole way in each renderer, and every step is inside LIMITS of that renderer's stored picture."""
         for name, browser in self.browsers.items():
+            stored = [picture(path) for path in STORED[name]]
             for fragment, order in (("", (0, 1, 0)), ("#living", (1, 0, 1))):
                 page = self.page(browser=browser, fragment=fragment)
                 for turn, live in enumerate(order):
@@ -423,9 +422,8 @@ class Clock(LivingPage):
                             page.keyboard.press("l" if turn == 1 else "L")
                         got = page.evaluate(f"() => {{ time = 38; now = {preview.NOW}; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }}")
                         got = picture(io.BytesIO(base64.b64decode(got)))
-                        measured = FROM_STORED.get((name, live))
-                        self.assertIsNone(preview.held("clock", stored[live], got, measured))
-                        self.assertIsNotNone(preview.held("clock", stored[1 - live], got, measured))
+                        self.assertIsNone(preview.compare("clock", stored[live], got))
+                        self.assertIsNotNone(preview.compare("clock", stored[1 - live], got))
 
 
 if __name__ == "__main__":
