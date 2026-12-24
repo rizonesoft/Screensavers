@@ -47,6 +47,15 @@ def signs_themselves():
     return shows.replace(front, "o=vec4(rain(p,unit,1.,1.,1.,1.),1);return;")
 
 
+def approved_signs_themselves():
+    """The same of strength 0, whose shader is another one."""
+    shows = without("vec2 g=vec2((f.x-.5)*.84/1.02+.5,(f.y-.5)/1.02+.5);vec2 at=", "return vec3(k/255.,age<.5?1.:0.,tip);\n  vec2 g=vec2(0);vec2 at=")
+    front = "c+=layer(p+vec2(unit*.3,0),unit*.56,7.,.62)*.085;c+=layer(p,unit,1.,1.);o=vec4(c,1);"
+    if shows.count(front) != 1:
+        raise AssertionError("the approved front sheet is not drawn where it was")
+    return shows.replace(front, "o=vec4(layer(p,unit,1.,1.),1);")
+
+
 class Checker(CheckerPage, unittest.TestCase):
     STATES = STATES
 
@@ -80,11 +89,22 @@ class Checker(CheckerPage, unittest.TestCase):
                 self.assertEqual(files(folder), before)
 
     def test_a_late_face_is_waited_for(self):
-        late = """<script>{const load = document.fonts.load.bind(document.fonts)
-            document.fonts.load = (...all) => new Promise(done => setTimeout(done, 1500)).then(() => load(...all))}</script><script>"""
-        with another_page(HTML.replace("<script>", late, 1)):
+        """Each face comes 1.5 seconds late, and an atlas made before both are there ends the drawing."""
+        late = """<script>{const load = document.fonts.load.bind(document.fonts); window.there = new Set()
+            document.fonts.load = (font, text) => new Promise(done => setTimeout(done, 1500)).then(() => load(font, text)).then(got => {
+                got.forEach(face => there.add(face.family)); return got})}</script><script>"""
+        atlas = "function glyphAtlas(){"
+        self.assertEqual(HTML.count(atlas), 1)
+        html = HTML.replace("<script>", late, 1).replace(atlas, atlas + "if(!there.has('Rain')||!there.has('RainMono'))throw Error('an atlas without its faces');")
+        with another_page(html):
             for state, frame in preview.draw((960, 540), ["glyphfall-living-38"], STATES).items():
                 self.assertIsNone(preview.compare("glyphfall", picture(preview.FRAMES / f"living/{state}.png"), frame))
+        # The test sees a picture that did not wait: the page's own wait and the checker's are both taken away.
+        wait = "const faces=Promise.all("
+        self.assertEqual(html.count(wait), 1)
+        with another_page(html.replace("1500", "600000").replace(wait, "const faces=Promise.resolve()||Promise.all(")), patch.object(preview, "FACES", {}), \
+                self.assertRaisesRegex(SystemExit, "without its faces"):
+            preview.draw((960, 540), ["glyphfall-living-38"], STATES)
 
 
 class Rain(LivingPage):
@@ -101,9 +121,9 @@ class Rain(LivingPage):
             print("against strength 0 at", t, differs)
             self.assertGreaterEqual(differs, 55)
 
-    def cells(self, page, t):
+    def cells(self, page, t, live=1):
         """What signs_themselves() writes, one value for each cell of the front sheet, read at the cell's middle."""
-        self.rain(page, t, shot=False)
+        self.rain(page, t, live, shot=False)
         page.wait_for_function("!gl.isContextLost()")
         rows = page.evaluate("""() => {
             if (window.drawnWith !== programs) paint(stage.firstChild, active)
@@ -149,7 +169,7 @@ class Rain(LivingPage):
         """Cells of the front grid that lose more than three quarters of a light over 25 in one step of 1/30 second."""
         unit = max(8, min(1920 / 26, 1080 / 37))
         columns, rows = int(1920 / (unit * .84)), int(1080 / unit)
-        x, y = (np.arange(1920) / (unit * .84)).astype(int), (np.arange(1080) / unit).astype(int)
+        x, y = ((np.arange(1920) + .5) / (unit * .84)).astype(int), ((np.arange(1080) + .5) / unit).astype(int)
         cell = (y[:, None] * (columns + 1) + x[None, :]).ravel()
         size = np.bincount(cell)
         whole = (np.arange(size.size) % (columns + 1) < columns) & (np.arange(size.size) // (columns + 1) < rows)
@@ -183,10 +203,15 @@ class Rain(LivingPage):
 
     def test_a_head_tries_three_signs_and_settles(self):
         """The shader is asked for the sign itself: the front sheet's k of the newest cell, written in place of its light."""
-        html = signs_themselves()
-        signs = {}
-        for name, page in (("living", self.page(html=html)), ("still", self.page(html=html.replace(TRIAL, "float trial=0.,")))):
-            signs[name] = np.array([self.cells(page, 38 + k / 240) for k in range(60)])
+        living, approved = self.page(html=signs_themselves()), self.page(html=approved_signs_themselves())
+        still = self.page(html=signs_themselves().replace(TRIAL, "float trial=0.,"))
+        signs = {name: np.array([self.cells(page, 38 + k / 240, live) for k in range(60)])
+                 for name, page, live in (("living", living, 1), ("still", still, 1), ("approved", approved, 0))}
+        # Every head that has settled shows the sign that the approved rain has in its cell.
+        settled = (signs["living"][..., 1] > .5) & (signs["living"][..., 2] >= .54) & (signs["approved"][..., 1] > .5)
+        print("settled heads", int(settled.sum()))
+        self.assertGreater(int(settled.sum()), 500)
+        np.testing.assert_array_equal(signs["living"][settled][:, 0], signs["approved"][settled][:, 0])
         # A column with a head that lands and leaves inside the quarter second.
         for row, column in np.ndindex(signs["living"].shape[1:3]):
             seen, plain = signs["living"][:, row, column], signs["still"][:, row, column]
@@ -198,7 +223,7 @@ class Rain(LivingPage):
                     print("signs of a head:", order, "settled:", still[-1])
                     self.assertEqual(len(order), 4)
                     self.assertEqual({k for k, tip in here if tip >= .54}, {order[-1]})
-                    self.assertEqual(set(still), {order[-1]}, "strength 0 keeps the settled sign")
+                    self.assertEqual(set(still), {order[-1]}, "without the trials it is the settled sign at once")
                     return
         self.fail("no head tries three signs")
 
@@ -215,9 +240,11 @@ class Rain(LivingPage):
     def test_heads_only_fall_after_days(self):
         page = self.page(html=signs_themselves())
         for days in (0, 1, 3, 10):
-            before, fell, stood = None, 0, 0
+            before, fell, stood, last, still = None, 0, 0, None, 0
             for k in range(30):
-                now = self.cells(page, days * 86400 + 38 + k / 30)[:, :, 1] > .5
+                got = self.cells(page, days * 86400 + 38 + k / 30)
+                still += last is not None and np.array_equal(got, last)
+                last, now = got, got[:, :, 1] > .5
                 if before is not None:
                     down = np.vstack([np.ones(now.shape[1], bool), before[:-1]])
                     # A head stands in its cell or is in the one below. From above the picture a new one may come at any time.
@@ -226,6 +253,9 @@ class Rain(LivingPage):
                 before = now
             print("after", days, "days: heads that fell a cell", fell, "and that stood", stood)
             self.assertGreater(fell, 20)
+            # The seconds are a 32 bit number: after ten days it has 16 values in a second, and frames repeat. The painters may not: D01 T03 §38 and §39.
+            print("after", days, "days: frames of 30 that repeat the one before", still)
+            self.assertEqual(still, 14 if days == 10 else 0)
 
     def test_the_colour(self):
         page = self.page()

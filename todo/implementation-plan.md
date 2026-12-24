@@ -96,7 +96,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 61 | Checklist items: 508
+Sections: 61 | Checklist items: 509
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -122,7 +122,7 @@ Sections: 61 | Checklist items: 508
 | [x]    | D01 T03 §32 | Detail and movement passes on every saver  | none                                   | 13    |
 | [ ]    | D01 T03 §34 | Living star clouds in the CPU painter      | none                                   | 14    |
 | [ ]    | D01 T03 §35 | Living star clouds on the GPU              | windows-host, display-session, sdk-gpu | 9     |
-| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 15    |
+| [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 16    |
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 8     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 7     |
 | [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 18    |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 23/127 verified sections, 9 withdrawn, 16 ready to run now.
 
-Checklist: 274/1044 items completed (includes Commit items).
+Checklist: 274/1045 items completed (includes Commit items).
