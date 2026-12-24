@@ -12,7 +12,7 @@ import json
 import re
 import sys
 from hashlib import sha256
-from html import unescape
+from html.parser import HTMLParser
 from urllib.parse import unquote
 
 from common.drift import SDK, Unreachable, blob, get, tree
@@ -20,8 +20,10 @@ from common.shell import ROOT, facts
 
 RECORD = "site/copies.json"
 TEXTS = ("README.md", "AGENTS.md", "identity/README.md", "docs/savers.md")
+PAGES = {"docs/savers.md"}      # pages of the website, whose build looks for a link that begins with /
 HERE = {"identity/README.md", "identity/icon.ico"}      # written here: words() and icon() look at them
 SIX = ("Silk", "Aurora", "Drift", "Starfield", "Glyphfall", "Clock")
+SAVER = re.compile(rf"docs/pictures/({'|'.join(SIX).lower()})\.(?:jpg|png)")      # a picture of a saver that a text here may show
 
 
 def copies():
@@ -107,23 +109,47 @@ def anchors(text):
     return {re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-") for h in re.findall(r"^#+ +(.+?) *#*$", plain, re.M)} | set(re.findall(r'\bid="([^"]+)"', text))
 
 
+def pictures(text):
+    """The pictures that a text shows."""
+    return re.findall(r"!\[[^\]]*\]\(<?([^)>\s]+)", text) + Tags(text).pictures
+
+
+class Tags(HTMLParser):
+    """What the HTML in a text shows and links, and the pictures it keeps for one theme, however its attributes are ordered and quoted."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.links, self.themes, self.pictures = [], [], []
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, _, given):
+        given = {name: value or "" for name, value in given}
+        pictures = [part.split()[0] for part in given.get("srcset", "").split(",") if part.strip()] + [given[each] for each in ["src"] if each in given]
+        self.pictures += pictures
+        self.links += pictures + [given[each] for each in ["href"] if each in given]
+        if theme := re.search(r"prefers-color-scheme\s*:\s*(\w+)", given.get("media", "")):
+            self.themes += [(theme[1], picture) for picture in pictures]
+
+
 def words():
     """The links, anchors, pictures and names of the texts. They are written by people, so nothing here repairs them."""
     faults = []
     for name in TEXTS:
         text = (ROOT / name).read_text(encoding="utf-8")
         plain = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", text, flags=re.S))
-        asked = re.findall(r"\]\(<?([^)>\s]+)", plain) + re.findall(r"^ {0,3}\[[^\]]+\]: *<?([^>\s]+)", plain, re.M) + [part.split()[0] for value in re.findall(r'\b(?:src|srcset|href)="([^"]+)"', plain) for part in unescape(value).split(",")]
+        asked = re.findall(r"\]\(<?([^)>\s]+)", plain) + re.findall(r"^ {0,3}\[[^\]]+\]: *<?([^>\s]+)", plain, re.M) + (tags := Tags(plain)).links
         for link in asked:
-            if re.match(r"[a-z][a-z0-9+.-]*:|/", link):     # one that begins with / is the website's, and its build looks for it
+            if re.match(r"[a-z][a-z0-9+.-]*:|//", link, re.I) or link.startswith("/") and name in PAGES:
                 continue
             path, _, anchor = link.partition("#")
-            there = ((ROOT / name).parent / unquote(path)).resolve() if path else ROOT / name
+            base = ROOT if path.startswith("/") else (ROOT / name).parent       # GitHub begins at the top of the repository
+            there = (base / unquote(path).lstrip("/")).resolve() if path else ROOT / name
             if not there.exists():
                 faults.append(f"{name}: {link} is not there")
             elif anchor and there.suffix == ".md" and anchor not in anchors(there.read_text(encoding="utf-8")):
                 faults.append(f"{name}: {link} names no heading")
-        for theme, picture in re.findall(r'prefers-color-scheme: (\w+)\)" srcset="([^"]+)"', text):
+        for theme, picture in tags.themes:
             if theme not in picture:
                 faults.append(f"{name}: {picture} stands for the {theme} theme")
     given = facts()

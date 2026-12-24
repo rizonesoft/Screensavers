@@ -29,6 +29,7 @@ def setUpModule():
 
 if HERE:
     import check_flash
+    import copies
     import numpy as np
     import website
     from common import shell
@@ -116,6 +117,29 @@ if HERE:
                 print(name, "as served is off by", round(float(off[saver]), 2))
                 self.assertLess(off[saver], 5, name)      # packing as JPEG costs the fine signs of Glyphfall 3.92, the most of the six
                 self.assertEqual(int(np.argmin(off)), saver, name)
+
+        def of_another(self, name, picture):
+            """The picture of a saver that a text here shows is the nearest to that saver as the engine draws it, and near to it."""
+            with Image.open(picture) as shown:
+                wide, high = shown.size
+                shown = np.asarray(shown.convert("RGB")).astype(int)
+            off = [np.abs(np.frombuffer(self.film(None, saver, website.SEED, wide, high, 0, website.MOMENT, website.COLOUR, 1), np.uint8)
+                          .reshape(high, wide, 4)[..., :3].astype(int) - shown).mean() for saver in range(6)]
+            return website.SAVERS[int(np.argmin(off))][0] != name or min(off) >= 5
+
+        def test_the_pictures_in_the_texts_are_the_savers(self):
+            shown = {path for text in copies.TEXTS for path in copies.pictures((ROOT / text).read_text(encoding="utf-8")) if copies.SAVER.fullmatch(path)}
+            for path in shown:
+                self.assertFalse(self.of_another(copies.SAVER.fullmatch(path)[1], ROOT / path), path)
+            site = shell.Site(commit="0" * 40)
+            website.build(site)
+            files = dict(site.finish())
+            for name, picture, wrong in (("silk", "silk", False), ("aurora", "silk", True)):
+                self.assertEqual(self.of_another(name, io.BytesIO(files[f"stills/{picture}.jpg"])), wrong)
+            with Image.open(io.BytesIO(files["stills/drift.jpg"])) as old:
+                made = io.BytesIO()
+                Image.fromarray(np.roll(np.asarray(old), 80, axis=1)).save(made, "PNG")
+            self.assertTrue(self.of_another("drift", made), "an old picture of the right saver passes")
 
         def test_a_page_that_draws_another_picture_is_found(self):
             given = (4, 12345, 320, 180, 3, 30, 0x248CFF, 1)

@@ -6,6 +6,7 @@ onmessage = async ({data: ask}) => {
       const answer = await fetch(ask.engine);
       if (!answer.ok) throw Error(`the engine answers ${answer.status}`);
       engine = (await WebAssembly.instantiate(await answer.arrayBuffer())).instance.exports;
+      postMessage({ready: true});
     }
     const start = performance.now(), {width, height} = ask;
     engine.set(width, height, ask.colour, ask.hours);

@@ -13,7 +13,7 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     return {context, page};
   };
   const frames = page => page.evaluate(() => +(document.getElementById('main').dataset.frames ?? 0));
-  const more = (page, what, from, limit = 20000) => page.waitForFunction(n => +(document.getElementById('main').dataset.frames ?? 0) > n, from, {timeout: limit}).then(() => true, () => { say(`${engine}: ${what}: no new picture`); return false; });
+  const more = (page, what, from, limit = 20000) => page.waitForFunction(n => +(document.getElementById('main').dataset.frames ?? 0) > n, from, {timeout: limit}).then(() => true, async () => { say(`${engine}: ${what}: no new picture. ${await page.evaluate(() => [...document.querySelectorAll('.why')].map(w => w.textContent).join(' '))}`); return false; });
   const still = async (page, what) => {
     await page.waitForTimeout(400);           // a picture that was on its way
     const from = await frames(page);
@@ -38,6 +38,24 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   const left = (page, what) => page.waitForFunction(() => !document.getElementById('full').open && !document.fullscreenElement, null, {timeout: 5000}).catch(() => say(`${engine}: ${what}: is not left`));
   const stands = async (page, what) => {
     if (!await page.evaluate(() => [...document.querySelectorAll('.stage img')].every(i => i.naturalWidth) && !document.querySelector('.saver.moving'))) say(`${engine}: ${what}: a still picture is gone`);
+  };
+
+  // The browser's own box for a colour is no part of the page, so what is asked is that each way opens it, and that the colour it gives is drawn.
+  const settings = async (page, way, press) => {
+    const canvas = name => `.saver[data-name=${name}] canvas`, warm = async () => { const all = await look(page, canvas('glyphfall')); let r = 0, b = 0; for (let k = 0; k < all.length; k += 4) r += all[k], b += all[k + 2]; return r > b; };
+    const after = async (what, act) => { await act(); await more(page, what, await frames(page) + 1); };      // one picture may be on its way still
+    await card(page, 'clock').scrollIntoViewIfNeeded();
+    const was = await page.isChecked('#hours');
+    await after(`the clock's switch by ${way}`, () => press(page.locator('#hours'), 'Space'));
+    if (await page.isChecked('#hours') === was || await page.evaluate(() => JSON.parse(localStorage.getItem('im-savers')).hours) === was) say(`${engine}: the clock's switch does nothing by ${way}`);
+    await card(page, 'glyphfall').scrollIntoViewIfNeeded();
+    await page.evaluate(() => { window.opened = 0; document.getElementById('colour').addEventListener('click', event => { window.opened++; event.preventDefault(); }, {once: true}); });
+    await press(page.locator('#colour'), 'Space');
+    if (await page.evaluate(() => window.opened) !== 1) say(`${engine}: the colour does not open by ${way}`);
+    await after(`a colour by ${way}`, () => page.fill('#colour', '#ff2010'));
+    if (!await warm()) say(`${engine}: a colour by ${way} does not show`);
+    await after(`Reset by ${way}`, () => press(page.locator('#reset'), 'Enter'));
+    if (await page.inputValue('#colour') !== '#248cff' || await warm()) say(`${engine}: Reset by ${way} does not bring the blue back`);
   };
 
   // Each starts by a pointer on Play, moves, fills the screen and is left again: by mouse and by keyboard.
@@ -79,6 +97,8 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await page.focus('#reset'); await page.keyboard.press('Enter');
   await more(page, 'Reset', await frames(page) + 1);
   if (await page.inputValue('#colour') !== '#248cff' || await red()) say(`${engine}: Reset does not bring the blue back`);
+  await settings(page, 'mouse', control => control.click());
+  await settings(page, 'keyboard', async (control, key) => { await control.focus(); await page.keyboard.press(key); });
 
   // Pause, out of view, a hidden tab, and back.
   await card(page, 'glyphfall').locator('.play').click();
@@ -107,7 +127,15 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     await phone.page.waitForTimeout(400);
     if (await phone.page.evaluate(() => document.getElementById('full').open)) say(`${engine}: the touch that leaves ${name} opens it again`);
   }
+  await settings(phone.page, 'touch', control => control.tap());
   await phone.context.close();
+
+  // The first visit tells the hour as the reader's system does.
+  for (const [locale, day] of [['en-US', false], ['de-DE', true]]) {
+    const first = await visit({locale});
+    if (await first.page.isChecked('#hours') !== day) say(`${engine}: a first visit in ${locale} does not have ${day ? 24 : 12} hours`);
+    await first.context.close();
+  }
 
   // Less movement: nothing moves until Play, and Play is for that saver alone. A setting still shows, once.
   const calm = await visit({reducedMotion: 'reduce'}, page => page.addInitScript(() => {
@@ -129,6 +157,10 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   if (await more(calm.page, '12 hours', last) && !apart(day, await look(calm.page, '.saver[data-name=clock] canvas'))) say(`${engine}: 24 hours look like 12`);
   await calm.page.setViewportSize({width: 1000, height: 700});
   await still(calm.page, 'another size at rest');
+  await calm.page.emulateMedia({reducedMotion: 'no-preference'});
+  await more(calm.page, 'movement that is wished for again', await frames(calm.page) + 5);
+  await calm.page.emulateMedia({reducedMotion: 'reduce'});
+  await still(calm.page, 'less movement while it runs');
   await calm.context.close();
 
   // A setting that comes sooner after the last picture than the engine draws the next one is shown all the same.
@@ -158,13 +190,42 @@ export default async function ({browser, engine, address, say, folder, shots}) {
   await more(power.page, 'a battery that charges', before + 1);
   await power.context.close();
 
-  // A slow device: the loop draws smaller, no smaller than half, and its time goes on. Then it is fast again.
-  const slow = await visit({}, page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: worker.replace('const said =', 'const until = performance.now() + (engine.elapsed() < 4e6 ? 60 : 0); while (performance.now() < until);\n    const said =')})));
-  const level = () => slow.page.evaluate(() => +document.getElementById('main').dataset.level);
-  await slow.page.waitForFunction(() => document.getElementById('main').dataset.level === '4', null, {timeout: 40000}).catch(async () => say(`${engine}: a slow device stays at step ${await level()}`));
-  await slow.page.waitForFunction(() => document.getElementById('main').dataset.elapsed > 3500, null, {timeout: 60000}).catch(() => say(`${engine}: time stands still on a slow device`));
-  if (engine === 'chromium') await slow.page.waitForFunction(() => document.getElementById('main').dataset.level < 4, null, {timeout: 60000}).catch(() => say(`${engine}: a device that is fast again stays at half`));
+  // A slow device: the loop draws smaller, no smaller than half, and its time goes on. Then it is fast again, and the picture is whole again.
+  // The first cost is this computer's own with 60 ms on it. That of the fast device is given, because a browser without a graphics card is none.
+  const slow = await visit({}, page => page.route('**/worker.js*', route => route.fulfill({contentType: 'text/javascript', body: `let quick = false; new BroadcastChannel('device').onmessage = () => { quick = true; };
+${worker.replace('const said =', 'const until = performance.now() + (quick ? 0 : 60); while (performance.now() < until);\n    const said =').replace('(cost + ask.shown) * 1000', '(quick ? 5 : cost + ask.shown) * 1000')}`})));
+  const at = (level, limit) => slow.page.waitForFunction(n => document.getElementById('main').dataset.level === n, level, {timeout: limit}).then(() => true, () => false);
+  // A picture drawn at half size is laid out between its own points. Two neighbours on each side of a point then give the same point, and in one that was drawn whole they do not.
+  const halves = () => slow.page.evaluate(() => {
+    const canvas = document.querySelector('.saver[data-name=starfield] canvas'), {width, height} = canvas, all = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+    const small = width / 2, step = (small - 1) / (width - 1);
+    let off = 0, seen = 0;
+    for (let y = 0; y < height; y++) for (let i = 1; i < small - 1; i++) {
+      const x = Math.floor(i / step), near = [x - 1, x, x + 1, x + 2].map(at => [at * step - i, all[4 * (y * width + at) + 1]]);
+      const [a, b, c, d] = near, left = b[1] - (b[1] - a[1]) / (b[0] - a[0]) * b[0], right = c[1] - (d[1] - c[1]) / (d[0] - c[0]) * c[0];
+      if (Math.max(...near.map(n => n[1])) - Math.min(...near.map(n => n[1])) > 24) { seen++; if (Math.abs(left - right) > 4) off++; }
+    }
+    return seen ? off / seen : -1;
+  });
+  await card(slow.page, 'starfield').scrollIntoViewIfNeeded();
+  await card(slow.page, 'starfield').locator('.play').click();
+  await slow.page.waitForFunction(() => document.querySelector('.saver[data-name=starfield]').classList.contains('moving'), null, {timeout: 20000}).catch(() => say(`${engine}: Starfield does not start on a slow device`));
+  if (!await at('4', 40000)) say(`${engine}: a slow device does not come to half`);
+  const time = () => slow.page.evaluate(() => +document.getElementById('main').dataset.elapsed), then = await time(), half = await halves();
+  if (!(half >= 0 && half < .02)) say(`${engine}: a slow device does not draw at half size: ${half}`);
+  await slow.page.waitForFunction(n => +document.getElementById('main').dataset.elapsed > n + 1500, then, {timeout: 60000}).catch(() => say(`${engine}: time stands still on a slow device`));
+  await slow.page.evaluate(() => { new BroadcastChannel('device').postMessage('quick'); });
+  if (!await at('0', 90000)) say(`${engine}: a device that is fast again does not draw whole pictures`);
+  const whole = await halves();
+  if (!(whole > .2)) say(`${engine}: a device that is fast again still draws at half size: ${whole}`);
   await slow.context.close();
+
+  // A slow connection: the engine is longer on its way than a silent one is waited for, and still it comes.
+  const far = await visit({}, page => page.route('**/engine.wasm*', async route => { await new Promise(done => setTimeout(done, 17000)); await route.continue(); }));
+  await says(far.page, 'on its way', 'an engine on its way');
+  await stands(far.page, 'an engine on its way');
+  await more(far.page, 'an engine that comes late', 5, 60000);
+  await far.context.close();
 
   // What can go wrong: the still pictures stay and the page says why.
   const wrong = {

@@ -1,6 +1,7 @@
 """Browser evidence for Aurora's winter land and its reference frames (D01 T03 §21)."""
 
 import base64
+import gzip
 import io
 import sys
 import tempfile
@@ -202,18 +203,20 @@ class Winter(unittest.TestCase):
         self.assertGreater(first[0], 0.5, "the approved land has a wall there")
 
     def test_the_approved_height_map_is_unchanged(self):
-        """approved_peaks.npy: the map of the page before it had a winter land (bacfd5f^), read back in Firefox, in 64 x 64 tiles."""
-        want = np.load(Path(__file__).with_name("approved_peaks.npy"))
+        """Every height at strength 0 is that of the page before it had a winter land (bacfd5f^), drawn by the same browser."""
+        old = gzip.decompress(Path(__file__).with_name("page_before_winter.html.gz").read_bytes()).decode()
+        self.assertNotIn("auroraLive", old)
         for name, browser in self.browsers.items():
-            page = self.page(browser=browser)
-            off = []
-            for live in (0, 1):
-                self.draw(page, 38, live)
-                tiles = self.read(page, "peaks", rows=2048).reshape(64, 32, 64, 32, 4).mean(axis=(1, 3))
-                off.append(np.abs(tiles - want).max())
-            print(name, "off the approved height map", off)
-            self.assertLess(off[0], 0.002)
-            self.assertGreater(off[1], 0.02, "the winter's map passes for the approved one")
+            with self.subTest(name):
+                before, now = self.page(browser=browser, html=old), self.page(browser=browser)
+                before.evaluate("() => { time = 38; paint(stage.firstChild, active) }")
+                want = self.read(before, "peaks", rows=2048)
+                self.assertEqual(want.shape, (2048, 2048, 4))
+                self.assertGreater(np.ptp(want[:, :, 0]), 0.5, "no heights were read")
+                self.draw(now, 38, 0)
+                np.testing.assert_array_equal(self.read(now, "peaks", rows=2048), want)
+                self.draw(now, 38, 1)
+                self.assertFalse(np.array_equal(self.read(now, "peaks", rows=2048), want), "the winter's map passes for the approved one")
 
     def test_the_water_has_thirteen_slopes(self):
         page = self.page(size=(1920, 1080))

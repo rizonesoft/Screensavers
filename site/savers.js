@@ -19,7 +19,7 @@
   let chosen = null;        // the one a reader asked for; without one, the panel that is most in view
   let asked = null;         // the one whose Play or full screen was pressed: a wish for less movement does not hold that one back
   let paused = false, low = false, broken = '';
-  let worker = null, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, owed = false, size = PANEL;
+  let worker = null, ready = false, turn = 0, waiting = 0, since = 0, shown = 0, loop = 0, fresh = true, redraw = false, owed = false, size = PANEL;
   const wide = () => full.open, hint = view.querySelector('p');
 
   const rest = () => broken ? broken
@@ -32,7 +32,7 @@
   const end = why => {
     worker?.terminate();
     clearTimeout(waiting);
-    worker = null; waiting = 0; broken = why; fresh = true;
+    worker = null; ready = false; waiting = 0; broken = why; fresh = true;
     if (wide()) leave();
     say();
   };
@@ -50,7 +50,7 @@
       c.play.textContent = runs ? 'Pause' : 'Play';
       c.play.setAttribute('aria-label', `${runs ? 'Pause' : 'Play'} ${c.title}`);
       c.play.disabled = !!broken;
-      const text = c === card || broken && c === cards[0] ? why : '';
+      const text = c === card ? why || (ready ? '' : 'The engine is on its way.') : broken && c === cards[0] ? why : '';
       if (c.why.textContent !== text) c.why.textContent = text;
       if (c !== card || broken) c.box.classList.remove('moving');
     }
@@ -71,7 +71,11 @@
     pick(chosen ?? cards.reduce((a, b) => b.seen > a.seen + .01 ? b : a));
   };
 
+  // Only an engine that is here can fall silent. How long it is on its way is up to the connection and the device.
+  const listen = () => { clearTimeout(waiting); waiting = setTimeout(() => end('The savers stay still: the engine stopped answering.'), SILENT); };
+
   function answered({data}) {
+    if (data.ready) { ready = true; listen(); return say(); }
     clearTimeout(waiting);
     waiting = 0;
     redraw ||= owed && !!data.wait;     // it was too soon after the last picture: a new setting is asked for again, or it would never show at rest
@@ -92,7 +96,7 @@
     const first = !worker.told;
     worker.told = true;
     owed = redraw; fresh = redraw = false; since = now;
-    waiting = setTimeout(() => end('The savers stay still: the engine stopped answering.'), SILENT);
+    if (ready) listen(); else waiting = -1;
     worker.postMessage({turn, now, open, engine: first && files.engine, saver: card.id, seed: 1 + Math.floor(Math.random() * 0xfffffffe), width: size[0], height: size[1],
       colour: parseInt(colour.value.slice(1), 16), hours: +hours.checked, shown,
       wall: [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()]});

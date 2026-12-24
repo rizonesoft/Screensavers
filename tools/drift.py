@@ -8,7 +8,7 @@
     python3 tools/drift.py --built build/site --live-only --wait 900     after a publication
 
 The rows of family.json are looked at by tools/common/drift.py, and those of the kinds in tools/copies.py there. It ends
-with 0 when all is in step, 1 when a person has something to do and 2 when something could not be asked.
+with 0 when all is in step, 2 when something could not be asked, whatever else was found, and 1 when a person has something to do.
 """
 import argparse
 import json
@@ -72,7 +72,9 @@ def main():
         print(f"{r['name']}: {r['state']}" + "".join(f"\n  {f}" for f in r["faults"][:8]) + (f"\n  repaired: {', '.join(r['repaired'][:8])}" if r["repaired"] else ""))
     if given.report:
         given.report.write_text(json.dumps(found, ensure_ascii=False))
-    return 1 if any(r["left"] and r["state"] == "changed" for r in found) else 2 * any(r["state"] == "unreachable" for r in found)
+    if any(r["state"] == "unreachable" for r in found):
+        return 2
+    return int(any(r["left"] and r["state"] == "changed" for r in found))
 
 
 if __name__ == "__main__":

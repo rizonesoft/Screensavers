@@ -55,11 +55,10 @@ class Copies(unittest.TestCase):
         self.assertEqual(copies.icon(), [])
 
     def test_a_picture_in_a_text_has_a_maker(self):
-        made = (ROOT / "tools/pictures.py").is_file()  # D01 T06 §2 makes docs/pictures/ from the program
+        """An owner's copy, or the picture of a saver in docs/pictures/, which tests.test_site holds to what the engine draws."""
         for name in copies.TEXTS:
-            for picture in re.findall(r'(?:src|srcset)="([^"]+)"|!\[[^\]]*\]\(([^)]+)\)', (ROOT / name).read_text(encoding="utf-8")):
-                path = "".join(picture)
-                self.assertTrue(path in copies.digests() or made and path.startswith("docs/pictures/"), f"{name}: {path}")
+            for path in copies.pictures((ROOT / name).read_text(encoding="utf-8")):
+                self.assertTrue(path in copies.digests() or copies.SAVER.fullmatch(path), f"{name}: {path}")
 
 
 class Planted(unittest.TestCase):
@@ -143,21 +142,29 @@ class Planted(unittest.TestCase):
         with mock.patch.object(kit, "get", lambda url, **_: None if url.endswith("b.png") else good["art/a.png"]):
             code, found = self.run_all(repair=True)
         self.assertEqual((found["art"]["state"], (self.root / "identity/a.png").read_bytes()), ("unreachable", b"new a"))
-        self.assertNotEqual(code, 0)
+        self.assertEqual(code, 2)
 
     def test_an_owner_that_does_not_answer_is_no_success(self):
         def away(owner):
             raise kit.Unreachable("away")
         with mock.patch.object(kit, "tree", away):
             code, found = self.run_all(repair=True)
-        self.assertEqual((code, found["art"]["state"], found["record"]["state"]), (2, "unreachable", "in step"))
+            self.assertEqual((code, found["art"]["state"], found["record"]["state"]), (2, "unreachable", "in step"))
+            self.put("README.md", (self.root / "README.md").read_text() + "[gone](docs/nowhere.md)\n")
+            code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["words"]["state"]), (2, "changed"), "a fault of ours hides an outage")
 
     def test_words(self):
         for add, said in (("[x][r]\n\n[r]: nowhere.md", "nowhere.md is not there"), ("[x](#nowhere)", "names no heading"), ("![x](gone.png)", "is not there"),
-                          ('<source media="(prefers-color-scheme: dark)" srcset="identity/social-preview.png">', "stands for the dark theme")):
+                          ('<source media="(prefers-color-scheme: dark)" srcset="identity/social-preview.png">', "stands for the dark theme"),
+                          ("<source srcset='identity/social-preview.png 2x' media='(prefers-color-scheme:dark)'>", "stands for the dark theme"),
+                          ("[x](/docs/gone.md)", "/docs/gone.md is not there"), ("<a class=x href=/docs/gone.md>x</a>", "/docs/gone.md is not there"),
+                          ("[x](/docs/savers.md#nowhere)", "names no heading")):
             with self.subTest(add):
                 self.put("README.md", self.TEXT + add)
                 self.assertIn(said, copies.words()[0])
+        self.put("README.md", self.TEXT + "[x](/docs/savers.md#savers) [y](//else.example/z) <img src='/identity/a.png'>")
+        self.assertEqual(copies.words(), [])
         self.put("README.md", "# Savers\nSilk\n")
         for said in ("README.md: Clock is not named", "README.md: https://us.example/ is not linked", "README.md: https://art.example/ is not linked"):
             self.assertIn(said, copies.words())
@@ -239,6 +246,10 @@ class Workflows(unittest.TestCase):
             if any("download-artifact" in s.get("uses", "") for job in ("repair", "land") for s in jobs[job]["steps"]):
                 found.append("a job that writes takes a file from another job")
             pushes = [s for s in jobs["land"]["steps"] if "$GITHUB_REF" in s.get("run", "")]
+            if '"state": "changed"' not in (live := next(s["run"] for s in jobs["look"]["steps"] if s.get("id") == "website")) or "publish=yes" not in live or \
+                    "needs.land.result == 'skipped' && needs.repair.result == 'success' && needs.look.outputs.publish" not in jobs["site"].get("if", "") or \
+                    jobs["look"].get("outputs") != {"publish": "${{ steps.website.outputs.publish }}"}:
+                found.append("a website that a broken-off run left behind is not published by the next one")
             if len(pushes) != 1 or pushes[0].get("if") != "needs.tests.result == 'success'" or "force" in text.split("jobs:")[1].replace("Never forced", ""):
                 found.append("an untested or a forced landing")
         return found
@@ -255,6 +266,7 @@ class Workflows(unittest.TestCase):
             ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
             ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
             ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, land]\n"),
+            ("drift", "echo publish=yes", "echo nothing"), ("drift", " && needs.look.outputs.publish", " && false"),
             ("drift", "  group: drift\n", "  group: drift-${{ github.run_id }}\n"), ("drift", 'grep -vxFf "$RUNNER_TEMP/permitted"', "grep -v ."),
             ("drift", "      - if: needs.tests.result == 'success'\n        run: git push", "      - run: git push"),
             ("drift", 'git push origin "HEAD:$GITHUB_REF"', 'git push --force origin "HEAD:$GITHUB_REF"')):
