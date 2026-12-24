@@ -53,3 +53,7 @@ LENS quality: findings
 LENS optimization: clean
 HIGHEST: P2
 OVERALL: needs-attention
+
+- Implemented: gap 1, four pairs from Windows were shown to the reviewer in mixed order and without names, and it called neither worse in each, in 9dd57dd60cc67e5ba0fa225e4582b999daa07012 at docs/design-log.md:607; the four answers read "neither worse" -> OK
+- Implemented: gap 2, on Windows the table is held at three levels, 2 percent of the pixels over 0 steps, 0.4 over 1 and 0.1 over 8, in 9dd57dd60cc67e5ba0fa225e4582b999daa07012 at tests/test_glyphfall_living.py:357; `test_the_table_of_showers_is_the_shower` -> OK on Linux and on Windows
+- Implemented: gap 3, the mean light of every 20 x 20 pixels is held to 7.5 steps, and the picture without its leftmost 14 columns is refused in every state and browser, in 9dd57dd60cc67e5ba0fa225e4582b999daa07012 at tests/test_glyphfall_living.py:54; `test_both_browsers_draw_the_approved_pictures` -> OK on Linux and on Windows
