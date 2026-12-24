@@ -35,6 +35,22 @@ OFF = {
     ("firefox", 0): (9.131, 1.427, 0.639, 1.705),
     ("firefox", 1): (5.702, 0.638, 0.240, 1.410),
 }
+# The same browsers on Windows, whose own font renderer writes the figures: how far each step is from the picture of STORED, and Firefox from
+# the mockups. GitHub's run 51516572108 and a PC with Windows 11 gave the same numbers on 2026-12-24.
+ON_WINDOWS = {
+    ("chromium", 0): (2.174, 1.476, 0.696, 0.602),
+    ("chromium", 1): (2.868, 1.196, 0.605, 0.851),
+    ("firefox", 0): (0.632, 0.604, 0.544, 0.825),
+    ("firefox", 1): (0.590, 0.568, 0.520, 0.806),
+} if sys.platform == "win32" else {}
+FIREFOX_ON_WINDOWS = {
+    "clock-living-3": (2.731, 1.111, 0.606, 1.839),
+    "clock-living-38": (2.862, 1.135, 0.643, 1.985),
+    "clock-living-140": (2.757, 1.116, 0.629, 1.730),
+    "clock-living-3600": (2.901, 1.115, 0.639, 1.994),
+    "clock-living-38-12h": (2.893, 1.163, 0.667, 2.007),
+    "clock-living-38-night": (1.467, 0.853, 0.549, 1.123),
+}
 WITHOUT_CONIC = "<script>delete CanvasRenderingContext2D.prototype.createConicGradient</script><script>"
 
 
@@ -224,7 +240,7 @@ class Clock(LivingPage):
                     self.assertGreaterEqual(share(living, approved), 9)
                     if rough:
                         continue
-                    measured = (preview.HELD if browser is self.browser else self.OTHER).get(state)
+                    measured = (preview.HELD if browser is self.browser else FIREFOX_ON_WINDOWS if sys.platform == "win32" else self.OTHER).get(state)
                     self.assertIsNone(preview.held("clock", want, living, measured))
                     near = {each: self.approved(each) for each in (state, *preview.siblings(state, preview.LIVING))}
                     self.assertIsNone(preview.another_state(state, living, near, preview.LIVING))
@@ -245,12 +261,18 @@ class Clock(LivingPage):
                 day = page.evaluate("document.querySelector('#hour').checked")
                 self.clock(page, 38, now=time_of(hour, 8, 36), day=day, shot=False)
                 self.assertEqual([row[0] for row in text()][1:], want)
-        day, half = self.frame("clock-living-38"), self.frame("clock-living-38-12h")
+        near = {state: self.frame(state) for state in ("clock-living-38", "clock-living-38-12h")}
+        day, half = near.values()
+        got = self.clock(page, 38, day=False)
+        self.assertIsNone(preview.another_state("clock-living-38-12h", got, near, preview.LIVING))
+        self.assertIsNotNone(preview.another_state("clock-living-38", got, near, preview.LIVING))
+        if sys.platform == "win32":     # its fonts are drawn another way, and a cut as small as a word is nothing but its edges
+            return
         cx, cy, r = place(38)
         y, x = int(cy + .45 * r), int(cx + 2.16 * r)
         part = np.s_[y - 10:y + 10, x - 14:x + 14]
         self.assertIsNotNone(preview.compare("clock", day[part], half[part]))
-        self.assertIsNone(preview.compare("clock", self.clock(page, 38, day=False)[part], half[part]))
+        self.assertIsNone(preview.compare("clock", got[part], half[part]))
 
     def test_the_tall_layout(self):
         # The moments at which the clock is farthest to each side, and highest and lowest: its way is a sine across and one down.
@@ -448,8 +470,9 @@ class Clock(LivingPage):
                             page.keyboard.press("l" if turn == 1 else "L")
                         got = page.evaluate(f"() => {{ time = 38; now = {preview.NOW}; paint(stage.firstChild, active); return stage.firstChild.toDataURL().split(',')[1] }}")
                         got = picture(io.BytesIO(base64.b64decode(got)))
-                        self.assertIsNone(preview.compare("clock", stored[live], got))
-                        self.assertIsNotNone(preview.compare("clock", stored[1 - live], got))
+                        own = ON_WINDOWS.get((name, live))
+                        self.assertIsNone(preview.held("clock", stored[live], got, own))
+                        self.assertIsNotNone(preview.held("clock", stored[1 - live], got, own))
 
 
 if __name__ == "__main__":

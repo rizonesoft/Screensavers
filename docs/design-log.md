@@ -521,6 +521,8 @@ With that done Codex called neither picture worse for Chromium on the CPU and fo
 
 The way from one clock to the other and back is walked in all three renderers, and each step is inside `LIMITS["clock"]` of what that renderer drew on 2026-12-24: [the approved clock on the CPU](design-log/clock-living/cpu/clock-38.png) and [in Firefox](design-log/clock-living/firefox/clock-38.png), [the living one on the software graphics card](design-log/clock-living/gpu/clock-living-38.png) and in Firefox above, and the two reference frames. Against the reference of the same clock those four are off by this share of pixels over 2, 8 and 24 steps and this mean: approved on the CPU 6.80, 1.12, 0.42 and 1.24, approved in Firefox 9.13, 1.43, 0.64 and 1.71, living on the software graphics card 6.17, 0.85, 0.30 and 1.27, living in Firefox 5.70, 0.64, 0.24 and 1.41. The test holds each to one and a half times that.
 
+On Windows the same browsers write the figures with Windows' own font renderer. There the approved and the living clock are off the pictures above by 2.17, 1.48, 0.70 and 0.60 and by 2.87, 1.20, 0.61 and 0.85 on the software graphics card, and by 0.63, 0.60, 0.54 and 0.83 and by 0.59, 0.57, 0.52 and 0.81 in Firefox. On the CPU both are inside the limits. A PC with Windows 11 and GitHub's Windows gave the same numbers. The test holds each to one and a half times them on Windows only, and still refuses the other clock.
+
 **The rest of what "Living clock" claims,** in the frames' own renderer:
 
 - At least 13 percent of the pixels are more than 2 steps from the approved clock at every state, and all of them at night.
