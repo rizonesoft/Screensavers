@@ -213,25 +213,27 @@ class LivingPage(unittest.TestCase):
         lose(page)
 
     def cost(self, page, t):
-        """Milliseconds of a frame, approved and living, each the least of four taken in turns, so that other work falls on both."""
-        return page.evaluate(
+        """Milliseconds of a frame, approved and living, of the turn whose ratio is the median: other work on the computer, which comes and
+        goes, then falls on both halves of a turn or on a few turns only. 15 turns after one that is not counted, and 41 if they are quick."""
+        turns = page.evaluate(
             f"""t => {{
                 time = t
-                const least = [1e9, 1e9]
-                for (let turn = 0; turn < 5; turn++) for (const live of [0, 1]) {{
+                const turns = [], began = performance.now()
+                while (turns.length < 16 || (turns.length < 42 && performance.now() < began + 30000)) turns.push([0, 1].map(live => {{
                     {self.LIVE} = live
                     const start = performance.now()
                     paint(stage.firstChild, active)
                     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
                     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
-                    if (turn) least[live] = Math.min(least[live], performance.now() - start)
-                }}
+                    return performance.now() - start
+                }}))
                 // A frame without a context costs nothing and says nothing.
                 if (gl.isContextLost() || gl.getError()) throw Error('WebGL failure')
-                return least
+                return turns.slice(1)
             }}""",
             t,
         )
+        return sorted(turns, key=lambda turn: turn[1] / turn[0])[len(turns) // 2]
 
     def frame(self, state):
         return reference(state)
