@@ -8,7 +8,7 @@ Format and rules: `todo/README.md`. Run sections with the `process-plan`, `proce
 
 ### Phase 0: Design proof and shaders
 
-Sections: 27 | Checklist items: 306
+Sections: 27 | Checklist items: 307
 
 | Status | Reference   | Deliverable                                                   | Needs | Items |
 | ------ | ----------- | ------------------------------------------------------------- | ----- | ----- |
@@ -28,7 +28,7 @@ Sections: 27 | Checklist items: 306
 | [ ]    | D01 T03 §33 | Living star clouds proved in the design page                  | none  | 22    |
 | [ ]    | D01 T03 §36 | Star clouds that hold up when they pass near                  | none  | 9     |
 | [ ]    | D01 T03 §37 | Living rain proved in the design page                         | none  | 22    |
-| [ ]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 23    |
+| [ ]    | D01 T03 §40 | Living clock proved in the design page                        | none  | 24    |
 | [ ]    | D01 T03 §42 | The second look proved in the design page                     | none  | 8     |
 | [x]    | D01 T05 §1  | The dive proved in the design page                            | none  | 16    |
 | [ ]    | D01 T05 §2  | One swim, no transition, never the same place                 | none  | 9     |
@@ -96,7 +96,7 @@ Sections: 14 | Checklist items: 68
 
 ### Phase 4: Living scenes
 
-Sections: 61 | Checklist items: 507
+Sections: 61 | Checklist items: 508
 
 | Status | Reference   | Deliverable                                | Needs                                  | Items |
 | ------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
@@ -125,7 +125,7 @@ Sections: 61 | Checklist items: 507
 | [ ]    | D01 T03 §38 | Living rain in the CPU painter             | none                                   | 15    |
 | [ ]    | D01 T03 §39 | Living rain on the GPU                     | windows-host, display-session, sdk-gpu | 8     |
 | [ ]    | D01 T03 §10 | Rain that comes in showers                 | windows-host, display-session, sdk-gpu | 7     |
-| [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 17    |
+| [ ]    | D01 T03 §41 | The made clock in the CPU painter          | none                                   | 18    |
 | [ ]    | D01 T03 §43 | Folds and one light on Silk on the CPU     | none                                   | 8     |
 | [ ]    | D01 T03 §44 | Folds and one light on Silk on the GPU     | windows-host, display-session, sdk-gpu | 6     |
 | [ ]    | D01 T03 §45 | Aurora's rays, mist and boat on the CPU    | none                                   | 9     |
@@ -184,4 +184,4 @@ Sections: 1 | Checklist items: 4
 
 Progress: 20/127 verified sections, 9 withdrawn, 14 ready to run now.
 
-Checklist: 170/1040 items completed (includes Commit items).
+Checklist: 193/1042 items completed (includes Commit items).

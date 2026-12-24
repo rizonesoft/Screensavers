@@ -318,7 +318,7 @@ These pictures are mockups to build towards and to compare with, not reference f
 | The browser's approved frame, 4 times the size | ![Approved](design-log/clock-living/clock-38-edge-browser.png) |
 | Living by the stand-in, the same cut and size | ![Living](design-log/clock-living/clock-living-38-edge.png) |
 
-The rough rim. In `design/frames/clock-*.png`, written by a browser, the rim's edges are rough and the fine ring at 0.79 radii breaks into dots; the stand-in's drawing of the same page does not show it. Two measures on 720 rays from the dial's centre at 960 x 540 put numbers on it. The rim edge's step is the mean change, from one ray to the next, of the radius at which the light falls half way from the rim to the wall: 0.14, 0.18 and 0.16 pixels in the browser's approved frames at 3, 38 and 140 seconds, 0.11, 0.14 and 0.12 in the stand-in's approved clock, and 0.11 in its living clock at all three. The fine ring's step over its median is the median change, from one ray to the next, of the ring's brightest point less the face just inside it, over the median of that light: 0.25, 0.26 and 0.26 in the browser's frames, 0.14, 0.19 and 0.15 in the stand-in's approved clock and 0.15, 0.15 and 0.16 in its living clock. The cause in the browser is not established. The approved page strokes lines thinner than a pixel (the ring at 0.79 is 0.35 pixels wide at this size and the ring at 1.006 is 0.85) and keeps the dial in a canvas that it lays down at parts of a pixel. The living clock does neither. Whether that cures it can only be seen in a browser, and §40 starts by finding the cause.
+The rough rim. In `design/frames/clock-*.png`, written by a browser, the rim's edges are rough and the fine ring at 0.79 radii breaks into dots; the stand-in's drawing of the same page does not show it. Two measures on 720 rays from the dial's centre at 960 x 540 put numbers on it. The rim edge's step is the mean change, from one ray to the next, of the radius at which the light falls half way from the rim to the wall: 0.14, 0.18 and 0.16 pixels in the browser's approved frames at 3, 38 and 140 seconds, 0.11, 0.14 and 0.12 in the stand-in's approved clock, and 0.11 in its living clock at all three. The fine ring's step over its median is the median change, from one ray to the next, of the ring's brightest point less the face just inside it, over the median of that light: 0.25, 0.26 and 0.26 in the browser's frames, 0.14, 0.19 and 0.15 in the stand-in's approved clock and 0.15, 0.15 and 0.16 in its living clock. The cause in the browser is not established. The approved page strokes lines thinner than a pixel (the ring at 0.79 is 0.35 pixels wide at this size and the ring at 1.006 is 0.85) and keeps the dial in a canvas that it lays down at parts of a pixel. The living clock does neither. Whether that cures it can only be seen in a browser, and §40 starts by finding the cause. (Settled on 2026-12-24: "The living clock's reference frames" below.)
 
 Measured with the stand-in. With `clockLive` 0 the page draws the approved clock with no pixel different at 960 x 540 at 3, 38 and 140 seconds, in 12 hours and at 23:30, at 1920 x 1080 and at 1080 x 1920, and Silk, Aurora, Drift, Starfield and Glyphfall at 38 seconds are unchanged on the Mesa replay. At strength 1, at 960 x 540, the share of pixels more than 2 steps from the browser's approved frame is 13.8, 13.6, 13.4 and 13.7 percent at 3, 38 and 140 seconds and in 12 hours, the share more than 8 steps 8.0, 7.9, 8.1 and 8.0 percent, the share more than 24 steps 3.4, 3.3, 3.3 and 3.4 percent, and the mean light 22.2, 22.1, 20.7 and 22.1 against 21.9, 21.7, 20.3 and 21.8. The light: at 0, 1800, 3600 and 5400 seconds the rim's brightest sector of 72 is at the light's direction, the wall's darkest sector against strength 0 is within 5 degrees of the opposite direction, and the centre of the face's brightest twentieth is within 23 degrees of the light. The glass: over 12 places of the minute hand at each of four places of the light the hands' contrast against the face beside them falls by 6.8 percent at worst, and the glass changes about 20,500 of the 56,750 pixels under it by 2 steps or more. The night: a block of the field has 0.515 of its 12:30 light at 22:30 and at 03:00, 0.737 at 21:55, 0.770 at 06:05, 1.006 at 21:49 and 0.988 at 06:11. The page's script passes `node --check` and still has 24 program names. No time was taken: the stand-in's speed says nothing about a browser's, and the dial is no longer cached, so §40 times it.
 
@@ -460,3 +460,69 @@ Both pictures of each, at full size:
 | --- | --- |
 | Approved | ![Approved](design-log/drift-dive/drift-dive-3546.png) |
 | Frame | ![Frame](../design/frames/living/drift-dive-3546.png) |
+
+## 2026-12-24: The living clock's reference frames (`D01 T03 §40`)
+
+The six states of the living clock are reference frames now, in `design/frames/living/`. They are drawn by Playwright's headless Chromium with its canvas on the CPU (`--disable-accelerated-2d-canvas`), which has the smallest worst mean of the three renderers that were measured: 1.225 steps, against 1.306 with the canvas on the software graphics card (SwiftShader) and 1.440 in Firefox.
+
+**Why the approved dial is rough.** The approved page was drawn four ways in each renderer, at 960 x 540 and at 3, 38 and 140 seconds. The two measures are the rim edge's step in pixels and the fine ring's step over its median, those of "Living clock" above. The stand-in's living clock has 0.106 to 0.116 and 0.155 to 0.166 by the same script.
+
+| The approved dial | Drawn on | Rim's step, pixels | Ring's step |
+| --- | --- | --- | --- |
+| As it is | software graphics card | 0.151, 0.212, 0.169 | 0.241, 0.313, 0.290 |
+| As it is | CPU | 0.106, 0.177, 0.136 | 0.107, 0.182, 0.136 |
+| As it is | Firefox | 0.139, 0.276, 0.192 | 0.106, 0.178, 0.146 |
+| At whole pixels | software graphics card | 0.293, 0.312, 0.296 | 0.336, 0.356, 0.346 |
+| At whole pixels | CPU | 0.211, 0.201, 0.207 | 0.210, 0.208, 0.204 |
+| At whole pixels | Firefox | 0.354, 0.361, 0.361 | 0.216, 0.209, 0.211 |
+| No line under a pixel | software graphics card | 0.123, 0.159, 0.137 | 0.118, 0.171, 0.139 |
+| No line under a pixel | CPU | 0.080, 0.113, 0.095 | 0.098, 0.152, 0.114 |
+| No line under a pixel | Firefox | 0.105, 0.160, 0.135 | 0.099, 0.138, 0.117 |
+| Both | software graphics card | 0.208, 0.233, 0.218 | 0.191, 0.195, 0.195 |
+| Both | CPU | 0.115, 0.123, 0.118 | 0.183, 0.173, 0.169 |
+| Both | Firefox | 0.182, 0.183, 0.181 | 0.174, 0.165, 0.161 |
+
+So there are two causes: the canvas of the software graphics card, which drew the approved frames, and lines thinner than a pixel. Laying the dial at parts of a pixel is no cause: at whole pixels it is rougher. The living clock has no thin lines, and its frames have 0.120, 0.110 and 0.114 pixels and 0.173, 0.182 and 0.193, against 0.151 to 0.212 and 0.241 to 0.313 in the approved frames, and 0.088 to 0.101 and 0.143 to 0.160 at 480 x 270. The plan asked for 0.12 and 0.17. What is left is the ring itself, a line of one pixel laid between pixels, which every renderer draws this way; `D01 T03 §41` holds the painter to the same two numbers.
+
+![The same cut four times the size: the approved page on the software graphics card and on the CPU, then the living page on both](design-log/clock-living/clock-38-edge-four.png)
+
+**What the page itself got wrong.** Codex, shown the first drawing beside the picture he had seen, without labels, called the browser's worse three times out of three. Two causes were the page's, and the review of the plan named a third fault:
+
+- Its text had red and blue fringes, which a browser gives text on an opaque canvas. The living clock now writes on a clear canvas and lays that down.
+- Its face had a blue tint in two wedges. The fans went from a clear blue to a dark grey, and a browser mixes the two colours before it counts how clear they are. The blue now ends before the grey begins.
+- A paused page compared the seconds only, so a computer that woke at the second last shown kept the old time. It compares the whole time now.
+
+With that done Codex called neither picture worse for Chromium on the CPU and for Firefox. It still called the software graphics card's worse, for jagged edges, so no frame is drawn with it and none is held in it. Everything is in its place in all three. What differs is the edge of each thin part, and the figures, which the stand-in did not kern.
+
+| Against the picture he saw | Over 2, % | Over 8, % | Over 24, % | Mean, steps |
+| --- | --- | --- | --- | --- |
+| 3 s, the frame | 2.990 | 1.082 | 0.449 | 1.225 |
+| 38 s, the frame | 2.955 | 1.024 | 0.394 | 1.180 |
+| 140 s, the frame | 2.958 | 1.045 | 0.426 | 1.058 |
+| 3600 s, the frame | 2.875 | 0.941 | 0.321 | 1.134 |
+| 38 s, 12 hours, the frame | 2.985 | 1.049 | 0.411 | 1.188 |
+| 38 s, night, the frame | 1.331 | 0.591 | 0.136 | 0.839 |
+| 3 s, Firefox | 2.589 | 0.931 | 0.414 | 1.416 |
+| 38 s, Firefox | 2.665 | 0.917 | 0.398 | 1.433 |
+| 140 s, Firefox | 2.585 | 0.917 | 0.405 | 1.249 |
+| 3600 s, Firefox | 2.663 | 0.847 | 0.326 | 1.361 |
+| 38 s, 12 hours, Firefox | 2.693 | 0.942 | 0.415 | 1.440 |
+| 38 s, night, Firefox | 1.153 | 0.500 | 0.161 | 0.732 |
+
+`HELD` in `design/check_preview.py` holds the five frames outside `LIMITS["clock"]` to one and a half times these numbers, and `tests/test_clock_living.py` holds Firefox the same way. The night is inside the limits.
+
+- 3 s: [what he saw](design-log/clock-living/clock-living-3.png), [the frame](../design/frames/living/clock-living-3.png), [in Firefox](design-log/clock-living/firefox/clock-living-3.png).
+- 38 s: [what he saw](design-log/clock-living/clock-living-38.png), [the frame](../design/frames/living/clock-living-38.png), [in Firefox](design-log/clock-living/firefox/clock-living-38.png).
+- 140 s: [what he saw](design-log/clock-living/clock-living-140.png), [the frame](../design/frames/living/clock-living-140.png), [in Firefox](design-log/clock-living/firefox/clock-living-140.png).
+- 3600 s: [what he saw](design-log/clock-living/clock-living-3600.png), [the frame](../design/frames/living/clock-living-3600.png), [in Firefox](design-log/clock-living/firefox/clock-living-3600.png).
+- 38 s, 12 hours: [what he saw](design-log/clock-living/clock-living-38-12h.png), [the frame](../design/frames/living/clock-living-38-12h.png), [in Firefox](design-log/clock-living/firefox/clock-living-38-12h.png).
+- 38 s, night: [what he saw](design-log/clock-living/clock-living-38-night.png), [the frame](../design/frames/living/clock-living-38-night.png).
+
+**The rest of what "Living clock" claims,** in the frames' own renderer:
+
+- At least 13 percent of the pixels are more than 2 steps from the approved clock at every state, and all of them at night.
+- At 0, 1800, 3600 and 5400 seconds the rim is brightest within 3 degrees of the light, the wall darkest within 8 of the opposite side, as a share of its light in the approved clock, and the face brightest within 3.
+- The night leaves 0.49 of the light at 22:30 and at 03:00, 0.74 at 21:55 and at 06:05 and all of it at 21:49 and at 06:11, the same within 0.01 for the wall, the dial, the hands and the figures.
+- A hand loses 3.3 percent of its contrast to the glass at worst, over 12 places of the hand at four places of the light, and the glass alters 35 percent of the dial's pixels by 2 steps or more.
+- A new minute has 0.75, 0.875, 1 and 1 of the figures' light at 0, 0.25, 0.5 and 30 seconds, within 0.03.
+- A frame takes 45 ms against the approved clock's 28 at 1920 x 1080, and 170 against 114 at 3840 x 2160, over 120 frames each on a busy PC with six cores. The approved clock keeps its dial in a picture and the living one draws it again each time, because its light moves. The painters keep theirs (`D01 T03 §41`).

@@ -189,7 +189,7 @@ class Checker(unittest.TestCase):
                 here = Path(root)
                 (here / "screensavers.html").write_text(html.replace(start, start + "nonsense "), encoding="utf-8")
                 state = "drift-dive-168"
-                with patch.object(preview, "HERE", here), self.assertRaisesRegex(Exception, tag + r" \w+: .*ERROR"):
+                with patch.object(preview, "HERE", here), self.assertRaisesRegex(SystemExit, rf"{state}: (.|\n)*{tag} \w+: .*ERROR"):
                     preview.draw((960, 540), [state], DIVE)
 
     def test_a_dive_that_did_not_run_is_never_written(self):

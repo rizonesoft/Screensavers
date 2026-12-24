@@ -2609,7 +2609,7 @@ const skySeeds=seeds(2600),yellowlineSeeds=seeds(420),snowSeeds=seeds(700),starS
 // ---------------------------------------------------------------- Clock, living: the approved clock as a made thing under one light that moves
 // Off by default, so the approved clock is untouched. Key L or #living turns it on.
 let clockLive=/living|second/.test(location.hash)?1:0
-const rays=document.createElement('canvas')
+const rays=document.createElement('canvas'),words=document.createElement('canvas')
 // The hour of the day as colour: face (four stops), and the two lights on the wall. Between two hours the colours blend.
 const HOURS=[
  [0,  ['#0f1d33','#0a1424','#050a14','#02050b'],[26,30,64],[20,44,84]],
@@ -2663,8 +2663,8 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
   for(let i=0;i<490;i++){d.rotate(TAU/490);d.strokeStyle=i%2?'#b9deff':'#000000';d.globalAlpha=(i%2?9:24)/255*min(1,v);d.beginPath();d.moveTo(0,-r*.06);d.lineTo(0,-r*.936);d.stroke()}
  }
  g.drawImage(rays,-rays.width/2,-rays.height/2)
- // The two bright fans a brushed face shows towards and away from its light.
- dot(0,0,r*.936,conic(lam,[[0,'#a8d4ff20'],[.07,'#a8d4ff0e'],[.2,'#a8d4ff00'],[.3,'#00000010'],[.43,'#a8d4ff08'],[.5,'#a8d4ff13'],[.57,'#a8d4ff08'],[.7,'#00000010'],[.8,'#a8d4ff00'],[.93,'#a8d4ff0e'],[1,'#a8d4ff20']]))
+ // The two bright fans a brushed face shows towards and away from its light. Light ends before shade begins: a blend of the two tints the face blue.
+ dot(0,0,r*.936,conic(lam,[[0,'#a8d4ff20'],[.07,'#a8d4ff0e'],[.2,'#a8d4ff00'],[.2,'#00000000'],[.3,'#00000010'],[.43,'#a8d4ff08'],[.5,'#a8d4ff13'],[.57,'#a8d4ff08'],[.7,'#00000010'],[.8,'#00000000'],[.8,'#a8d4ff00'],[.93,'#a8d4ff0e'],[1,'#a8d4ff20']]))
  // The minute track is a step down: a dark ring, a shadow under its inner edge on the light's side and a bright line where the edge catches the light.
  const track=g.createRadialGradient(0,0,r*.79,0,0,r*.952);track.addColorStop(0,'#00000048');track.addColorStop(.12,'#0000001a');track.addColorStop(1,'#00000030')
  g.fillStyle=track;g.beginPath();g.arc(0,0,r*.952,0,TAU);g.arc(0,0,r*.79,0,TAU,true);g.fill('evenodd')
@@ -2689,13 +2689,18 @@ function clockLiveDraw(r,t,wide,hours,mins,sec,hr){
  ring(1.004,.012,conic(lam,bevel));ring(.957,.010,conic(lam+PI,bevel));ring(.9505,.005,'#0b0605')
  if(secondLook)moonWindow(r,lam)
  // Date and figures, as approved. A new minute comes up from three quarters to full strength in half a second, and AM or PM sits as close under the figures as the date sits over them.
- g.save();g.translate(wide?2.16*r:0,wide?0:1.51*r);g.textBaseline='middle';g.textAlign='center'
+ // The words are written on a clear canvas and laid down at whole pixels: on an opaque one a browser gives their edges red and blue fringes.
+ const spot=g.getTransform(),left=Math.floor(spot.e+(wide?2.16*r:0)-1.15*r),top=Math.floor(spot.f+(wide?0:1.51*r)-.5*r),wall=g
+ if(words.size!==r){words.size=r;words.width=Math.ceil(2.3*r)+1;words.height=Math.ceil(1.1*r)+1}
+ g=words.getContext('2d');g.clearRect(0,0,words.width,words.height)
+ g.save();g.translate(spot.e+(wide?2.16*r:0)-left,spot.f+(wide?0:1.51*r)-top);g.textBaseline='middle';g.textAlign='center'
  g.font='600 '+r*.133+'px Selenium';g.fillStyle='#ebcfab'
  g.fillText(now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).toUpperCase(),0,-r*.314)
  const text=String(hr).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')
  g.font='300 '+r*.59+'px Selenium';g.fillStyle='#fff0d5';g.globalAlpha=.75+.25*min(1,sec/.5);g.fillText(text,0,r*.11);g.globalAlpha=1
  if(!$('#hour').checked){g.font='600 '+r*.105+'px Selenium';g.fillText(hours>=12?'PM':'AM',0,r*.45)}
  g.restore()
+ g=wall;g.save();g.resetTransform();g.drawImage(words,left,top);g.restore()
  // Hands at three heights above the face: the higher the hand, the farther its shadow falls from it.
  const hand=(a,n,w,lift)=>{
   g.save();g.rotate(a);g.beginPath();g.moveTo(0,r*.17);g.lineTo(-w*r,-.02*r);g.lineTo(0,-n*r);g.lineTo(w*r,-.02*r);g.closePath()
@@ -2848,7 +2853,8 @@ function frame(ts){
  now=new Date();if(!paused)time+=min(.12,(ts-last)/1000)
  if(active>=0&&active<5&&!paused&&ts-last<200)pace(ts-last)
  last=ts
- if(paused&&now.getSeconds()!==shown){shown=now.getSeconds();force=true}
+ // A computer that slept wakes at any second, the one last shown included, so the whole time is compared.
+ const second=floor(now/1000);if(paused&&second!==shown){shown=second;force=true}
  if(!force&&(paused||ts-draw<(active<0?40:0)))return
  draw=ts;force=false
  if(active>=0)paint(stage.firstChild,active)

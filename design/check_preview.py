@@ -41,26 +41,54 @@ LIVING = {f"silk-living-{t}": ("silk", t, "silkLive=1") for t in (12, 38, 70, 14
 LIVING |= {f"drift-dive-{t}": ("drift", t, "driftLive=1")
            for t in (26, 168, 266, 346, 660, 986, 1146, 1306, 1786, 1946, 2586, 2906, 3386, 3546, 3706, 3866)}
 LIVING |= {f"aurora-living-{t}": ("aurora", t, "auroraLive=1") for t in (3, 38, 140)}
+LIVING |= {f"clock-living-{t}": ("clock", t, "clockLive=1") for t in (3, 38, 140, 3600)}
+LIVING |= {"clock-living-38-12h": ("clock", 38, "clockLive=1;document.querySelector('#hour').checked=false"),
+           "clock-living-38-night": ("clock", 38, "clockLive=1;now=new Date(2026,11,17,22,30,10)")}
 # Without a half-float target the page draws the approved sea in place of the dive, by design. That is no picture of the dive.
 # The winter land is one shader's strength in three programs, and a program that lost it draws the approved land.
-RAN = {"driftLive=1": "castPrograms['water~dive']?.gl === programs",
+# The living clock keeps its rays in a canvas that the approved one never touches.
+RAN = {"clockLive=1": "rays.size > 0",
+       "driftLive=1": "castPrograms['water~dive']?.gl === programs",
        "auroraLive=1": "['peaks', 'land', 'shore'].every(id => programs[id]?.u('fine') && gl.getUniform(programs[id].p, programs[id].u('fine')) === 1)"}
+# The faces a saver writes with, each with a character it draws. A picture made without one of them has another face's.
+FACES = {"clock": [("Selenium", 300, "0"), ("Selenium", 600, "A")]}
 # The dive is drawn in Firefox, whose renderer places a corner to a 256th of a pixel, as the approved pictures have it. Chromium's
 # takes a 16th, and thousands of thin branches of coral come out coarser.
 # It also comes closest to the approved winter land: docs/design-log.md, "Winter mountains for Aurora".
 IN_FIREFOX = {"driftLive=1", "auroraLive=1"}
+# The living clock is drawn in Chromium with a canvas on the CPU. The software graphics card draws edges of a canvas more roughly
+# than the approved pictures have them: docs/design-log.md, "The living clock's reference frames".
+ON_THE_CPU = {"clockLive=1"}
 FIREFOX = {"webgl.force-enabled": True, "webgl.forbid-software": False, "webgl.angle.force-warp": sys.platform == "win32"}
 CHROMIUM = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 # The largest share of pixels, in percent, whose worst channel differs by more than 2, 8 and 24 of 255; and the mean.
 LIMITS = {"silk": (0.1, 0.02, 0.01, 0.2), "aurora": (0.6, 0.06, 0.01, 0.45), "drift": (2.2, 0.9, 0.16, 0.6),
           "starfield": (3.3, 0.6, 0.11, 0.6), "glyphfall": (4.4, 0.9, 0.33, 1.1), "clock": (2.3, 1.1, 0.35, 1.3)}
 
-# The pictures the operator approved, by the setting that draws them. No living frame is written that is not one of these again.
-APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png"), "auroraLive=1": ("aurora-winter", "aurora-winter-{t}.png")}
+# The pictures the operator approved, by the strength that draws them, which a state's setting begins with. No living frame is written that is not one of these again.
+APPROVED = {"driftLive=1": ("drift-dive", "drift-dive-{t}.png"), "auroraLive=1": ("aurora-winter", "aurora-winter-{t}.png"),
+            "clockLive=1": ("clock-living", "{state}.png")}
 # A state may be further off, by one and a half times what is written here, only when design/SPEC.md, "Pixel acceptance", calls it
 # close enough. 3546 s: docs/design-log.md, "The dive's reference frames".
-# The two of Aurora: "Winter mountains for Aurora" there.
-HELD = {"drift-dive-3546": (2.16, 1.655, 0.788, 0.531), "aurora-living-38": (0.607, 0.026, 0.001, 0.161), "aurora-living-140": (0.603, 0.018, 0.001, 0.157)}
+# The two of Aurora: "Winter mountains for Aurora" there. The five of Clock: "The living clock's reference frames".
+HELD = {"drift-dive-3546": (2.16, 1.655, 0.788, 0.531), "aurora-living-38": (0.607, 0.026, 0.001, 0.161), "aurora-living-140": (0.603, 0.018, 0.001, 0.157),
+        "clock-living-3": (2.990, 1.082, 0.449, 1.225), "clock-living-38": (2.955, 1.024, 0.394, 1.180),
+        "clock-living-140": (2.958, 1.045, 0.426, 1.058), "clock-living-3600": (2.875, 0.941, 0.321, 1.134),
+        "clock-living-38-12h": (2.985, 1.049, 0.411, 1.188)}
+
+
+def strength(setting):
+    return setting.split(";")[0]
+
+
+def browser_of(setting):
+    return "firefox" if strength(setting) in IN_FIREFOX else "chromium on the cpu" if strength(setting) in ON_THE_CPU else "chromium"
+
+
+def launch(play, name):
+    if name == "firefox":
+        return play.firefox.launch(firefox_user_prefs=FIREFOX)
+    return play.chromium.launch(channel="chromium", args=CHROMIUM + ["--disable-accelerated-2d-canvas"] * (name != "chromium"))
 
 
 def parse_size(raw):
@@ -494,22 +522,23 @@ def draw(size, only=None, states=STATES):
     made = {}
     wanted = {state: row for state, row in states.items() if not only or state in only}
     with sync_playwright() as play:
-        for firefox in (False, True):
-            some = {state: row for state, row in wanted.items() if (row[2] in IN_FIREFOX) == firefox}
-            if some:
-                browser = (play.firefox.launch(firefox_user_prefs=FIREFOX) if firefox
-                           else play.chromium.launch(channel="chromium", args=CHROMIUM))
-                made |= _draw_in(browser, size, some)
-                browser.close()
+        for name in sorted({browser_of(row[2]) for row in wanted.values()}):
+            browser = launch(play, name)
+            made |= _draw_in(browser, size, {state: row for state, row in wanted.items() if browser_of(row[2]) == name})
+            browser.close()
     return {state: made[state] for state in wanted}
 
 
 def _draw_in(browser, size, states):
+    from playwright.sync_api import Error
+
     made = {}
     page = browser.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
     page.set_default_timeout(300000)
     faults = []
     page.on("pageerror", lambda error: faults.append(str(error)))
+    # The page's own loop never starts: it would draw all six previews before each state, and set the clock to the time of day.
+    page.add_init_script("window.requestAnimationFrame = () => 0")
     # The page draws again after a lost context, so a picture taken in between looks like any other.
     page.add_init_script("""const make = HTMLCanvasElement.prototype.getContext
         HTMLCanvasElement.prototype.getContext = function(...args) {
@@ -518,15 +547,21 @@ def _draw_in(browser, size, states):
         }""")
     for state, (name, t, setting) in states.items():
         page.goto((HERE / "screensavers.html").as_uri())
-        page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
-        # The page's own loop ends first: its last turn would set the clock to the time of day.
-        page.evaluate("() => { frame = () => {}; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))) }")
-        page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = {SAVERS.index(name)}; time = {t}; {setting}; "
-                      f"now = {NOW}; paint(stage.firstChild, active) }}")
+        try:
+            page.evaluate("faces.then(() => Promise.all([...document.images].map(i => i.decode())))")
+            for family, weight, sign in FACES.get(name, ()):
+                if not page.evaluate("""([family, weight, sign]) => document.fonts.load(`${weight} 32px ${family}`, sign)
+                        .then(got => got.some(face => face.status === 'loaded' && +face.weight === weight))""", [family, weight, sign]):
+                    raise SystemExit(f"check_preview: {state}: the page has no {family} of weight {weight}")
+            # A state's own setting comes last, so that it may ask for another time of day.
+            page.evaluate(f"() => {{ stage.hidden = false; largest = [7680, 4320]; active = {SAVERS.index(name)}; time = {t}; now = {NOW}; "
+                          f"{setting}; paint(stage.firstChild, active) }}")
+        except Error as error:
+            raise SystemExit(f"check_preview: {state}: the page did not draw: {error}") from error
         made[state] = np.asarray(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
         if faults or page.evaluate("!!window.contextLost || gl.isContextLost() || gl.getError() !== 0"):
             raise SystemExit(f"check_preview: {state}: the page did not draw: {faults}")
-        if setting in RAN and not page.evaluate(RAN[setting]):
+        if strength(setting) in RAN and not page.evaluate(RAN[strength(setting)]):
             raise SystemExit(f"check_preview: {state}: the page drew the approved picture, not the one asked for")
     return made
 
@@ -556,10 +591,10 @@ def held(name, want, got, measured=None):
 def unlike_approved(state, frame):
     """What is wrong with a living frame beside the picture the operator approved, or None."""
     name, t, setting = LIVING[state]
-    if setting not in APPROVED:
+    if strength(setting) not in APPROVED:
         return None
-    folder, file = APPROVED[setting]
-    want = load_rgb_image(ROOT / "docs/design-log" / folder / file.format(t=t), f"approved {state}")
+    folder, file = APPROVED[strength(setting)]
+    want = load_rgb_image(ROOT / "docs/design-log" / folder / file.format(t=t, state=state), f"approved {state}")
     return held(name, want, frame, HELD.get(state))
 
 
