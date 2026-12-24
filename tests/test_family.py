@@ -183,6 +183,26 @@ class Planted(unittest.TestCase):
         self.assertEqual(copies.record(), ["identity/c.png: no row of family.json names it"])
         self.assertEqual(copies.write(), copies.record())
 
+    def test_a_box_on_github_that_was_half_written_is_finished(self):
+        want = {"description": "Six", "homepage": "https://us.example", "topics": ["b", "a"]}
+        self.put("family.json", json.dumps({"rows": [], "links": [], "repository": "x/y", "about": want}))
+        has, broken = {"description": "old", "homepage": "", "topics": []}, [True]
+
+        def run(words, input=None, **_):
+            if "PATCH" in words:
+                has.update(word.split("=", 1) for word in words if "=" in word)
+            elif broken.pop() if broken else False:
+                raise subprocess.CalledProcessError(1, "gh")
+            else:
+                has["topics"] = json.loads(input)["names"]
+
+        with mock.patch.object(kit.subprocess, "run", run), mock.patch.object(kit, "get", lambda url, **_: json.dumps(has).encode()), \
+                mock.patch.dict(os.environ, {"GH_TOKEN": "none"}):
+            with self.assertRaises(subprocess.CalledProcessError):
+                kit.about(write=True)
+            self.assertEqual([fault.split()[0] for fault in kit.about()], ["topics"])
+            self.assertEqual((kit.about(write=True), kit.about()), ([], []))
+
     def test_a_pin_that_left_main_is_named(self):
         self.put("sdk.json", json.dumps({"commit": HEAD}))
         for said, faults in (("behind", 0), ("identical", 0), ("diverged", 1), ("ahead", 1)):

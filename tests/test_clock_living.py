@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from living_page import HTML, ROOT, CheckerPage, LivingPage, another_page, files, picture, preview, share, without, write
+from living_page import HTML, ROOT, CheckerPage, LivingPage, another_page, files, picture, preview, reference, share, without, write
 
 STATES = {state: row for state, row in preview.LIVING.items() if row[0] == "clock"}
 CALL = "if(clockLive){clockLiveDraw(r,t,wide,hours,mins,sec,hr);return}"
@@ -27,6 +27,13 @@ STORED = {
     "chromium": (preview.FRAMES / "clock-38.png", OWN / "gpu/clock-living-38.png"),
     "chromium on the cpu": (OWN / "cpu/clock-38.png", preview.FRAMES / "living/clock-living-38.png"),
     "firefox": (OWN / "firefox/clock-38.png", OWN / "firefox/clock-living-38.png"),
+}
+# How far the other four are from the reference of the same clock: the renderers differ, the clock does not.
+OFF = {
+    ("chromium", 1): (6.175, 0.850, 0.303, 1.267),
+    ("chromium on the cpu", 0): (6.802, 1.118, 0.421, 1.235),
+    ("firefox", 0): (9.131, 1.427, 0.639, 1.705),
+    ("firefox", 1): (5.702, 0.638, 0.240, 1.410),
 }
 WITHOUT_CONIC = "<script>delete CanvasRenderingContext2D.prototype.createConicGradient</script><script>"
 
@@ -409,6 +416,19 @@ class Clock(LivingPage):
                 return sum.map(s => s / 120)
             }}""")
             print(f"a frame at {size[0]} x {size[1]}: {living:.1f} ms against {approved:.1f} ms")
+
+    def test_the_stored_pictures_are_of_the_two_references(self):
+        references = reference("clock-38"), reference("clock-living-38")
+        for name, paths in STORED.items():
+            for live, path in enumerate(paths):
+                with self.subTest(renderer=name, live=live):
+                    got, measured = picture(path), OFF.get((name, live))
+                    print(name, live, preview.metrics(references[live], got))
+                    if measured is None:
+                        np.testing.assert_array_equal(got, references[live])
+                    else:
+                        self.assertIsNone(preview.held("clock", references[live], got, measured))
+                    self.assertIsNotNone(preview.held("clock", references[1 - live], got, measured))
 
     def test_the_ways_in_and_back(self):
         """One page takes the whole way in each renderer, and every step is inside LIMITS of that renderer's stored picture."""
