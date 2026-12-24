@@ -201,6 +201,20 @@ class Winter(unittest.TestCase):
         self.assertLess(first[1], 0.03)
         self.assertGreater(first[0], 0.5, "the approved land has a wall there")
 
+    def test_the_approved_height_map_is_unchanged(self):
+        """approved_peaks.npy: the map of the page before it had a winter land (bacfd5f^), read back in Firefox, in 64 x 64 tiles."""
+        want = np.load(Path(__file__).with_name("approved_peaks.npy"))
+        for name, browser in self.browsers.items():
+            page = self.page(browser=browser)
+            off = []
+            for live in (0, 1):
+                self.draw(page, 38, live)
+                tiles = self.read(page, "peaks", rows=2048).reshape(64, 32, 64, 32, 4).mean(axis=(1, 3))
+                off.append(np.abs(tiles - want).max())
+            print(name, "off the approved height map", off)
+            self.assertLess(off[0], 0.002)
+            self.assertGreater(off[1], 0.02, "the winter's map passes for the approved one")
+
     def test_the_water_has_thirteen_slopes(self):
         page = self.page(size=(1920, 1080))
         approved, winter = step(self.draw(page, 38, 0)), step(self.draw(page, 38, 1))
