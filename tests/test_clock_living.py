@@ -297,6 +297,16 @@ class Clock(LivingPage):
                 print("the tall picture", preview.metrics(want, got))
                 self.assertLess(preview.metrics(want, got)[3], 2)
                 self.assertGreater(preview.metrics(want, self.clock(page, 140))[3], 2)
+                # The approved tall picture has 24 hours. With 12, AM stands below: the frames' own renderer drew the two that are stored.
+                near = {f"clock-living-38-{name}": picture(OWN / f"cpu/clock-living-38-{name}.png") for name in ("tall", "tall-12h")}
+                pair = {state: ("clock", 38, "") for state in near}
+                self.assertLess(preview.metrics(want, near["clock-living-38-tall"])[3], 2)
+                for (state, stored), other, day in zip(near.items(), reversed(near), (True, False)):
+                    drawn = self.clock(page, 38, day=day)
+                    print(state, preview.metrics(stored, drawn))
+                    self.assertIsNone(preview.compare("clock", stored, drawn))
+                    self.assertIsNone(preview.another_state(state, drawn, near, pair))
+                    self.assertIsNotNone(preview.another_state(other, drawn, near, pair))
 
     def directions(self, page, t):
         """Where the rim is brightest, the wall darkest against strength 0, and the face brightest."""
@@ -398,7 +408,7 @@ class Clock(LivingPage):
         """The page's own loop, paused, and a wall clock that jumps while the second stays the same."""
         import datetime
 
-        page = self.browser.new_page(viewport={"width": 320, "height": 180}, reduced_motion="reduce")
+        page = self.browser.new_page(viewport={"width": 960, "height": 540}, reduced_motion="reduce")
         self.addCleanup(page.close)
         page.set_default_timeout(120000)
         page.clock.set_fixed_time(datetime.datetime(2026, 12, 17, 20, 8, 36))
@@ -427,6 +437,27 @@ class Clock(LivingPage):
         page.evaluate("step()")
         self.assertIn("22:08", [row[0] for row in text()])
         self.assertAlmostEqual(light() / evening, .5, delta=.06)
+        # The switch for the hours, both ways, and nothing but the page's own loop to show it.
+        for want in (["10:08", "PM"], ["22:08"]):
+            page.evaluate("document.querySelector('#hour').click()")
+            page.evaluate("step()")
+            self.assertEqual([row[0] for row in text()][1:], want)
+        # A new minute, in the page's own loop: it comes up over half a second and then rests.
+        minute = datetime.datetime(2026, 12, 17, 22, 9)
+        seen = []
+        for wait in (0, .25, .5, .75):
+            page.clock.set_fixed_time(minute + datetime.timedelta(seconds=wait))
+            page.evaluate("step()")
+            rows = text()
+            if wait < .75:
+                (_, left, top, right, bottom), = [row for row in rows if row[0] == "22:09"]
+            else:
+                self.assertEqual(rows, [], "a paused clock is drawn on after the minute has come up")
+            seen.append(page.evaluate("""([x, y, w, h]) => stage.firstChild.getContext('2d').getImageData(x, y, w, h).data.reduce((most, v, i) => i % 4 < 3 && v > most ? v : most, 0)""",
+                                      [int(left), int(top), int(right - left), int(bottom - top)]))
+        print("a new minute in the paused page:", seen)
+        for got, share_of in zip(seen, (.75, .875, 1, 1)):
+            self.assertAlmostEqual(got / seen[-1], share_of, delta=.03)
 
     def test_the_rays_are_drawn_once_for_a_size(self):
         page = self.page((320, 180))
