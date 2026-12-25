@@ -79,8 +79,12 @@ if HERE:
             for wrong in ("<a href='/missing/'>x</a>", "<a href=/docs/savers/#gone>x</a>", "<img src='/stills/none.jpg'>"):
                 self.assertEqual(len(self.dead(self.files | {"extra.html": wrong.encode()})), 1, wrong)
 
-        def test_the_browser_test_has_its_own_part(self):
-            self.assertIn("export default", (ROOT / "tools/browser/product.mjs").read_text())
+        def test_a_fault_in_the_browser_names_its_context(self):
+            """Several contexts are open at a time, and check.mjs keeps the trace of the one that is named."""
+            shared = (ROOT / "tools/browser/product.mjs").read_text().partition("// The browser's own box")[0]
+            said = [line for line in shared.splitlines() if "say(`" in line]
+            self.assertEqual([line for line in said if not re.search(r"`, (page\.context\(\)|context)\)", line)], [])
+            self.assertEqual(len(said), 8)
 
     del Pages
 

@@ -275,6 +275,24 @@ class Planted(unittest.TestCase):
                 self.put(f"built/{kit.MARK}", json.dumps({"commit": commit, "files": {}}))
                 self.assertEqual(len(drift.current(self.root / "built")), faults)
 
+    def test_a_website_that_nobody_looked_at_is_no_success(self):
+        self.put(f"built/{kit.MARK}", json.dumps({"commit": HEAD, "files": {}}))
+        words = ["drift.py", "--live-only", "--built", str(self.root / "built")]
+        with mock.patch.object(drift, "current", lambda built: []), mock.patch.object(sys, "argv", words), mock.patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as ended:      # the rows of this small repository name no website
+                drift.main()
+        self.assertEqual(ended.exception.code, 2)
+
+    def test_options_that_do_not_go_together_do_nothing(self):
+        others = ["--built=x", "--repair", "--live-only", "--wait=9", "--report=x"]
+        touched = mock.Mock()
+        with mock.patch.multiple(drift, look=touched, current=touched), mock.patch.object(kit, "about", touched), mock.patch.object(copies, "permitted", touched), mock.patch("sys.stderr"):
+            for words in (["--about", "--permitted"], *([alone, one] for alone in ("--about", "--permitted") for one in others), ["--live-only", "--repair", "--built=x"], ["--wait=9"]):
+                with self.subTest(words), mock.patch.object(sys, "argv", ["drift.py", *words]):
+                    with self.assertRaises(SystemExit) as ended:
+                        drift.main()
+                    self.assertEqual((ended.exception.code, touched.mock_calls), (2, []))
+
     @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read the icon")
     def test_an_icon_of_another_picture_is_named(self):
         for name in ("icon.ico", "icon-64.png", "icon-256.png"):
@@ -317,10 +335,12 @@ class Workflows(unittest.TestCase):
             if "ls-remote" not in deploy["steps"][0].get("run", "") or any(s.get("if") != "steps.newest.outputs.yes" for s in deploy["steps"][1:]):
                 found.append("an older commit may be published")
             back = flow["jobs"]["proven"]
-            said = back["steps"][-1]["run"]
+            last = back["steps"][-1]
+            said = ["mkdir -p build/site && tar -xf artifact.tar -C build/site", "python3 tools/drift.py --built build/site --live-only --wait 900", 'echo proven=yes >> "$GITHUB_OUTPUT"']
             if flow[True]["workflow_call"].get("outputs", {}).get("proven", {}).get("value") != "${{ jobs.proven.outputs.proven }}" or \
                     deploy.get("outputs") != {"published": "${{ steps.newest.outputs.yes }}"} or back.get("needs") != "deploy" or back.get("if") != "needs.deploy.outputs.published" or \
-                    back.get("outputs") != {"proven": "${{ steps.back.outputs.proven }}"} or not 0 <= said.find("--live-only --wait") < said.find("proven=yes"):
+                    back.get("outputs") != {"proven": "${{ steps.back.outputs.proven }}"} or \
+                    last != {"id": "back", "name": "Read every file back", "run": "\n".join(said) + "\n"}:      # word for word: a line that may fail unseen proves nothing
                 found.append("a website that nobody read back counts as proven")
         if name == "drift":
             jobs = flow["jobs"]
@@ -360,7 +380,7 @@ class Workflows(unittest.TestCase):
             ("site", "  contents: read\n", "  contents: write\n"), ("site", "  test:\n", '  test:\n    permissions: {contents: "write"}\n'),
             ("site", "  test:\n", "  test:\n    permissions: write-all\n"), ("pages", "    needs: build\n", ""),
             ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
-            ("pages", "          echo proven=yes", "          echo proven=no"), ("pages", "        value: ${{ jobs.proven.outputs.proven }}\n", "        value: yes\n"),
+            ("pages", "          echo proven=yes", "          echo proven=no"), ("pages", "--wait 900", "--wait 900 || true"), ("pages", "- id: back", "- id: missing"), ("pages", "        value: ${{ jobs.proven.outputs.proven }}\n", "        value: yes\n"),
             ("drift", "          name: drift     #", "          name: drift-issue     #"), ("drift", "python3 tools/common/repairs.py <", "cat <"),
             ("site", "          REPAIR: 1 ", "          REPAIR: '' "), ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
             ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, tests]\n"),

@@ -63,6 +63,11 @@ def main():
     parser.add_argument("--wait", type=int, default=0, help="seconds a publication may take to arrive")
     parser.add_argument("--report", type=Path)
     given = parser.parse_args()
+    others = [given.built, given.repair, given.live_only, given.wait, given.report]
+    if given.about and (given.permitted or any(others)) or given.permitted and any(others):
+        parser.error("--about writes the box on GitHub, --permitted prints a list, and each stands alone")
+    if given.live_only and given.repair or given.wait and not given.built:
+        parser.error("--live-only repairs nothing, and --wait is for a website with --built")
     if given.permitted:
         print("\n".join(sorted(copies.permitted())))
         return 0
@@ -77,6 +82,8 @@ def main():
         return 1
     order = [*drift.ORDER[:2], *copies.CHECKS, *drift.ORDER[2:]]
     rows = [r for r in drift.facts()["rows"] if (given.built if r["kind"] == "live" else not given.live_only)]
+    if given.live_only and not rows:
+        parser.error("no row of family.json is of the kind live: nothing was looked at")
     found = [safe(row, given) for row in sorted(rows, key=lambda r: order.index(r["kind"]))]
     for r in found:
         print(f"{r['name']}: {r['state']}" + "".join(f"\n  {f}" for f in r["faults"][:8]) + (f"\n  repaired: {', '.join(r['repaired'][:8])}" if r["repaired"] else ""))

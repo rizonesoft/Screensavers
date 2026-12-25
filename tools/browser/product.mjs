@@ -4,21 +4,22 @@ import {readFileSync} from 'node:fs';
 
 const NAMES = ['silk', 'aurora', 'drift', 'starfield', 'glyphfall', 'clock'];
 
+/* A fault names its context, so that check.mjs keeps the trace of the one it was found in: several are open at a time below. */
 export default async function ({browser, engine, address, say, folder, shots}) {
   const visit = async (options = {}, before = null) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 900}, ...options}), page = await context.newPage();
-    page.on('pageerror', e => say(`${engine}: ${e.message}`));
+    page.on('pageerror', e => say(`${engine}: ${e.message}`, context));
     if (before) await before(page, context);
     await page.goto(address, {waitUntil: 'load'});
     return {context, page};
   };
   const frames = page => page.evaluate(() => +(document.getElementById('main').dataset.frames ?? 0));
-  const more = (page, what, from, limit = 20000) => page.waitForFunction(n => +(document.getElementById('main').dataset.frames ?? 0) > n, from, {timeout: limit}).then(() => true, async () => { say(`${engine}: ${what}: no new picture. ${await page.evaluate(() => [...document.querySelectorAll('.why')].map(w => w.textContent).join(' '))}`); return false; });
+  const more = (page, what, from, limit = 20000) => page.waitForFunction(n => +(document.getElementById('main').dataset.frames ?? 0) > n, from, {timeout: limit}).then(() => true, async () => { say(`${engine}: ${what}: no new picture. ${await page.evaluate(() => [...document.querySelectorAll('.why')].map(w => w.textContent).join(' '))}`, page.context()); return false; });
   const still = async (page, what) => {
     await page.waitForTimeout(400);           // a picture that was on its way
     const from = await frames(page);
     await page.waitForTimeout(700);
-    if (await frames(page) !== from) say(`${engine}: ${what}: it still draws`);
+    if (await frames(page) !== from) say(`${engine}: ${what}: it still draws`, page.context());
   };
   const card = (page, name) => page.locator(`.saver[data-name=${name}]`);
   // A panel that comes into view may start by itself just before the button is pressed, which would then pause it.
@@ -37,16 +38,16 @@ export default async function ({browser, engine, address, say, folder, shots}) {
     return [...pen.getImageData(0, 0, 8, 8).data];
   }, where);
   const apart = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
-  const says = (page, text, what, limit = 25000) => page.waitForFunction(t => [...document.querySelectorAll('.why')].some(w => w.textContent.includes(t)), text, {timeout: limit}).catch(() => say(`${engine}: ${what}: the page does not say "${text}"`));
+  const says = (page, text, what, limit = 25000) => page.waitForFunction(t => [...document.querySelectorAll('.why')].some(w => w.textContent.includes(t)), text, {timeout: limit}).catch(() => say(`${engine}: ${what}: the page does not say "${text}"`, page.context()));
   const filled = async (page, what) => {
-    await page.waitForFunction(() => document.getElementById('full').open && document.querySelector('.view').classList.contains('moving') && document.getElementById('main').dataset.size !== '640x360', null, {timeout: 20000}).catch(() => say(`${engine}: ${what}: does not fill the screen`));
+    await page.waitForFunction(() => document.getElementById('full').open && document.querySelector('.view').classList.contains('moving') && document.getElementById('main').dataset.size !== '640x360', null, {timeout: 20000}).catch(() => say(`${engine}: ${what}: does not fill the screen`, page.context()));
     const [w, h] = (await page.evaluate(() => document.getElementById('main').dataset.size)).split('x').map(Number);
-    if (w * h > 1280 * 720 || Math.max(w, h) > 1280) say(`${engine}: ${what}: a full screen of ${w} x ${h}`);
+    if (w * h > 1280 * 720 || Math.max(w, h) > 1280) say(`${engine}: ${what}: a full screen of ${w} x ${h}`, page.context());
     return [w, h];
   };
-  const left = (page, what) => page.waitForFunction(() => !document.getElementById('full').open && !document.fullscreenElement, null, {timeout: 5000}).catch(() => say(`${engine}: ${what}: is not left`));
+  const left = (page, what) => page.waitForFunction(() => !document.getElementById('full').open && !document.fullscreenElement, null, {timeout: 5000}).catch(() => say(`${engine}: ${what}: is not left`, page.context()));
   const stands = async (page, what) => {
-    if (!await page.evaluate(() => [...document.querySelectorAll('.stage img')].every(i => i.naturalWidth) && !document.querySelector('.saver.moving'))) say(`${engine}: ${what}: a still picture is gone`);
+    if (!await page.evaluate(() => [...document.querySelectorAll('.stage img')].every(i => i.naturalWidth) && !document.querySelector('.saver.moving'))) say(`${engine}: ${what}: a still picture is gone`, page.context());
   };
 
   // The browser's own box for a colour is no part of the page, so what is asked is that each way opens it, and that the colour it gives is drawn.
