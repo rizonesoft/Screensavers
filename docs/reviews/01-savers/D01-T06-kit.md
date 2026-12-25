@@ -57,3 +57,50 @@ OVERALL: needs-attention
 3. Fixed: `--about` and `--permitted` stand alone, and the pairs the kit refuses are refused here too. Test: `test_options_that_do_not_go_together_do_nothing`.
 4. Fixed: the last step of the job `proven` is compared word for word, and `|| true` is one of the planted faults.
 5. Fixed: the same comparison holds the step's id, and another id is a planted fault.
+
+## Round 2: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-25T06:03:09Z
+- Candidate: 7eab686bb5cdc8bb2629b1549bd7401ae86c68e0
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization
+- Lines: 28
+- Digest: 4ae428c622645a29
+
+**Four findings, highest P1.** The copied kit matches Impossible Icons at `ac15655` byte for byte. The recorded commit `1231001` has the same `tools/common` Git tree. All 36 recorded copies passed verification.
+
+1. **P1.** An invalid family address can pass the website build.
+   - Path: A maintainer sets `site` to `""` on a non-header member of `family.json`, such as Impossible Icons.
+   - Evidence: Ran `PYTHONPATH=tools python3 -B` with the altered member in memory. `website.addresses()` accepted it while `common.drift.member()` rejected it. `tools/website.py:94` treats an empty address as absent, and `tools/common/shell.py:121` substitutes the repository address. This violates the build refusal requirement at `todo/01-savers/TODO-06-repository.md:126`. The kit permits explicit `null` for this case.
+
+2. **P2.** An empty GitHub comparison response falsely reports that the SDK pin left main.
+   - Path: The scheduled drift check receives an empty response or a JSON object without a comparison status from GitHub.
+   - Evidence: Ran `python3 -B` with the comparison response mocked as `b''` and `{}`. Both produced `sdk: changed` and exit 1. `tools/copies.py:228-229` converts an absent status into a definite ancestry failure. The workflow consequently treats an outage as actionable drift instead of reporting `unreachable` with exit 2.
+
+3. **P2.** The standalone metadata command loses the unreachable exit contract.
+   - Path: An operator runs `python3 tools/drift.py --about`, GitHub accepts the metadata updates, then returns an incomplete object during readback.
+   - Evidence: Ran `python3 -B` with the writes mocked and readback returning `{}`. `drift.main()` raised an uncaught `Unreachable`. `tools/drift.py:74-77` calls the kit directly, bypassing the error handling used for rows. The new validation at `tools/common/drift.py:264-266` reaches this exception. The command exits 1 instead of the documented 2.
+
+4. **P2.** An owner-listed part filename crashes record generation before staging.
+   - Path: Impossible Icons contains a tracked `.0000000000000000.site-kit-part` file, and a maintainer copies the complete kit locally before running `tools/copies.py --write` and staging it. The upstream kit explicitly supports owner-listed files with these names.
+   - Evidence: Ran `PYTHONPATH=tools python3 -B` with a matching owner blob and untracked local file. Observed `KeyError 'tools/common/.0000000000000000.site-kit-part'`. `tools/copies.py:37-38` excludes the file, lines 85-86 restore it to the owner pairs, and lines 99-100 index a digest map that still excludes it. The upstream contract is exercised at `tools/common/test_common.py:443-454`.
+
+The explicit `--wait=0` rejection checks passed. The sandbox refused the temporary-directory regression test, so I verified the relevant paths through code inspection and isolated in-memory execution. No files were changed.
+
+LENS adversarial: findings
+LENS integration: findings
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: clean
+LENS optimization: clean
+HIGHEST: P1
+OVERALL: needs-attention
+
+## Answers to round 2
+
+1. Fixed: `addresses` in `tools/website.py` asks `member` of the kit what a whole row is, so an empty address builds nothing and `null` still says that there is none. Test: `test_an_address_that_is_none_builds_nothing`.
+2. Fixed: `pin` in `tools/copies.py` reads the answer with the kit's `told`, and one without a status is unreachable. A commit that GitHub does not know is still named. Test: `test_a_pin_that_left_main_is_named`.
+3. Fixed: `tools/drift.py --about` ends with 2 when the box cannot be read back. Test: `test_a_box_that_cannot_be_read_back_is_unreachable`.
+4. Fixed: the record is written from the files of the owner's list, and a file that the record names is a file whatever it is called. Test: `test_a_file_of_the_owner_that_looks_like_a_part_is_recorded`.

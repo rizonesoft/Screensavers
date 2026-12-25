@@ -95,7 +95,7 @@ class Planted(unittest.TestCase):
         tree = lambda owner: (HEAD, {k: (kit.blob(v), False) for k, v in self.there.items()})
         get = lambda url, **_: self.there.get(url.partition(HEAD + "/")[2] or url.partition("/main/")[2])
         for where, name, value in ((copies, "ROOT", self.root), (kit, "ROOT", self.root), (copies, "facts", facts), (kit, "facts", facts),
-                                   (copies, "tree", tree), (kit, "tree", tree), (kit, "get", get), (copies, "get", get)):
+                                   (copies, "tree", tree), (kit, "tree", tree), (kit, "get", get)):
             patch = mock.patch.object(where, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -273,8 +273,24 @@ class Planted(unittest.TestCase):
     def test_a_pin_that_left_main_is_named(self):
         self.put("sdk.json", json.dumps({"commit": HEAD}))
         for said, faults in (("behind", 0), ("identical", 0), ("diverged", 1), ("ahead", 1)):
-            with mock.patch.object(copies, "get", lambda url, said=said, **_: json.dumps({"status": said})):
+            with mock.patch.object(kit, "get", lambda url, said=said, **_: json.dumps({"status": said}).encode()):
                 self.assertEqual(len(copies.pin()), faults, said)
+        with mock.patch.object(kit, "get", lambda url, **_: None):      # GitHub does not know the commit
+            self.assertEqual(len(copies.pin()), 1)
+        for answer in (b"", b"{}", b'{"status": null}'):
+            with self.subTest(answer), mock.patch.object(kit, "get", lambda url, answer=answer, **_: answer), self.assertRaises(kit.Unreachable):
+                copies.pin()
+
+    def test_a_box_that_cannot_be_read_back_is_unreachable(self):
+        with mock.patch.object(kit, "about", side_effect=kit.Unreachable("GitHub does not say")), mock.patch.object(sys, "argv", ["drift.py", "--about"]), mock.patch("builtins.print"):
+            self.assertEqual(drift.main(), 2)
+
+    def test_a_file_of_the_owner_that_looks_like_a_part_is_recorded(self):
+        part = f".{'0' * 16}.site-kit-part"
+        self.there[f"kit/{part}"] = b"theirs"
+        self.put(f"tools/kit/{part}", b"theirs")      # copied, and not staged yet
+        self.assertEqual((copies.write(), copies.record()), ([], []))
+        self.assertIn(f"tools/kit/{part}", copies.recorded())
 
     def test_a_build_of_another_commit_says_nothing(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)

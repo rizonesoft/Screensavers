@@ -15,6 +15,7 @@ import tempfile
 from html import escape
 from pathlib import Path
 
+from common.drift import member
 from common.shell import ROOT, Refused, main
 
 SAVERS = (  # In the order of im_saver_id in engine/engine.h, which tests/test_site.py compares.
@@ -28,7 +29,6 @@ SAVERS = (  # In the order of im_saver_id in engine/engine.h, which tests/test_s
 COLOUR = 0x248CFF
 STILL = (960, 540)
 SEED, MOMENT = 12345, 38000
-ADDRESS = re.compile(r"https://[a-z0-9.-]+(?:/[A-Za-z0-9._-]+)*/?")
 
 
 def sources(root=ROOT):
@@ -90,10 +90,10 @@ def card(number, name, title, line):
 
 
 def addresses(facts):
-    """The family's addresses go into every page, so a list with a broken one builds nothing."""
-    wrong = [m.get("name", "?") for m in facts["links"] if not ADDRESS.fullmatch(m.get("repository") or "") or not ADDRESS.fullmatch(m.get("site") or "") and (m.get("site") or m.get("header"))]
+    """The family's rows go into every page, so a list with a broken one builds nothing. What a whole row is, the kit says."""
+    wrong = [str(m.get("name") if isinstance(m, dict) else m)[:60] for m in facts["links"] if not member(m)]
     if wrong or not facts["links"]:
-        raise Refused(f"family.json: no https address for {', '.join(wrong) or 'anybody'}")
+        raise Refused(f"family.json: no whole row with https addresses for {', '.join(wrong) or 'anybody'}")
 
 
 def build(site):

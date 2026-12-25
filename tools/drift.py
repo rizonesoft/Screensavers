@@ -72,7 +72,11 @@ def main():
         print("\n".join(sorted(copies.permitted())))
         return 0
     if given.about:
-        faults = drift.about(write=True)
+        try:
+            faults = drift.about(write=True)
+        except drift.Unreachable as error:
+            print(error)
+            return 2
         print("\n".join(faults) or "GitHub says what family.json says")
         return int(bool(faults))
     if given.live_only and not given.built:

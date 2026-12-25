@@ -45,13 +45,17 @@ if HERE:
             self.assertEqual([(name.lower(), int(at)) for name, at in listed][:6], [(row[0], i) for i, row in enumerate(website.SAVERS)])
 
         def test_an_address_that_is_none_builds_nothing(self):
-            for change in ({"site": "http://impossibleos.co/"}, {"site": None}, {"site": "javascript:alert(1)"}, {"repository": None}, {"repository": 'https://x.co/"onload='}):
+            for change in ({"site": "http://impossibleos.co/"}, {"site": None}, {"site": ""}, {"site": "javascript:alert(1)"}, {"repository": None}, {"repository": 'https://x.co/"onload='}):
                 facts = json.loads(json.dumps(self.site.facts))
                 facts["links"][0] |= change
                 with self.subTest(change), self.assertRaises(shell.Refused):
                     website.addresses(facts)
-            with self.assertRaises(shell.Refused):
-                website.addresses({"links": []})
+            facts = json.loads(json.dumps(self.site.facts))
+            quiet = next(m for m in facts["links"] if not m["header"])
+            website.addresses(facts | {"links": [quiet | {"site": None}]})      # it has none, and says so
+            for links in ([], ["a word"], [quiet | {"site": ""}]):
+                with self.subTest(links), self.assertRaises(shell.Refused):
+                    website.addresses({"links": links})
 
         def test_a_visitor_reads_of_six_screensavers(self):
             """There are six .scr files (D01 T01 §9), so no page calls them one program."""

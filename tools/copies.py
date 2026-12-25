@@ -15,7 +15,7 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
-from common.drift import SDK, Unreachable, blob, get, known, tree
+from common.drift import SDK, Unreachable, blob, known, told, tree
 from common.shell import PART, ROOT, facts
 
 RECORD = "site/copies.json"
@@ -31,11 +31,16 @@ def copies():
 
 
 def own(folder):
-    """The files of a folder. What a killed run of the kit's save() left is none, as in the kit itself, unless git has it."""
+    """The files of a folder. What a killed run of the kit's save() left is none, as in the kit itself, unless git or the record has it: an owner may list one."""
     skip = {"__pycache__", "node_modules"}
     has = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).rglob("*") if p.is_file() and not skip & set(p.parts))
     parts = {path for path in has if PART.fullmatch(path.rpartition("/")[2])}
-    return [path for path in has if path not in parts or path in known([folder])]
+    return [path for path in has if path not in parts or path in known([folder]) | recorded().keys()]
+
+
+def recorded():
+    path = ROOT / RECORD
+    return {here: digest for row in json.loads(path.read_text())["copies"] for here, digest in row["files"].items()} if path.is_file() else {}
 
 
 def files(row):
@@ -55,14 +60,17 @@ def nobodys():
     return [f"{path}: no row of family.json names it" for folder in ("identity", "tools/common") for path in own(folder) if path not in named | HERE]
 
 
+def digest(here):
+    return sha256((ROOT / here).read_bytes()).hexdigest() if (ROOT / here).is_file() else None
+
+
 def digests():
-    return {here: sha256((ROOT / here).read_bytes()).hexdigest() if (ROOT / here).is_file() else None for row in copies() for here in files(row)}
+    return {here: digest(here) for row in copies() for here in files(row)}
 
 
 def record():
     """The faults of the copies against the record."""
-    said = {here: digest for row in json.loads((ROOT / RECORD).read_text())["copies"] for here, digest in row["files"].items()}
-    has = digests()
+    said, has = recorded(), digests()
     return nobodys() + [f"{here}: {'not in the record' if here not in said else 'gone' if not has.get(here) else 'not the file of the record'}"
             for here in sorted(said.keys() | has.keys()) if said.get(here) != has.get(here) or not has.get(here)]
 
@@ -96,8 +104,7 @@ def write(repair=False):
         rows.append({"name": row["name"], "owner": row["owner"], "commit": commit, "pairs": pairs})
     if faults:
         return faults
-    has = digests()
-    rows = [{k: r[k] for k in ("name", "owner", "commit")} | {"files": {here: has[here] for here in sorted(r["pairs"])}} for r in rows]
+    rows = [{k: r[k] for k in ("name", "owner", "commit")} | {"files": {here: digest(here) for here in sorted(r["pairs"])}} for r in rows]
     path = ROOT / RECORD
     old = json.loads(path.read_text()) if path.is_file() else {}
     # The commit alone is no news: a record that names the same files keeps the commit it had.
@@ -225,8 +232,10 @@ def icon():
 def pin():
     """The pinned commit of the SDK is on its main."""
     commit = json.loads((ROOT / "sdk.json").read_text())["commit"]
-    said = json.loads(get(f"https://api.github.com/repos/{SDK}/compare/main...{commit}") or b"{}").get("status")
-    return [] if said in ("behind", "identical") else [f"sdk.json: {commit} is not on main of {SDK}"]
+    answer = told(f"https://api.github.com/repos/{SDK}/compare/main...{commit}")
+    if answer is not None and answer.get("status") not in ("ahead", "behind", "diverged", "identical"):
+        raise Unreachable(f"GitHub does not say whether {commit} is on main of {SDK}")
+    return [] if answer and answer["status"] in ("behind", "identical") else [f"sdk.json: {commit} is not on main of {SDK}"]
 
 
 CHECKS = {"record": record, "social picture": by_hand, "words": words, "icon": icon, "sdk": pin}
