@@ -1,0 +1,27 @@
+# This project's own tests of its scripts (tests/scripts). Those of the kits (scripts/tests) run in kit-tests.yml, which installs no package.
+name: script tests
+
+on:
+  push:
+    paths: ["scripts/**", "tests/scripts/**", "todo/**", "tools/dive_closeup.py", "requirements.txt", ".github/workflows/script-tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: script-tests-${{ github.ref }}
+
+jobs:
+  script-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python3 -m pip install --quiet -r requirements.txt
+      - run: python3 -m unittest discover -s tests/scripts
