@@ -506,7 +506,7 @@
     },
     "scripts/tests/test_run.py": {
       "kit": "unattended",
-      "sha256": "95650e897469f809de08d73075b44bbd613e7b8596a105dbded4a715ecf93edb"
+      "sha256": "c305a33c61182fbd1d0c355010d507b10eb43006eea67b7e35c51c8c77f53ba6"
     },
     "scripts/tests/test_run_kit_tests.py": {
       "kit": "todo",
@@ -542,7 +542,7 @@
     },
     "scripts/unattended-run.py": {
       "kit": "unattended",
-      "sha256": "91b6c2d3d45088208cf417f30d6b0cdeacef9dc7fa767c02b80f373e639c496f"
+      "sha256": "e18c1ec95b67ab297b9c560c7a86e2e513ca56d3e79aeb3225925975651a5419"
     },
     "scripts/unattended-shortcut.ps1": {
       "kit": "unattended",
@@ -621,7 +621,7 @@
         "codex"
       ],
       "host": null,
-      "sdk_commit": "1d18c6b1ea41b81b99bbf115ea4d7c5fb4a78734"
+      "sdk_commit": "daed20be3163aecb34157c23e3ea14e7ae2ef0b5"
     }
   },
   "schema_version": 1
