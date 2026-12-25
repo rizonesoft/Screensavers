@@ -101,6 +101,8 @@ class Planted(unittest.TestCase):
             self.addCleanup(patch.stop)
         (self.root / "site").mkdir()
         self.assertEqual(copies.write(), [])
+        for words in (["init", "--quiet"], ["add", "--all"]):      # a repair replaces only what git has as it is
+            subprocess.run(["git", *words], cwd=self.root, check=True, capture_output=True)
 
     def put(self, name, content):
         path = self.root / name
@@ -125,6 +127,13 @@ class Planted(unittest.TestCase):
         self.assertEqual((code, found["art"]["repaired"], found["record"]["repaired"]), (0, ["identity/a.png"], [copies.RECORD]))
         self.assertEqual((self.root / "identity/a.png").read_bytes(), b"newer a")
         self.assertEqual(self.run_all()[0], 0)
+
+    def test_a_picture_that_git_does_not_have_as_it_is_stays(self):
+        self.there["art/a.png"] = b"newer a"
+        self.put("identity/a.png", b"mine")
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["art"]["repaired"], (self.root / "identity/a.png").read_bytes()), (1, [], b"mine"))
+        self.assertIn("identity/a.png", found["art"]["left"][0])
 
     def test_code_and_prose_stay_and_are_named(self):
         self.there["kit/x.py"] = b"newer code"
