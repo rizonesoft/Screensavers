@@ -148,3 +148,48 @@ The reply had no verdict line, so it is no review. Its findings were looked at a
 1. The kit means it so and tests it: a row of links with a lost address and a silent one is changed and names both, and the issue holds both. What was wrong is what `tools/drift.py` said of its exit code, and that is corrected.
 2. Fixed: the test puts the file into the git index of its planted repository, so the real `known` answers. Test: `test_a_part_that_a_killed_run_left_holds_up_no_repair`.
 3. Fixed: what breaks off in `visit`, or in one of the scenarios that run at the same time, names its context. Test: `test_what_breaks_off_in_the_browser_names_its_context`.
+
+## Round 4: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-25T16:21:45Z
+- Candidate: b46510f09da0bead273a1227d6d2abdb68b93407
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization
+- Lines: 27
+- Digest: 654ae378d88cd348
+
+Reviewed `31e4073` and `b46510f` (HEAD) with `git show`. Three findings remain.
+
+1. **P2.** The record-rejection test can pass for the wrong reason. `tests/test_family.py:165-166`
+   - Path: The test changes both the local code and the picture after the first successful repair.
+   - Evidence: Traced `tests/test_family.py:82,104-105,158-166`. Git holds `new a`, the owner supplies `newer a`, and the test writes `old a`. The new protection at `tools/common/drift.py:195-199` leaves that picture untouched. Consequently, `tools/copies.py:101-106` rejects the picture independently of the code edit. The assertion accepts either failure.
+   - Remove the second picture edit and assert that the record explicitly rejects `tools/kit/x.py`.
+
+2. **P3.** The browser regression test does not exercise concurrent exceptions. `tests/test_site.py:93-101`
+   - Path: A parallel scenario fails during `says()` or `stands()` while another context remains open.
+   - Evidence: Traced the test. Its executable example creates one context and fails during navigation. The concurrent case checks source text with a regular expression. It never verifies which context receives the exception from a parallel scenario.
+   - The implementation appears correct. The test overstates its behavioural coverage.
+
+3. **P3.** The exit-code documentation overstates what the issue names. `tools/drift.py:12`
+   - Path: A scheduled check finds five missing addresses and one silent address.
+   - Evidence: Ran `PYTHONPATH=tools python3 -B` with mocked responses against the repository's actual family addresses, calling `drift.links()` and `issue.text_of()`. The report contained all six faults. The issue named five missing addresses and ended with `and 1 more in the report of the run`. The kit deliberately caps each row at five faults in `tools/common/issue.py:63`.
+   - Correct the local description to distinguish the complete report from the issue summary.
+
+**Verification:** All 38 recorded copies matched. The `tools/common` Git tree matched both `3e10919` and `604c052` of Impossible Icons. The ownership test passed. I found no scheduled repair write-scope regression, engine-selection regression or local release-helper invocation. The read-only environment prevented running the write-dependent suite.
+
+LENS adversarial: clean
+LENS integration: findings
+LENS source-defect: clean
+LENS consistency: clean
+LENS quality: findings
+LENS optimization: clean
+HIGHEST: P2
+OVERALL: needs-attention
+
+## Answers to round 4
+
+1. Fixed: the test edits the code alone, and the record has to name that file. Test: `test_newer_code_of_an_owner_holds_up_no_picture`.
+2. Fixed: two contexts are open and the one that breaks off first is the one that the error names. That the scenarios of the website go through the same function is still read from the source. Test: `test_what_breaks_off_in_the_browser_names_its_context`.
+3. Fixed: `tools/drift.py` says that the report names both and the issue the first five.

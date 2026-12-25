@@ -162,8 +162,7 @@ class Planted(unittest.TestCase):
         self.assertEqual((copies.record(), (self.root / "tools/kit/x.py").read_bytes()), ([], b"code"))
         self.assertTrue(copies.write(), "a person's record is that of the owners' newest files only")
         self.put("tools/kit/x.py", b"my own code")
-        self.put("identity/a.png", b"old a")
-        self.assertTrue(self.run_all(repair=True)[1]["record"]["left"], "a local edit of code passes into the record")
+        self.assertEqual(self.run_all(repair=True)[1]["record"]["left"], ["tools/kit/x.py: not the file of x/y"], "a local edit of code passes into the record")
 
     @unittest.skipUnless(find_spec("PIL"), "Pillow is needed to read a picture")
     def test_a_picture_that_is_not_whole_is_named(self):

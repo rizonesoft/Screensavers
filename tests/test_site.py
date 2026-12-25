@@ -93,9 +93,12 @@ if HERE:
         def test_what_breaks_off_in_the_browser_names_its_context(self):
             """A page that does not load, and one that breaks off while others are open: each error has the context it is of."""
             product = (ROOT / "tools/browser/product.mjs").as_uri()
-            script = f"""import run from {json.dumps(product)};
+            script = f"""import run, {{within}} from {json.dumps(product)};
                 const page = {{on() {{}}, goto: async () => {{ throw new Error('away'); }}}}, context = {{newPage: async () => page}};
-                await run({{browser: {{newContext: async () => context}}, engine: 'x', address: 'x', say() {{}}, folder: '.'}}).then(() => process.exit(3), error => process.exit(error.context === context ? 0 : 4));"""
+                const alone = await run({{browser: {{newContext: async () => context}}, engine: 'x', address: 'x', say() {{}}, folder: '.'}}).catch(error => error.context === context);
+                const later = {{}}, sooner = {{}}, off = (one, wait) => within(one, () => new Promise((_, no) => setTimeout(no, wait, new Error('off'))));
+                const together = await Promise.all([off(sooner, 20), off(later, 200)]).catch(error => error.context === sooner);
+                process.exit(alone === true && together === true ? 0 : 3);"""
             self.assertEqual(subprocess.run(["node", "--input-type=module", "-e", script], timeout=30, check=False).returncode, 0)
             together = (ROOT / "tools/browser/product.mjs").read_text().partition("await Promise.all(Object.entries(wrong)")[2].partition("}));")[0]
             self.assertRegex(together, r"(?s)await within\(at\.context, async \(\) => \{\s+await says\(.*await stands\([^}]*\}\);\s+await at\.context\.close\(\);")

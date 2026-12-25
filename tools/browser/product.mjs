@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const NAMES = ['silk', 'aurora', 'drift', 'starfield', 'glyphfall', 'clock'];
 
 /* Whatever breaks off in a context names it, as each fault does, so that check.mjs keeps the trace of the one it was found in: several are open at a time below. */
-const within = async (context, act) => { try { return await act(); } catch (error) { error.context ??= context; throw error; } };
+export const within = async (context, act) => { try { return await act(); } catch (error) { error.context ??= context; throw error; } };
 
 export default async function ({browser, engine, address, say, folder, shots}) {
   const visit = async (options = {}, before = null) => {
