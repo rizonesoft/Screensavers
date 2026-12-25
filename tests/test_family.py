@@ -135,6 +135,16 @@ class Planted(unittest.TestCase):
         self.assertIn("tools/kit/x.py", found["kit"]["left"][0])
         self.assertIn("docs/nowhere.md", found["words"]["left"][0])
 
+    def test_a_part_that_a_killed_run_left_holds_up_no_repair(self):
+        part = f"tools/kit/.{'0' * 16}.site-kit-part"
+        self.put(part, b"half")
+        self.there["art/a.png"] = b"newer a"
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["record"]["left"], (self.root / part).read_bytes()), (0, [], b"half"))
+        self.assertEqual(self.run_all()[0], 0)
+        with mock.patch.object(copies, "known", lambda folders: {part}):     # git has it, so it is a file like any other
+            self.assertEqual(copies.record(), [f"{part}: not in the record"])
+
     def test_newer_code_of_an_owner_holds_up_no_picture(self):
         self.there |= {"kit/x.py": b"newer code", "art/a.png": b"newer a"}
         code, found = self.run_all(repair=True)
@@ -284,10 +294,10 @@ class Planted(unittest.TestCase):
         self.assertEqual(ended.exception.code, 2)
 
     def test_options_that_do_not_go_together_do_nothing(self):
-        others = ["--built=x", "--repair", "--live-only", "--wait=9", "--report=x"]
+        others = ["--built=x", "--repair", "--live-only", "--wait=9", "--wait=0", "--report=x"]
         touched = mock.Mock()
         with mock.patch.multiple(drift, look=touched, current=touched), mock.patch.object(kit, "about", touched), mock.patch.object(copies, "permitted", touched), mock.patch("sys.stderr"):
-            for words in (["--about", "--permitted"], *([alone, one] for alone in ("--about", "--permitted") for one in others), ["--live-only", "--repair", "--built=x"], ["--wait=9"]):
+            for words in (["--about", "--permitted"], *([alone, one] for alone in ("--about", "--permitted") for one in others), ["--live-only", "--repair", "--built=x"], ["--wait=9"], ["--wait=0"]):
                 with self.subTest(words), mock.patch.object(sys, "argv", ["drift.py", *words]):
                     with self.assertRaises(SystemExit) as ended:
                         drift.main()

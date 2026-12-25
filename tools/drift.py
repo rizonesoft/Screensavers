@@ -60,13 +60,13 @@ def main():
     parser.add_argument("--built", type=Path)
     for name in ("--repair", "--about", "--live-only", "--permitted"):
         parser.add_argument(name, action="store_true")
-    parser.add_argument("--wait", type=int, default=0, help="seconds a publication may take to arrive")
+    parser.add_argument("--wait", type=int, help="seconds a publication may take to arrive")
     parser.add_argument("--report", type=Path)
     given = parser.parse_args()
-    others = [given.built, given.repair, given.live_only, given.wait, given.report]
+    others = [said is not None and said is not False for said in (given.built, given.repair, given.live_only, given.wait, given.report)]
     if given.about and (given.permitted or any(others)) or given.permitted and any(others):
         parser.error("--about writes the box on GitHub, --permitted prints a list, and each stands alone")
-    if given.live_only and given.repair or given.wait and not given.built:
+    if given.live_only and given.repair or given.wait is not None and not given.built:
         parser.error("--live-only repairs nothing, and --wait is for a website with --built")
     if given.permitted:
         print("\n".join(sorted(copies.permitted())))

@@ -15,8 +15,8 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
-from common.drift import SDK, Unreachable, blob, get, tree
-from common.shell import ROOT, facts
+from common.drift import SDK, Unreachable, blob, get, known, tree
+from common.shell import PART, ROOT, facts
 
 RECORD = "site/copies.json"
 TEXTS = ("README.md", "AGENTS.md", "identity/README.md", "docs/savers.md")
@@ -31,8 +31,11 @@ def copies():
 
 
 def own(folder):
+    """The files of a folder. What a killed run of the kit's save() left is none, as in the kit itself, unless git has it."""
     skip = {"__pycache__", "node_modules"}
-    return sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).rglob("*") if p.is_file() and not skip & set(p.parts))
+    has = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).rglob("*") if p.is_file() and not skip & set(p.parts))
+    parts = {path for path in has if PART.fullmatch(path.rpartition("/")[2])}
+    return [path for path in has if path not in parts or path in known([folder])]
 
 
 def files(row):
