@@ -4,14 +4,19 @@ import {readFileSync} from 'node:fs';
 
 const NAMES = ['silk', 'aurora', 'drift', 'starfield', 'glyphfall', 'clock'];
 
-/* A fault names its context, so that check.mjs keeps the trace of the one it was found in: several are open at a time below. */
+/* Whatever breaks off in a context names it, as each fault does, so that check.mjs keeps the trace of the one it was found in: several are open at a time below. */
+const within = async (context, act) => { try { return await act(); } catch (error) { error.context ??= context; throw error; } };
+
 export default async function ({browser, engine, address, say, folder, shots}) {
   const visit = async (options = {}, before = null) => {
-    const context = await browser.newContext({viewport: {width: 1280, height: 900}, ...options}), page = await context.newPage();
-    page.on('pageerror', e => say(`${engine}: ${e.message}`, context));
-    if (before) await before(page, context);
-    await page.goto(address, {waitUntil: 'load'});
-    return {context, page};
+    const context = await browser.newContext({viewport: {width: 1280, height: 900}, ...options});
+    return within(context, async () => {
+      const page = await context.newPage();
+      page.on('pageerror', e => say(`${engine}: ${e.message}`, context));
+      if (before) await before(page, context);
+      await page.goto(address, {waitUntil: 'load'});
+      return {context, page};
+    });
   };
   const frames = page => page.evaluate(() => +(document.getElementById('main').dataset.frames ?? 0));
   const more = (page, what, from, limit = 20000) => page.waitForFunction(n => +(document.getElementById('main').dataset.frames ?? 0) > n, from, {timeout: limit}).then(() => true, async () => { say(`${engine}: ${what}: no new picture. ${await page.evaluate(() => [...document.querySelectorAll('.why')].map(w => w.textContent).join(' '))}`, page.context()); return false; });
@@ -258,8 +263,10 @@ ${worker.replace('const said =', 'const until = performance.now() + (quick ? 0 :
   };
   await Promise.all(Object.entries(wrong).map(async ([what, [plant, text, limit]]) => {
     const at = await visit({}, plant);
-    await says(at.page, text, what, limit);
-    await stands(at.page, what);
+    await within(at.context, async () => {
+      await says(at.page, text, what, limit);
+      await stands(at.page, what);
+    });
     await at.context.close();
   }));
   const refused = await visit({}, page => page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); }));

@@ -8,7 +8,8 @@
     python3 tools/drift.py --built build/site --live-only --wait 900     after a publication
 
 The rows of family.json are looked at by tools/common/drift.py, and those of the kinds in tools/copies.py there. It ends
-with 0 when all is in step, 2 when something could not be asked, whatever else was found, and 1 when a person has something to do.
+with 0 when all is in step, 2 when a row could not be asked, whatever else was found, and 1 when a person has something to do.
+A row of links with a lost address and a silent one is changed, not unreachable: it names both, and so does the issue.
 """
 import argparse
 import json

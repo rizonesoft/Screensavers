@@ -104,3 +104,47 @@ OVERALL: needs-attention
 2. Fixed: `pin` in `tools/copies.py` reads the answer with the kit's `told`, and one without a status is unreachable. A commit that GitHub does not know is still named. Test: `test_a_pin_that_left_main_is_named`.
 3. Fixed: `tools/drift.py --about` ends with 2 when the box cannot be read back. Test: `test_a_box_that_cannot_be_read_back_is_unreachable`.
 4. Fixed: the record is written from the files of the owner's list, and a file that the record names is a file whatever it is called. Test: `test_a_file_of_the_owner_that_looks_like_a_part_is_recorded`.
+
+## Round 3: none
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-25T16:02:24Z
+- Candidate: 31e407349c7aeae13342a331b46cd89e800065e6
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization
+- Skipped: astra (incomplete: no final round verdict line)
+- Lines: 23
+- Digest: 689d14789d0d5565
+
+Reviewed HEAD `31e4073`. Three findings. All 38 copies match the record, and the `tools/common` Git tree is identical at HEAD and both cited Impossible Icons revisions.
+
+1. **P2.** A missing link masks an unreachable link in the workflow verdict. `tools/drift.py:96`, `.github/workflows/drift.yml:182`
+   - Path: A scheduled check encounters one deleted address and another address that times out.
+   - Evidence: Ran `drift.look()` with mocked responses of `None` and `Unreachable("timeout")`. The result was `state="changed"` with both faults listed. The local command consequently returns 1 instead of its documented 2, and the workflow's unreachable check stays green. The kit explicitly tests this mixed result at `tools/common/test_common.py:642`. The integration needs to preserve both outcomes.
+
+2. **P3.** The tracked temporary-file test still mocks the previous `known()` contract. `tests/test_family.py:154`
+   - Path: The planted test exercises a tracked `.site-kit-part` file.
+   - Evidence: The mock returns `{part}`, a set. The kit now returns a dictionary of paths to blob IDs. The real expression at `tools/copies.py:38` currently works, but the test substitutes the old contract despite having a real Git index available.
+
+3. **P3.** Concurrent browser exceptions can retain the wrong trace. `tools/browser/product.mjs:259`
+   - Path: One parallel visit rejects during navigation or page evaluation while another context remains open.
+   - Evidence: Traced `visit()` and the parallel callbacks through `tools/common/browser/check.mjs:48,104`. Exceptions without `error.context` fall back to the last open context. The test at `tests/test_site.py:86` checks explicit `say()` calls only. The browser check still fails, but its diagnostic trace can belong to another scenario.
+
+No scheduled repair write-scope regression found. The copied release helper remains unused. This checkout has no local `tools/readme.py`. Full write-dependent tests were not run in the read-only environment.
+
+LENS adversarial: findings
+LENS integration: findings
+LENS source-defect: clean
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+HIGHEST: P2
+
+## Answers to round 3
+
+The reply had no verdict line, so it is no review. Its findings were looked at all the same.
+
+1. The kit means it so and tests it: a row of links with a lost address and a silent one is changed and names both, and the issue holds both. What was wrong is what `tools/drift.py` said of its exit code, and that is corrected.
+2. Fixed: the test puts the file into the git index of its planted repository, so the real `known` answers. Test: `test_a_part_that_a_killed_run_left_holds_up_no_repair`.
+3. Fixed: what breaks off in `visit`, or in one of the scenarios that run at the same time, names its context. Test: `test_what_breaks_off_in_the_browser_names_its_context`.

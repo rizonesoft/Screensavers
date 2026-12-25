@@ -90,6 +90,16 @@ if HERE:
             self.assertEqual([line for line in said if not re.search(r"`, (page\.context\(\)|context)\)", line)], [])
             self.assertEqual(len(said), 8)
 
+        def test_what_breaks_off_in_the_browser_names_its_context(self):
+            """A page that does not load, and one that breaks off while others are open: each error has the context it is of."""
+            product = (ROOT / "tools/browser/product.mjs").as_uri()
+            script = f"""import run from {json.dumps(product)};
+                const page = {{on() {{}}, goto: async () => {{ throw new Error('away'); }}}}, context = {{newPage: async () => page}};
+                await run({{browser: {{newContext: async () => context}}, engine: 'x', address: 'x', say() {{}}, folder: '.'}}).then(() => process.exit(3), error => process.exit(error.context === context ? 0 : 4));"""
+            self.assertEqual(subprocess.run(["node", "--input-type=module", "-e", script], timeout=30, check=False).returncode, 0)
+            together = (ROOT / "tools/browser/product.mjs").read_text().partition("await Promise.all(Object.entries(wrong)")[2].partition("}));")[0]
+            self.assertRegex(together, r"(?s)await within\(at\.context, async \(\) => \{\s+await says\(.*await stands\([^}]*\}\);\s+await at\.context\.close\(\);")
+
     del Pages
 
     class Engine(unittest.TestCase):

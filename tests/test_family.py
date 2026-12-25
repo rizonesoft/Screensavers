@@ -151,8 +151,8 @@ class Planted(unittest.TestCase):
         code, found = self.run_all(repair=True)
         self.assertEqual((code, found["record"]["left"], (self.root / part).read_bytes()), (0, [], b"half"))
         self.assertEqual(self.run_all()[0], 0)
-        with mock.patch.object(copies, "known", lambda folders: {part}):     # git has it, so it is a file like any other
-            self.assertEqual(copies.record(), [f"{part}: not in the record"])
+        subprocess.run(["git", "add", part], cwd=self.root, check=True, capture_output=True)     # git has it, so it is a file like any other
+        self.assertEqual(copies.record(), [f"{part}: not in the record"])
 
     def test_newer_code_of_an_owner_holds_up_no_picture(self):
         self.there |= {"kit/x.py": b"newer code", "art/a.png": b"newer a"}
