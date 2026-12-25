@@ -80,7 +80,7 @@ if HERE:
                 self.assertEqual(len(self.dead(self.files | {"extra.html": wrong.encode()})), 1, wrong)
 
         def test_the_browser_test_has_its_own_part(self):
-            self.assertIn("export default", (ROOT / "tools/browser/product.mjs").read_text())  # check.mjs of the kit goes on without it
+            self.assertIn("export default", (ROOT / "tools/browser/product.mjs").read_text())
 
     del Pages
 

@@ -289,8 +289,8 @@ class Planted(unittest.TestCase):
 class Workflows(unittest.TestCase):
     READ = {"contents": "read"}
     PAGES = {"contents": "read", "pages": "write", "id-token": "write"}
-    RIGHTS = {"site": {}, "pages": {"deploy": PAGES}, "drift": {"repair": {"contents": "write"}, "land": {"contents": "write"}, "site": PAGES,
-                                                              "issue": {"contents": "read", "issues": "write"}}}
+    RIGHTS = {"site": {}, "pages": {"deploy": {"pages": "write", "id-token": "write"}}, "drift": {"repair": {"contents": "write"}, "land": {"contents": "write"}, "site": PAGES,
+                                                              "issue": {"actions": "read", "contents": "read", "issues": "write"}}}
 
     def text(self, name):
         return (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
@@ -316,18 +316,27 @@ class Workflows(unittest.TestCase):
                 found.append("deploy does not wait for the build, or publishes a branch")
             if "ls-remote" not in deploy["steps"][0].get("run", "") or any(s.get("if") != "steps.newest.outputs.yes" for s in deploy["steps"][1:]):
                 found.append("an older commit may be published")
+            back = flow["jobs"]["proven"]
+            said = back["steps"][-1]["run"]
+            if flow[True]["workflow_call"].get("outputs", {}).get("proven", {}).get("value") != "${{ jobs.proven.outputs.proven }}" or \
+                    deploy.get("outputs") != {"published": "${{ steps.newest.outputs.yes }}"} or back.get("needs") != "deploy" or back.get("if") != "needs.deploy.outputs.published" or \
+                    back.get("outputs") != {"proven": "${{ steps.back.outputs.proven }}"} or not 0 <= said.find("--live-only --wait") < said.find("proven=yes"):
+                found.append("a website that nobody read back counts as proven")
         if name == "drift":
             jobs = flow["jobs"]
             if flow.get("concurrency") != {"group": "drift", "cancel-in-progress": False}:
                 found.append("two repairs at once")
             pushes = [s for s in jobs["land"]["steps"] if "$GITHUB_REF" in s.get("run", "")]
             write = next(s["run"] for s in jobs["repair"]["steps"] if s.get("id") == "commit")
-            order = [write.find(part) for part in ("--permitted >", "--repair --report", "git add --all", 'grep -vxFf "$RUNNER_TEMP/permitted"', "--summary | grep .", "git push origin")]
+            order = [write.find(part) for part in ("--permitted >", "--repair --report", "git add --all", 'grep -vxFf "$RUNNER_TEMP/permitted"', "--summary | grep .", "python3 tools/common/repairs.py <", "git push origin")]
             # The list is written once, before anything is fetched, and read once.
             if -1 in order or order != sorted(order) or text.count("RUNNER_TEMP/permitted") != 2:
                 found.append("a repair is not held to its list")
             if "unreachable" not in jobs["issue"]["steps"][-1]["run"].rpartition("issue.py")[2]:
                 found.append("an owner that does not answer is told to nobody")
+            kept = [s["with"] for s in jobs["issue"]["steps"] if "upload-artifact" in s.get("uses", "")]
+            if [(k["name"], k["path"]) for k in kept] != [("drift", "${{ runner.temp }}/reports")] or 'issue.py "$RUNNER_TEMP"/reports/*.json' not in jobs["issue"]["steps"][-1]["run"]:
+                found.append("the next looks cannot read what this one found")
             if jobs["site"].get("with") != {"commit": "${{ needs.land.outputs.landed && needs.repair.outputs.commit || github.sha }}"} or \
                     jobs["land"].get("outputs") != {"landed": "${{ steps.land.outputs.landed }}"} or "&& echo landed=yes" not in pushes[0]["run"]:
                 found.append("a repair that did not land is published, or holds up main")
@@ -351,6 +360,8 @@ class Workflows(unittest.TestCase):
             ("site", "  contents: read\n", "  contents: write\n"), ("site", "  test:\n", '  test:\n    permissions: {contents: "write"}\n'),
             ("site", "  test:\n", "  test:\n    permissions: write-all\n"), ("pages", "    needs: build\n", ""),
             ("pages", "        if: steps.newest.outputs.yes\n", ""), ("pages", "    if: github.ref == 'refs/heads/main'\n", ""),
+            ("pages", "          echo proven=yes", "          echo proven=no"), ("pages", "        value: ${{ jobs.proven.outputs.proven }}\n", "        value: yes\n"),
+            ("drift", "          name: drift     #", "          name: drift-issue     #"), ("drift", "python3 tools/common/repairs.py <", "cat <"),
             ("site", "          REPAIR: 1 ", "          REPAIR: '' "), ("drift", tested, tested + "    permissions:\n      contents: write\n"), ("drift", "  look:\n", "  look:\n    permissions:\n      contents: write\n"),
             ("drift", "needs: [look, repair, tests, land]\n", "needs: [look, repair, tests]\n"),
             ("drift", "echo publish=yes", "echo nothing"), ("drift", " || needs.look.outputs.publish", ""), ("drift", "needs.land.outputs.landed && needs.repair", "needs.repair"),
@@ -364,7 +375,7 @@ class Workflows(unittest.TestCase):
 
     def test_what_is_published_was_tested_and_is_read_back(self):
         site = self.text("site")
-        order = [site.index(part) for part in ("tools/website.py --out build/site", "tests.test_family", "tests.test_site", "check.mjs build/site --all", "upload-pages-artifact")]
+        order = [site.index(part) for part in ("tools/website.py --out build/site", "tests.test_family", "tests.test_site", "node --test tools/common/browser/check.test.mjs", "check.mjs build/site --all", "upload-pages-artifact")]
         self.assertEqual(order, sorted(order))
         self.assertIn("tools/drift.py --built build/site --live-only --wait", self.text("pages"))
 

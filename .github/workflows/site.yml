@@ -44,8 +44,16 @@ jobs:
         run: python3 -m unittest -v tests.test_site
       - name: Browsers
         run: tools/common/browser/install.sh chromium firefox webkit
+      - name: The check itself finds what it is for
+        run: ENGINES=chromium,firefox,webkit node --test tools/common/browser/check.test.mjs
       - name: Test what will be published
         run: node tools/common/browser/check.mjs build/site --all
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: traces
+          path: build/trace-*.zip
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v5
         if: inputs.keep
         with:
