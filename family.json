@@ -125,7 +125,7 @@
       "header": false,
       "kind": "program",
       "line": "A calculator",
-      "site": null,
+      "site": "https://calculator.impossibleos.co/",
       "repository": "https://github.com/rizonesoft/Calculator"
     },
     {
@@ -134,7 +134,7 @@
       "header": false,
       "kind": "program",
       "line": "A mine-finding puzzle whose boards never need a guess",
-      "site": null,
+      "site": "https://minesweeper.impossibleos.co/",
       "repository": "https://github.com/rizonesoft/Minesweeper"
     },
     {
