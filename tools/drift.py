@@ -9,7 +9,7 @@
 
 The rows of family.json are looked at by tools/common/drift.py, and those of the kinds in tools/copies.py there. It ends
 with 0 when all is in step, 2 when a row could not be asked, whatever else was found, and 1 when a person has something to do.
-A row of links with a lost address and a silent one is changed, not unreachable: the report names both, and the issue the first five.
+A row of links with a lost address and a silent one is changed, not unreachable: the report names both, and the issue as many as its room holds.
 """
 import argparse
 import json

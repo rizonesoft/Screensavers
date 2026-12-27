@@ -17,11 +17,13 @@ unreachable (nobody can say now). What a repair could not settle is "left" for a
   links  the addresses of the family answer.
 """
 import argparse
+import errno
 import http.client
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -32,12 +34,15 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from email.utils import parsedate_to_datetime
 from hashlib import sha1
+from itertools import takewhile
 from pathlib import Path, PurePosixPath
 from queue import Empty, SimpleQueue
 from urllib.parse import quote
 
-from common.shell import MARK, PART, ROOT, digest, facts, save
+from common.shell import MARK, PART, ROOT, aside, digest, facts, save
 
 SDK = "rizonesoft/ImpossibleSDK"
 KEYS = ("name", "short", "header", "kind", "line", "site", "repository")
@@ -51,11 +56,12 @@ class Unreachable(Exception):
     pass
 
 
-def whole(answer):
-    parts, size = [], 0
+def whole(answer, come=None):
+    parts, size, come = [], 0, come if come is not None else {}
+    come["all"] = getattr(answer, "length", None)
     while part := answer.read1(1 << 16):
         parts.append(part)
-        size += len(part)
+        come["size"] = size = size + len(part)
         if size > LIMIT:
             raise OSError("its answer has no end")
     if getattr(answer, "length", 0):
@@ -63,54 +69,101 @@ def whole(answer):
     return b"".join(parts)
 
 
-def fetch(call):
-    """One answer from the first step to the last in WHOLE seconds: a slow one cannot hold on for ever, whatever part of it is slow."""
-    said = SimpleQueue()
+def fetch(call, heard=None):
+    """One answer from the first step to the last in WHOLE seconds: a slow one cannot hold on for ever, whatever part of it is slow.
+    heard is told each second how many bytes have come, of how many when that is known, also when none do. Here and not beside the
+    reading: after the last second nothing is said any more."""
+    said, come, end = SimpleQueue(), {}, time.monotonic() + WHOLE
 
     def work():
         try:
             with urllib.request.urlopen(call, timeout=40) as answer:
-                said.put((whole(answer), None))
+                if call.get_method() in ("GET", "HEAD") and answer.status != 200:     # 206 is a part, and what a part leaves out would count as gone
+                    raise OSError(f"answers {answer.status}, and only 200 is a whole answer")
+                said.put((whole(answer, come), None))
         except Exception as error:
             said.put((None, error))
     threading.Thread(target=work, daemon=True).start()
-    try:
-        data, error = said.get(timeout=WHOLE)
-    except Empty:
-        raise Unreachable(f"{call.full_url}: no whole answer in {WHOLE} seconds") from None
+    while True:
+        try:
+            data, error = said.get(timeout=max(0, min(1, end - time.monotonic())))
+            break
+        except Empty:
+            if time.monotonic() >= end:
+                raise Unreachable(f"{call.full_url}: no whole answer in {WHOLE} seconds") from None
+            if heard:
+                heard(come.get("size", 0), come.get("all"))
     if error:
         raise error
     return data
 
 
-def get(url, tries=4, method="GET"):
+def pause(error, turn):
+    """The seconds a busy host asks for (Retry-After as a number or as a moment), or some that double when it does not say."""
+    said = (error.headers or {}).get("Retry-After") or ""
+    if said.strip().isdecimal():
+        return max(1, int(said.strip()[:9]))
+    try:
+        return max(1, parsedate_to_datetime(said).timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError):
+        return min(60, 2 * 2 ** turn)
+
+
+def get(url, tries=4, method="GET", until=0, heard=None):
+    """What an address answers, None when it is not there. 429 and 503 say "not now": up to the moment `until` they cost no try."""
     head = {"User-Agent": "impossible-drift", "Cache-Control": "no-cache"}
-    for turn in range(tries):
+    turn = busy = 0
+    while turn < tries:
         try:
             call = urllib.request.Request(url, headers=head, method=method)     # a new one each time: urllib leaves its proxy and its redirects in it
             if url.startswith("https://api.github.com/") and os.environ.get("GH_TOKEN"):
                 call.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])     # an ordinary header goes along to any host an answer sends to
-            return fetch(call)
+            return fetch(call, heard)
         except urllib.error.HTTPError as error:
             if error.code in (404, 410):
                 return None
             why = f"answers {error.code}"
+            if error.code in (429, 503) and time.monotonic() + (rest := pause(error, busy)) < until:
+                busy += 1
+                time.sleep(rest)
+                continue
         except (OSError, ValueError, http.client.HTTPException) as error:
             why = str(error)
         time.sleep(2 * 3 ** turn if turn < tries - 1 else 0)
+        turn += 1
     raise Unreachable(f"{url}: {why}")
+
+
+def strict(data):
+    """JSON that says one thing: a name that stands twice in an object, NaN and Infinity raise ValueError."""
+    def pairs(found):
+        if len(dict(found)) != len(found):
+            twice = next(name for name, times in Counter(name for name, _ in found).items() if times > 1)
+            raise ValueError(f"the name {plain(twice[:60])!r} stands twice in an object")
+        return dict(found)
+
+    def constant(word):
+        raise ValueError(f"{word} is no JSON")
+    return json.loads(data, object_pairs_hook=pairs, parse_constant=constant)
 
 
 def told(url):
     """The JSON object an address answers with, or None when it is not there."""
     data = get(url)
+    if data is None:
+        return None
     try:
-        answer = None if data is None else json.loads(data)
-    except (ValueError, RecursionError):
-        answer = ""
-    if answer is not None and not isinstance(answer, dict):
-        raise Unreachable(f"{url}: what came is no JSON object")
+        answer, why = strict(data), "it is another kind of value"
+    except (ValueError, RecursionError) as error:
+        answer, why = None, plain(str(error))[:200]
+    if not isinstance(answer, dict):
+        raise Unreachable(f"{url}: what came is no JSON object that can be used: {why}")
     return answer
+
+
+def plain(text):
+    """Text that can be written: half a pair of surrogates, which JSON allows, stands there as \\udXXX."""
+    return text.encode("utf-8", "backslashreplace").decode()
 
 
 def blob(data):
@@ -123,15 +176,22 @@ MODES = {"blob": ("100644", "100755", "120000"), "tree": ("040000",), "commit": 
 def tree(owner):
     """The commit, and {path: (digest, may it be run)} of every file. None for may it be run: a link or a module, no file."""
     def right(path):
-        return isinstance(path, str) and path not in ("", ".") and str(PurePosixPath(path)) == path and path[0] != "/" and not {"..", ".git"} & set(PurePosixPath(path).parts) and "\0" not in path
+        if not isinstance(path, str) or len(path.encode("utf-8", "surrogatepass")) > 4096 or any(len(part.encode("utf-8", "surrogatepass")) > 255 for part in path.split("/")):
+            return False     # no system here can write it, and a repair would break off at it
+        return path not in ("", ".") and str(PurePosixPath(path)) == path and path[0] != "/" and plain(path) == path and not {"..", ".git"} & set(PurePosixPath(path).parts) and "\0" not in path
 
     def digest_of(value):
         return isinstance(value, str) and re.fullmatch("[0-9a-f]{40}", value)
+
+    def under(files, listed):
+        """Is there a file with files under it? One folder at a time: all of them together would fill the memory."""
+        return any(str(way) in files for e in listed for way in PurePosixPath(e["path"]).parents)
     answer = told(f"https://api.github.com/repos/{owner}/git/trees/main?recursive=1") or {}
     listed = answer.get("tree")
     if not isinstance(listed, list) or answer.get("truncated") is not False or not digest_of(answer.get("sha")) \
-            or not all(isinstance(e, dict) and right(e.get("path")) and digest_of(e.get("sha")) and e.get("mode") in MODES.get(e.get("type"), ()) for e in listed) \
-            or len({e["path"] for e in listed}) != len(listed):
+            or not all(isinstance(e, dict) and right(e.get("path")) and digest_of(e.get("sha")) and isinstance(e.get("type"), str) and e.get("mode") in MODES.get(e["type"], ()) for e in listed) \
+            or len({e["path"] for e in listed}) != len(listed) \
+            or under({e["path"] for e in listed if e["type"] != "tree"}, listed):
         raise Unreachable(f"{owner}: its files could not be listed")
     return answer["sha"], {e["path"]: (e["sha"], {"100644": False, "100755": True}.get(e["mode"])) for e in listed if e["type"] != "tree"}
 
@@ -142,6 +202,7 @@ def known(paths):
     return {path: head.split()[1] for head, path in (entry.split("\t", 1) for entry in said.split("\0") if entry)}
 
 
+LONGER = 36     # bytes: the end of a path, and how much longer than the shortest name the one is under which a file is written
 WROTE = {}     # what the rows before wrote in this run: a later row may write it again
 
 
@@ -157,6 +218,72 @@ def kept(path, ours, there=None):
     return now(path) in (None, ours.get(str(path.relative_to(ROOT))), there, WROTE.get(path))
 
 
+def link(path):
+    """The nearest folder between this path and the project that is a link, or None. Each is looked at once: a path may be 2,000 folders deep."""
+    return next((way for way in takewhile(lambda way: way != ROOT, path.parents) if os.path.islink(way)), None)
+
+
+def tell(text):
+    """What is being done now, on the error stream: the report on the other one stays as it is. Nobody has to listen."""
+    try:
+        if sys.stderr:
+            print(plain(text), file=sys.stderr, flush=True)
+    except (OSError, ValueError):     # what could not be said would be tried again at the end, and make the exit code 120
+        with suppress(OSError, ValueError), open(os.devnull, "w") as nowhere:
+            os.dup2(nowhere.fileno(), sys.stderr.fileno())
+
+
+class Stock:
+    """What a row has fetched and checked, under build/drift/kept until the row is done: a run that breaks off is gone on with.
+    Each file has its Git digest for a name and is checked by it again before it is used. Where nothing can be kept, the
+    repair goes on without; a link on the way there is not followed."""
+
+    def __init__(self, name, wanted):
+        self.name, self.home = name, ROOT / "build/drift/kept" / sha1(name.encode()).hexdigest()[:12]
+        self.open = not link(self.home / "file")
+        with suppress(OSError):     # it is not there, or may not be read
+            for path in list(self.home.iterdir()) if self.open else ():     # what the owner has no more, and what a kill left half
+                if path.name not in wanted:
+                    self.drop(path)
+
+    @staticmethod
+    def drop(path):
+        if os.path.isdir(path) and not os.path.islink(path):     # these answer no where a Path raises before Python 3.14: in a folder that may not be read
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            with suppress(OSError):
+                path.unlink()
+
+    def take(self, name):
+        path = self.home / name
+        with suppress(OSError):
+            if self.open and stat.S_ISREG((found := path.lstat()).st_mode) and found.st_size <= LIMIT and blob(data := path.read_bytes()) == name:
+                return data
+        if self.open:
+            self.drop(path)
+        return None
+
+    def put(self, name, data):
+        if not self.open:
+            return
+        part = self.home / f"{name}.part"
+        try:
+            self.home.mkdir(parents=True, exist_ok=True)
+            with part.open("xb") as file:     # never into something that stands there
+                file.write(data)
+            os.replace(part, self.home / name)
+        except OSError as error:     # a full disk: what is kept must not take the room that the repair needs
+            tell(f"{self.name}: nothing is kept for the next run: {error}")
+            self.done()
+
+    def done(self):
+        if self.open:
+            self.open = False
+            self.drop(self.home)
+            with suppress(OSError):     # another row still has something there
+                self.home.parent.rmdir()
+
+
 def copy(row, repair):
     """All of a row is fetched before one file of it is written, so a download that fails leaves everything as it was."""
     commit, there = tree(row["owner"])
@@ -168,11 +295,12 @@ def copy(row, repair):
     whole = {here: source for here, source in whole.items() if source in there or here in ours or not PART.fullmatch(PurePosixPath(here).name)}     # what a killed run left is no fault and is not deleted
     if not any(source in there for source in (*pairs.values(), *whole.values())):
         return ["its source is gone"], [], ["its source is gone"]
+    if long := [here for here in (*whole, *pairs) if len(os.fsencode(ROOT / here)) + LONGER > 4096]:
+        raise Unreachable(f"{row['owner']}: {long[0][:60]}... and the folder it goes to are longer than a path may be here")
     faults, left, gone, fetch, links = [], [], [], {}, []
     for here, source in sorted((whole | pairs).items()):
         path = ROOT / here
-        way = next((p for p in path.parents if p != ROOT and p.is_relative_to(ROOT) and p.is_symlink()), None)
-        if way:     # behind it may stand what is not ours
+        if way := link(path):     # behind it may stand what is not ours
             faults.append(f"{here}: {way.relative_to(ROOT)} is a link here, and no folder")
             left.append(faults[-1])
         elif source not in there:
@@ -199,33 +327,62 @@ def copy(row, repair):
                 left.append(faults[-1])
     if not repair or links:     # a list with a link in it is not taken, no part of it
         return faults, [], faults
-    new = {}
+    names = {there[source][0] for source in fetch.values()}     # a file that goes to two places is one
+    stock, new, came, again, told_at = Stock(row["name"], names), {}, {}, set(), [time.monotonic()]
+
+    def count(more="", now=False):
+        """How far it is, once a second at most."""
+        if now or time.monotonic() - told_at[0] >= 1:
+            told_at[0] = time.monotonic()
+            tell(f"{row['name']}: {len(came)} of {len(names)} files" + (f", {len(again)} kept from a run before and {len(came) - len(again)} fetched" if again else "") + more)
+
+    def coming(size, most):
+        """The file that comes now, said each second by fetch: how much of it, how fast and how long still."""
+        speed = size / max(.001, time.monotonic() - start)
+        count(f", {size / 1024:.0f} KB" + (f" of {most / 1024:.0f}" if most else "") + f" of the next at {speed / 1024:.0f} KB a second" + (f", {(most - size) / speed:.0f} s to go" if most and speed else ""), now=True)
     for here, source in fetch.items():
-        for place in (commit, "main"):
-            data = get(f"https://raw.githubusercontent.com/{row['owner']}/{place}/{quote(source)}")
-            if data is not None and blob(data) == there[source][0]:
-                new[here] = data
+        name, start = there[source][0], time.monotonic()
+        if name in came:
+            new[here] = came[name]
+            continue
+        if (data := stock.take(name)) is not None:
+            came[name] = data
+            again.add(name)
+        for place in (commit, "main") if name not in came else ():
+            try:
+                data = get(f"https://raw.githubusercontent.com/{row['owner']}/{place}/{quote(source)}", heard=coming)
+            except Unreachable:
+                tell(f"{row['name']}: broke off after {len(came)} of {len(names)} files" + (", and the next repair asks only for the rest" if stock.open else ""))
+                raise
+            if data is not None and blob(data) == name:
+                came[name] = data
+                stock.put(name, data)
                 break
-        else:
+        if name not in came:
             raise Unreachable(f"{source}: what came is not what the owner lists")
+        new[here] = came[name]
+        count(now=len(came) in (1, len(names)))
+
     def still(here, owner=None):
         """Looked at again before it is touched: somebody may have worked on it while the files came."""
         path = ROOT / here
-        good = kept(path, ours, owner) and not any(p.is_symlink() for p in path.parents if p != ROOT and p.is_relative_to(ROOT))
+        good = kept(path, ours, owner) and not link(path)
         if not good:
             left.append(f"{here}: it was changed here while the repair was made")
         return good
-    done = []
-    for here, data in new.items():
-        path = ROOT / here
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if save(path, data, 0o755 if there[fetch[here]][1] else 0o644, lambda: still(here, there[fetch[here]][0])):
-            done.append(here)
-    for here in gone:
-        if still(here):
-            (ROOT / here).unlink()
-            done.append(here)
-    return faults, sorted(done), left
+    new = {ROOT / here: (data, 0o755 if there[fetch[here]][1] else 0o644) for here, data in new.items()}
+    put = lambda: change(new, [ROOT / here for here in gone], lambda path: still(str(path.relative_to(ROOT)), blob(new[path][0]) if path in new else None))
+    before = len(left)
+    try:
+        done = put()
+    except OSError as error:
+        if error.errno not in (errno.ENOSPC, errno.EDQUOT) or not stock.open:
+            raise
+        del left[before:]
+        stock.done()     # what is kept takes the room that the repair needs, and all of it is in the memory
+        done = put()
+    stock.done()
+    return faults, sorted(str(path.relative_to(ROOT)) for path in done), left
 
 
 def values(row):
@@ -254,18 +411,18 @@ def made(row, repair):
     comes here, as long as the one here is still what it was at the start."""
     def run(command, folder=ROOT):
         done = subprocess.run(command, cwd=folder, capture_output=True, text=True)
-        return done.returncode, (done.stdout + done.stderr).strip()
+        return done.returncode, [line for line in done.stdout.splitlines() if line.strip()] + [done.stderr.strip()] * bool(done.stderr.strip())     # each line it prints is a fault; a program that broke off is one
     code, words = run(row["check"])
     if not code:
         return [], [], []
-    faults = [words or "its check fails"]
+    faults = words or ["its check fails"]
     if code == os.EX_TEMPFAIL:
-        raise Unreachable(faults[0])
+        raise Unreachable("\n".join(faults))
     if not repair or "make" not in row:
         return faults, [], faults
     paths, ours = [ROOT / here for here in row["here"]], known(row["here"])
-    before = {path: path.read_bytes() if path.exists() else None for path in paths}     # read once: what git is asked about is what may be replaced
-    was = {path: None if data is None else blob(data) for path, data in before.items()}
+    before = {path: stood(path) for path in paths}     # read once: what git is asked about is what may be replaced
+    was = {path: old and blob(old[0]) for path, old in before.items()}
     lost = [f"{here}: git here does not have it as it is, so it is not made again" for here, path in zip(row["here"], paths) if path.is_symlink() or was[path] not in (None, ours.get(here), WROTE.get(path))]
     if lost:
         return faults + lost, [], faults + lost
@@ -275,41 +432,69 @@ def made(row, repair):
         if not code:
             code, words = run(row["check"], place)
         if code == os.EX_TEMPFAIL:
-            raise Unreachable(words or faults[0])
+            raise Unreachable("\n".join(words or faults))
         new = {path: Path(place, here) for here, path in zip(row["here"], paths)}
         absent = [here for here, path in zip(row["here"], paths) if new[path].is_symlink() or not new[path].is_file()]
         if code or absent:
-            faults.append("after its repair: " + (words or (f"{absent[0]} is no file" if absent else "its check fails")))
+            faults += [f"after its repair: {said}" for said in words or [f"{absent[0]} is no file" if absent else "its check fails"]]
             return faults, [], faults
         new = {path: (made.read_bytes(), made.stat().st_mode & 0o777) for path, made in new.items()}
-    wrote = []
+    differ = {path: made for path, made in new.items() if not now(path) == was[path] == blob(made[0])}
+    done = change(differ, [], lambda path: now(path) == was[path], together=True)
+    if len(done) < len(differ):
+        other = next((path for path in differ if now(path) != was[path]), [*differ][0])
+        faults.append(f"{other.relative_to(ROOT)}: it was changed here while the repair was made")
+        return faults, [], faults
+    WROTE.update({path: blob(data) for path, (data, _) in new.items()})
+    return faults, row["here"], []
+
+
+def stood(path):
+    """What stands here, to be put back: its bytes and its mode, a link's target and None, or None for nothing."""
+    if path.is_symlink():
+        return os.fsencode(os.readlink(path)), None
+    return (path.read_bytes(), path.stat().st_mode & 0o777) if path.exists() else None
+
+
+def change(new, gone, sure, together=False):
+    """Puts the new files in their places and takes away those that are gone, and gives the paths it changed: each one that
+    is still as sure wants it, or together all or none. What it breaks off at leaves everything as it was. All new files and
+    all old ones are written beside their places first, so that from there on, forward and back, there are only renames,
+    which need no room on a disk that is full."""
+    ready, old, done = {}, {}, []
     try:
-        for path, (data, mode) in new.items():
-            if now(path) == was[path] == blob(data):
-                continue
+        for path, made in new.items():
             path.parent.mkdir(parents=True, exist_ok=True)
-            if not save(path, data, mode, lambda: now(path) == was[path]):
-                break
-            wrote.append(path)
-        else:
-            WROTE.update({path: blob(data) for path, (data, _) in new.items()})
-            return faults, row["here"], []
+            ready[path] = aside(path, *made)
+        for path in (*new, *gone):
+            if was := stood(path):
+                old[path] = aside(path, *was)
+        for path in (*new, *gone):
+            if sure(path):
+                ready[path].replace(path) if path in ready else path.unlink()
+                done.append(path)
+            elif together:
+                back(done, new, old)
+                return []
+        return done
     except BaseException:
-        back(wrote, new, before)
+        back(done, new, old)
         raise
-    back(wrote, new, before)
-    faults.append(f"{path.relative_to(ROOT)}: it was changed here while the repair was made")
-    return faults, [], faults
+    finally:
+        for part in (*ready.values(), *old.values()):
+            part.unlink(missing_ok=True)
 
 
-def back(wrote, new, before):
-    """Half a repair is taken back, but only where what it wrote still stands."""
-    for path in wrote:
-        if now(path) == blob(new[path][0]):
-            if before[path] is None:
-                path.unlink()
-            else:
-                save(path, before[path], sure=lambda: now(path) == blob(new[path][0]))
+def back(done, new, old):
+    """Half a repair is taken back, but only where what it wrote still stands, or where nothing stands that it took away.
+    One file that cannot be put back keeps none of the others."""
+    for path in done:
+        try:
+            if now(path) != (blob(new[path][0]) if path in new else None):
+                continue
+            old[path].replace(path) if path in old else path.unlink()
+        except OSError as error:
+            print(f"{path}: the half of a repair stays here: {error}", file=sys.stderr)
 
 
 def live(row, built, wait=0):
@@ -323,7 +508,7 @@ def live(row, built, wait=0):
 
     def same(path):
         address = f"{home}/{quote(path.removesuffix('index.html') if path.endswith('index.html') else path)}"
-        got = get(address + f"?drift={int(time.time())}")
+        got = get(address + f"?drift={int(time.time())}", until=until)
         return path, got is not None and digest(got) == want[path]
     while True:
         with ThreadPoolExecutor(12) as pool:
@@ -357,7 +542,7 @@ def about(write=False):
 
 def member(m):
     """Is it a whole row? One without a website says so with null, and is not in the menu."""
-    return isinstance(m, dict) and all(isinstance(m.get(k), str) and m[k].strip() for k in ("name", "short", "kind", "line", "repository")) \
+    return isinstance(m, dict) and all(isinstance(m.get(k), str) and m[k].strip() and plain(m[k]) == m[k] for k in ("name", "short", "kind", "line", "repository")) \
         and isinstance(m.get("header"), bool) and "site" in m and ADDRESS.fullmatch(m["repository"]) \
         and (m["site"] is None and not m["header"] or isinstance(m["site"], str) and ADDRESS.fullmatch(m["site"]))
 
@@ -404,6 +589,12 @@ def links():
 
 
 def look(row, given):
+    tell(f"{row['name']}: looking")
+    found = find(row, given)
+    return found | {key: [plain(said) for said in found[key]] for key in ("faults", "left")}     # what others wrote must not break the report
+
+
+def find(row, given):
     done, left = [], None
     try:
         if row["kind"] == "copy":

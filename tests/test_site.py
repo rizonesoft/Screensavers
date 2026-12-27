@@ -33,7 +33,7 @@ if HERE:
     import numpy as np
     import website
     from common import shell
-    from common.test_common import Drift, Pages  # noqa: F401  the tests of the site kit
+    from common.test_common import Archive, Container, Drift, Newest, Pages  # noqa: F401  the tests of the site kit
     from PIL import Image
 
     class Site(Pages):
