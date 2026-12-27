@@ -185,6 +185,42 @@ class Planted(unittest.TestCase):
         self.assertTrue(copies.write())
         self.assertEqual((self.root / copies.RECORD).read_bytes(), old)
 
+    def test_a_repair_writes_no_record_that_git_does_not_have(self):
+        self.there["art/a.png"] = b"newer a"
+        mine = (self.root / copies.RECORD).read_bytes().replace(b'"told": null', b'"told": "mine"')
+        self.put(copies.RECORD, mine)
+        self.put(copies.RECORD + ".new", b"somebody's")
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["record"]["repaired"], (self.root / copies.RECORD).read_bytes()), (1, [], mine))
+        self.assertIn("git here does not have it", found["record"]["left"][0])
+        subprocess.run(["git", "add", copies.RECORD], cwd=self.root, check=True, capture_output=True)
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["record"]["repaired"], json.loads((self.root / copies.RECORD).read_text())["told"]), (0, [copies.RECORD], "mine"))
+        self.assertEqual((self.root / (copies.RECORD + ".new")).read_bytes(), b"somebody's")
+
+    def test_what_changes_while_the_owners_are_asked_is_not_recorded(self):
+        real = copies.tree
+        self.there["art/a.png"] = b"newer a"
+        self.put("identity/a.png", b"newer a")
+
+        def edits(path):
+            def tree(owner):
+                asked.append(owner)
+                if len(asked) == 2:      # the code is compared by now, and the pictures come next
+                    self.put(path, b"mine")
+                return real(owner)
+            return tree
+        for path, said in (("tools/kit/x.py", []), (copies.RECORD, [f"{copies.RECORD}: it was changed here while it was made anew"])):
+            asked, old = [], (self.root / copies.RECORD).read_bytes()
+            with self.subTest(path), mock.patch.object(copies, "tree", edits(path)):
+                self.assertEqual(copies.write(), said)
+                if path == copies.RECORD:
+                    self.assertEqual((self.root / path).read_bytes(), b"mine")
+                else:
+                    self.assertEqual(copies.record(), [f"{path}: not the file of the record"])
+                self.put("tools/kit/x.py", b"code")
+                self.put(copies.RECORD, old)
+
     def test_a_download_that_breaks_off_changes_nothing(self):
         self.there |= {"art/a.png": b"newer a", "art/b.png": b"newer b"}
         good = dict(self.there)

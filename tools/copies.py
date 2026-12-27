@@ -15,8 +15,9 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
+from common import drift
 from common.drift import SDK, Unreachable, blob, known, told, tree
-from common.shell import PART, ROOT, facts
+from common.shell import PART, ROOT, facts, save
 
 RECORD = "site/copies.json"
 TEXTS = ("README.md", "AGENTS.md", "identity/README.md", "docs/savers.md")
@@ -79,40 +80,50 @@ def write(repair=False):
     """The record is written only from what the owners list now. Returns the faults, and then nothing was written.
 
     A repair by a machine has fetched the rows it may. The others are a person's to renew: such a row keeps its place in the record as long
-    as every file of it is the one recorded, so an owner's newer code does not hold up a picture."""
+    as every file of it is the one recorded, so an owner's newer code does not hold up a picture. Like the kit's own, it replaces a record only when git has it as it is.
+
+    Each file is read once: what is recorded is what was compared with the owner, also when somebody works on it meanwhile."""
+    path = ROOT / RECORD
+    was = drift.now(path)
+    old = json.loads(path.read_text()) if path.is_file() else {}
     rows, faults, seen = [], nobodys(), set()
-    said, now = {r["name"]: r for r in json.loads((ROOT / RECORD).read_text())["copies"]} if repair else {}, digests()
+    said, has = {r["name"]: r for r in old["copies"]} if repair else {}, digests()
     for row in copies():
         pairs, kept = files(row), said.get(row["name"])
-        if kept and row.get("repair") != "machine" and kept["owner"] == row["owner"] and kept["files"] == {here: now[here] for here in pairs}:
+        if kept and row.get("repair") != "machine" and kept["owner"] == row["owner"] and kept["files"] == {here: has[here] for here in pairs}:
             faults += [f"{here}: two rows name it" for here in pairs if here in seen]
             seen |= set(pairs)
-            rows.append({"name": row["name"], "owner": row["owner"], "commit": kept["commit"], "pairs": pairs})
+            rows.append({"name": row["name"], "owner": row["owner"], "commit": kept["commit"], "files": kept["files"]})
             continue
         commit, there = tree(row["owner"])
         for source_here, source in row.get("folders", {}).items():
             pairs |= {source_here + p.removeprefix(source): p for p in there if p.startswith(source + "/")}
+        taken = {}
         for here, source in sorted(pairs.items()):
-            path = ROOT / here
+            data = (ROOT / here).read_bytes() if (ROOT / here).is_file() else None
             if here in seen:
                 faults.append(f"{here}: two rows name it")
             elif source not in there:
                 faults.append(f"{here}: {row['owner']} has no {source}")
-            elif not path.is_file() or blob(path.read_bytes()) != there[source][0]:
+            elif data is None or blob(data) != there[source][0]:
                 faults.append(f"{here}: not the file of {row['owner']}")
+            else:
+                taken[here] = sha256(data).hexdigest()
             seen.add(here)
-        rows.append({"name": row["name"], "owner": row["owner"], "commit": commit, "pairs": pairs})
+        rows.append({"name": row["name"], "owner": row["owner"], "commit": commit, "files": taken})
     if faults:
         return faults
-    rows = [{k: r[k] for k in ("name", "owner", "commit")} | {"files": {here: digest(here) for here in sorted(r["pairs"])}} for r in rows]
-    path = ROOT / RECORD
-    old = json.loads(path.read_text()) if path.is_file() else {}
     # The commit alone is no news: a record that names the same files keeps the commit it had.
     before = {r["name"]: r for r in old.get("copies", [])}
     rows = [before[r["name"]] if before.get(r["name"], {}).get("files") == r["files"] and before[r["name"]]["owner"] == r["owner"] else r for r in rows]
-    new = path.with_name(path.name + ".new")
-    new.write_text(json.dumps({"copies": rows, "told": old.get("told")}, indent=2) + "\n")
-    new.replace(path)
+    new = (json.dumps({"copies": rows, "told": old.get("told")}, indent=2) + "\n").encode()
+    if was == blob(new):
+        return []
+    if repair and not drift.kept(path, known([RECORD])):
+        return [f"{RECORD}: git here does not have it as it is, so it is not written again"]
+    if not save(path, new, sure=lambda: drift.now(path) == was):
+        return [f"{RECORD}: it was changed here while it was made anew"]
+    drift.WROTE[path] = blob(new)
     return []
 
 
