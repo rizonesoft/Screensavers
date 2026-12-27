@@ -514,7 +514,7 @@
     },
     "scripts/tests/test_shortcut.py": {
       "kit": "unattended",
-      "sha256": "624379f83f65d3a9587d9332d53e69d6ea8c5e859f234544cc54be602a607138"
+      "sha256": "3d22f42b989f30074cf58ea3344f30932556e15010c39e53d1191ad3086cc22d"
     },
     "scripts/tests/test_three_pass.py": {
       "kit": "reviewer",
@@ -546,7 +546,7 @@
     },
     "scripts/unattended-shortcut.ps1": {
       "kit": "unattended",
-      "sha256": "47c855af06940e79911ea91d3b5647379f6f4d59bb864f134686f6498d821a53"
+      "sha256": "78b9a9d1be3d1c79a911312772b5925efc53c13f637c718278906fdd9f2fb738"
     },
     "scripts/verify-agent-tiers.mjs": {
       "kit": "base",
@@ -621,7 +621,7 @@
         "codex"
       ],
       "host": null,
-      "sdk_commit": "daed20be3163aecb34157c23e3ea14e7ae2ef0b5"
+      "sdk_commit": "75274557f76d9ba292b6f605f50bf413109f0b07"
     }
   },
   "schema_version": 1
