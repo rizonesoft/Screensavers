@@ -77,13 +77,15 @@ def record():
 
 
 def write(repair=False):
-    """The record is written only from what the owners list now. Returns the faults, and then nothing was written.
+    """The record is written only from what the owners list now. Returns the faults that a person has to settle.
 
     A repair by a machine has fetched the rows it may. The others are a person's to renew: such a row keeps its place in the record as long
     as every file of it is the one recorded, so an owner's newer code does not hold up a picture. Like the kit's own, it replaces a record only when git has it as it is.
 
-    Each file is read once: what is recorded is what was compared with the owner, also when somebody works on it meanwhile."""
+    What is recorded are the bytes that were compared with the owner. A file that somebody changed meanwhile is named at the end."""
     path = ROOT / RECORD
+    if way := drift.link(path):
+        return [f"{RECORD}: {way.relative_to(ROOT)} is a link here, and no folder"]
     was = drift.now(path)
     old = json.loads(path.read_text()) if path.is_file() else {}
     rows, faults, seen = [], nobodys(), set()
@@ -118,13 +120,13 @@ def write(repair=False):
     rows = [before[r["name"]] if before.get(r["name"], {}).get("files") == r["files"] and before[r["name"]]["owner"] == r["owner"] else r for r in rows]
     new = (json.dumps({"copies": rows, "told": old.get("told")}, indent=2) + "\n").encode()
     if was == blob(new):
-        return []
+        return record()
     if repair and not drift.kept(path, known([RECORD])):
         return [f"{RECORD}: git here does not have it as it is, so it is not written again"]
     if not save(path, new, sure=lambda: drift.now(path) == was):
         return [f"{RECORD}: it was changed here while it was made anew"]
     drift.WROTE[path] = blob(new)
-    return []
+    return record()
 
 
 def whole():

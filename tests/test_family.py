@@ -210,16 +210,22 @@ class Planted(unittest.TestCase):
                     self.put(path, b"mine")
                 return real(owner)
             return tree
-        for path, said in (("tools/kit/x.py", []), (copies.RECORD, [f"{copies.RECORD}: it was changed here while it was made anew"])):
+        for path, said in (("tools/kit/x.py", ["tools/kit/x.py: not the file of the record"]), (copies.RECORD, [f"{copies.RECORD}: it was changed here while it was made anew"])):
             asked, old = [], (self.root / copies.RECORD).read_bytes()
             with self.subTest(path), mock.patch.object(copies, "tree", edits(path)):
                 self.assertEqual(copies.write(), said)
-                if path == copies.RECORD:
-                    self.assertEqual((self.root / path).read_bytes(), b"mine")
-                else:
-                    self.assertEqual(copies.record(), [f"{path}: not the file of the record"])
+                self.assertEqual((self.root / path).read_bytes(), b"mine")
                 self.put("tools/kit/x.py", b"code")
                 self.put(copies.RECORD, old)
+
+    def test_a_record_behind_a_linked_folder_stays(self):
+        self.there["art/a.png"] = b"newer a"
+        (self.root / "site").rename(self.root / "elsewhere")
+        (self.root / "site").symlink_to("elsewhere")
+        old = (self.root / "elsewhere/copies.json").read_bytes()
+        code, found = self.run_all(repair=True)
+        self.assertEqual((code, found["record"]["repaired"], found["record"]["left"]), (1, [], ["site/copies.json: site is a link here, and no folder"]))
+        self.assertEqual((self.root / "elsewhere/copies.json").read_bytes(), old)
 
     def test_a_download_that_breaks_off_changes_nothing(self):
         self.there |= {"art/a.png": b"newer a", "art/b.png": b"newer b"}

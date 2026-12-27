@@ -41,8 +41,9 @@ def look(row, given):
         faults = copies.CHECKS[row["kind"]]()
         left = faults
         if given.repair and row["kind"] == "record" and faults:
+            before = drift.now(copies.ROOT / copies.RECORD)
             left = copies.write(repair=True)
-            done = [] if left else [copies.RECORD]
+            done = [copies.RECORD] if drift.now(copies.ROOT / copies.RECORD) != before else []
         state = "changed" if faults else state
     except drift.Unreachable as error:
         faults, left, state = [str(error)], [str(error)], "unreachable"
