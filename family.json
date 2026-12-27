@@ -143,7 +143,7 @@
       "header": false,
       "kind": "program",
       "line": "Sudoku with a generator, a solver and hints that explain themselves",
-      "site": null,
+      "site": "https://sudoku.impossibleos.co/",
       "repository": "https://github.com/rizonesoft/Sudoku"
     },
     {
