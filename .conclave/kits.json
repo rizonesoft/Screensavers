@@ -430,7 +430,7 @@
     },
     "scripts/project-shortcuts.ps1": {
       "kit": "launchers",
-      "sha256": "509776f726cd6b76d835f9fbe80d2ea3d7e1ba4a4d1cdab3430a06948597934d"
+      "sha256": "3cc178f1617c851758eab652ee7d379ed136a3d525fbeec8ae37d6d9b159838a"
     },
     "scripts/review-census.py": {
       "kit": "reviewer",
@@ -482,7 +482,7 @@
     },
     "scripts/tests/test_project_shortcuts.py": {
       "kit": "launchers",
-      "sha256": "cbc1f143c34ba243cb272fc85419b3cafb8df5d9270d3b162ca53ec514ad077c"
+      "sha256": "3663bec76f981254cf9e245e21d3738b4582c2d6b085a5369f4562834572280a"
     },
     "scripts/tests/test_review_census.py": {
       "kit": "reviewer",
@@ -594,7 +594,7 @@
         "codex"
       ],
       "host": null,
-      "sdk_commit": "374f472fec858d969263417e40561cec6bf8f53d"
+      "sdk_commit": "75274557f76d9ba292b6f605f50bf413109f0b07"
     },
     "reviewer": {
       "agents": [
